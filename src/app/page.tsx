@@ -43,6 +43,35 @@ export const metadata: Metadata = {
   },
 };
 
+function HeroMockup() {
+  return (
+    <div className="relative mx-auto w-full max-w-[440px] lg:max-w-lg pt-2 pb-10 sm:pb-14">
+      {/* Painel Principal ao Fundo (Salão ao Vivo) */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xl">
+        <Image
+          src="/salao-ao-vivo.webp"
+          alt="Painel Salão ao Vivo do MAYaMenu"
+          width={999}
+          height={1355}
+          className="h-auto w-full object-cover"
+          priority
+        />
+      </div>
+
+      {/* Tela Flutuante à Frente (Celular - Cardápio do Cliente) */}
+      <div className="absolute -bottom-2 right-2 w-36 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.18)] sm:-right-4 sm:w-44 lg:w-48">
+        <Image
+          src="/cardapio-cliente.webp"
+          alt="Cardápio Digital no Celular do Cliente"
+          width={720}
+          height={1488}
+          className="h-auto w-full object-cover"
+        />
+      </div>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white text-neutral-900 flex flex-col selection:bg-rose-600 selection:text-white antialiased font-sans overflow-x-hidden">
@@ -154,34 +183,9 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Imagem / Mascote à Direita (5 cols) */}
+            {/* Mockup do Produto à Direita (5 cols) */}
             <div className="lg:col-span-5 relative flex items-center justify-center w-full">
-              <div className="relative w-full max-w-[460px] aspect-[16/10] sm:aspect-[16/9] lg:aspect-[4/3] rounded-3xl overflow-hidden border border-neutral-200 bg-neutral-100 p-2 sm:p-3 shadow-xl shadow-neutral-200/60 group">
-                <div className="relative w-full h-full rounded-2xl overflow-hidden bg-white flex items-center justify-center">
-                  <Image
-                    src="/chef-mayamenu.png"
-                    alt="Chef MAYaMenu 2D - Apresentando a Solução para o seu Restaurante"
-                    width={900}
-                    height={506}
-                    priority
-                    className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500 ease-out"
-                  />
-                </div>
-
-                {/* Card Flutuante de Custo Diário */}
-                <div className="absolute bottom-2 left-2 sm:bottom-4 sm:left-4 bg-white/95 border border-neutral-200 p-2.5 sm:p-3.5 rounded-2xl backdrop-blur-md shadow-lg flex items-center gap-2.5 sm:gap-3">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
-                    <Store className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div>
-                    <div className="text-[11px] sm:text-xs text-neutral-500 font-semibold leading-tight">Mesa extra (R$ 8,00/mês)</div>
-                    <div className="text-xs sm:text-sm font-black text-neutral-950 flex items-baseline gap-1">
-                      <span>27 centavos</span>
-                      <span className="text-[10px] sm:text-xs text-neutral-500 font-normal">/ dia por mesa</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <HeroMockup />
             </div>
           </div>
         </section>
