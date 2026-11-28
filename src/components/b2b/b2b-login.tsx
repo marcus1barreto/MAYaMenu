@@ -114,6 +114,16 @@ export function B2BLogin({ onAutenticado }: B2BLoginProps) {
           <span>{processando ? "Validando Chave..." : "Entrar no Painel B2B"}</span>
           <ArrowRight className="w-4 h-4" />
         </Button>
+
+        <p className="text-center text-[11px] text-neutral-500 pt-1">
+          Parcerias comerciais B2B:{" "}
+          <a
+            href="mailto:comercial@mayamenu.com.br?subject=Parceria%20B2B%20MAYaMenu"
+            className="font-semibold text-rose-600 hover:underline"
+          >
+            comercial@mayamenu.com.br
+          </a>
+        </p>
       </form>
     </div>
   );

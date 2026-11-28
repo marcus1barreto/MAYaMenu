@@ -638,7 +638,13 @@ export default function ManualPage() {
             <span>• © 2026 Todos os direitos reservados</span>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-6">
+            <a
+              href="mailto:suporte@mayamenu.com.br"
+              className="hover:text-white transition-colors underline underline-offset-2"
+            >
+              suporte@mayamenu.com.br
+            </a>
             <Link href="/" className="hover:text-white transition-colors">
               Página Inicial
             </Link>

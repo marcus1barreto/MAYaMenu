@@ -310,11 +310,11 @@ export default function TermosDeUsoPage() {
                 </p>
               </div>
               <a
-                href="mailto:contato@mayamenu.com.br"
+                href="mailto:suporte@mayamenu.com.br"
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-xs transition-colors"
               >
                 <Mail className="w-3.5 h-3.5" />
-                <span>contato@mayamenu.com.br</span>
+                <span>suporte@mayamenu.com.br</span>
               </a>
             </div>
           </article>

@@ -77,7 +77,7 @@ export default function PoliticaPrivacidadePage() {
               <p className="text-slate-600">CNPJ: 70.099.118/0001-02</p>
               <p className="text-slate-600">Sede & Foro: Horizonte, Ceará, Brasil</p>
               <p className="text-slate-600 font-medium text-[11px] pt-1 border-t border-slate-200">
-                Encarregado (DPO): contato@mayamenu.com.br
+                Encarregado (DPO): suporte@mayamenu.com.br
               </p>
             </div>
           </div>
@@ -362,11 +362,11 @@ export default function PoliticaPrivacidadePage() {
                 </div>
 
                 <a
-                  href="mailto:contato@mayamenu.com.br"
+                  href="mailto:suporte@mayamenu.com.br"
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-600 text-white font-bold text-xs shadow-xs transition-colors shrink-0"
                 >
                   <Mail className="w-3.5 h-3.5" />
-                  <span>contato@mayamenu.com.br</span>
+                  <span>suporte@mayamenu.com.br</span>
                 </a>
               </div>
             </section>

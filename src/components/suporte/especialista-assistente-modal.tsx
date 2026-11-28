@@ -172,7 +172,7 @@ function EspecialistaAssistenteConteudo({
       const msg =
         err instanceof Error
           ? err.message
-          : "Não foi possível enviar agora. Tente pelo e-mail contato@mayamenu.com.br.";
+          : "Não foi possível enviar agora. Tente pelo e-mail suporte@mayamenu.com.br.";
       setErro(msg);
     } finally {
       setEnviando(false);
@@ -383,11 +383,11 @@ function EspecialistaAssistenteConteudo({
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
               <a
-                href="mailto:contato@mayamenu.com.br?subject=Contato%20MAYaMenu"
+                href="mailto:suporte@mayamenu.com.br?subject=Suporte%20MAYaMenu"
                 className="text-[11px] text-muted-foreground hover:text-foreground underline flex items-center gap-1"
               >
                 <Mail className="w-3 h-3" />
-                <span>contato@mayamenu.com.br</span>
+                <span>suporte@mayamenu.com.br</span>
               </a>
 
               <Button

@@ -117,7 +117,14 @@ export default function PrecosPage() {
               Ficou com dúvida sobre mesas extras, impressora ou versão PRO?
             </h2>
             <p className="text-xs sm:text-sm text-neutral-600 mt-0.5">
-              Consulte nosso assistente imediato ou envie uma pergunta direto para nossa equipe sem precisar de WhatsApp.
+              Consulte nosso assistente imediato, envie uma pergunta direto para nossa equipe ou fale com{" "}
+              <a
+                href="mailto:comercial@mayamenu.com.br?subject=Comercial%20MAYaMenu"
+                className="font-semibold text-rose-600 hover:underline"
+              >
+                comercial@mayamenu.com.br
+              </a>
+              .
             </p>
           </div>
           <BotaoFalarEspecialista origem="pagina_precos" />

@@ -598,6 +598,21 @@ export default function LandingPage() {
             <div className="font-semibold text-neutral-800">
               Um produto desenvolvido por By MAYaRANas Sistemas — CNPJ 70.099.118/0001-02
             </div>
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-3 gap-y-1 text-[11px] text-neutral-600">
+              <a
+                href="mailto:suporte@mayamenu.com.br"
+                className="hover:text-rose-600 transition-colors underline underline-offset-2"
+              >
+                suporte@mayamenu.com.br
+              </a>
+              <span aria-hidden="true">•</span>
+              <a
+                href="mailto:comercial@mayamenu.com.br"
+                className="hover:text-rose-600 transition-colors underline underline-offset-2"
+              >
+                comercial@mayamenu.com.br
+              </a>
+            </div>
             <div className="text-[11px] text-neutral-500">
               © 2026 MAYaMenu • MAYARANAS SISTEMAS INOVA SIMPLES (I.S.) • Horizonte/CE
             </div>
