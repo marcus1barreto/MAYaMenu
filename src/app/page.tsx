@@ -63,8 +63,8 @@ function HeroMockup() {
         <Image
           src="/cardapio-cliente.webp"
           alt="Cardápio Digital no Celular do Cliente"
-          width={720}
-          height={1488}
+          width={707}
+          height={1343}
           className="h-auto w-full object-cover"
         />
       </div>
