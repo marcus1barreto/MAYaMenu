@@ -281,6 +281,28 @@ export async function salvarItemCardapio(
 }
 
 /**
+ * Importa múltiplos itens de cardápio em lote atômico (máximo 400 por envio).
+ */
+export async function importarItensCardapioBatch(
+  restauranteId: string,
+  itens: MenuItem[]
+): Promise<number> {
+  if (!restauranteId || itens.length === 0) return 0;
+  if (itens.length > 400) {
+    throw new Error("Limite máximo de 400 itens por importação em lote.");
+  }
+
+  const batch = writeBatch(db);
+  for (const item of itens) {
+    const itemRef = doc(db, "restaurantes", restauranteId, "cardapio", item.id);
+    const { id, ...resto } = normalizarItemCardapio(item);
+    batch.set(itemRef, resto, { merge: true });
+  }
+  await batch.commit();
+  return itens.length;
+}
+
+/**
  * Exclui um item do cardápio do restaurante no Firestore.
  */
 export async function excluirItemCardapio(

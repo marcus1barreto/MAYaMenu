@@ -30,6 +30,7 @@ import {
   gerarIdempotencyKey,
 } from "@/lib/financial-ledger";
 import { GuidedEmptyCardapio } from "./guided-empty-cardapio";
+import { ImportarCardapioModal } from "./importar-cardapio-modal";
 import { AdminQrScannerModal } from "./admin-qr-scanner-modal";
 import { ModificadorBuilder } from "./modificador-builder";
 import { GestaoEquipe } from "./gestao-equipe";
@@ -96,6 +97,7 @@ import {
   SlidersHorizontal,
   Activity,
   HelpCircle,
+  FileUp,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import Link from "next/link";
@@ -218,6 +220,7 @@ export function AdminDashboard({
   );
   const [salvandoConfig, setSalvandoConfig] = useState(false);
   const [scannerBalcaoAberto, setScannerBalcaoAberto] = useState(false);
+  const [modalImportarCardapioAberto, setModalImportarCardapioAberto] = useState(false);
   const [feedbackBalcao, setFeedbackBalcao] = useState<string | null>(null);
   const [subAbaAnalytics, setSubAbaAnalytics] = useState<"geral" | "laboratorio">("geral");
   const [sessoesHistorico, setSessoesHistorico] = useState<HistoricoSessaoMesa[]>([]);
@@ -415,7 +418,7 @@ export function AdminDashboard({
   }, [restaurante?.id]);
 
   // Controle de Mesas do Salão (sincronizadas com Firestore conforme o limite do plano)
-  const { maxMesas } = getLimitesLicenca(restaurante);
+  const { maxMesas, maxItensMenu } = getLimitesLicenca(restaurante);
   const [mesasKdsAtivas, setMesasKdsAtivas] = useState<number[]>([]);
 
   useEffect(() => {
@@ -1584,6 +1587,15 @@ export function AdminDashboard({
                       Criar 1º Item no Espaço do Chef
                     </Button>
                   </Link>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setModalImportarCardapioAberto(true)}
+                    className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <FileUp className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Importar JSON</span>
+                  </Button>
                 </div>
 
                 <GuidedEmptyCardapio
@@ -1622,6 +1634,16 @@ export function AdminDashboard({
                         <ExternalLink className="w-3 h-3 opacity-60" />
                       </Button>
                     </Link>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setModalImportarCardapioAberto(true)}
+                      className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <FileUp className="w-3.5 h-3.5 text-rose-600" />
+                      <span>Importar JSON</span>
+                    </Button>
 
                     <Button
                       type="button"
@@ -2937,6 +2959,15 @@ export function AdminDashboard({
         isOpen={scannerBalcaoAberto}
         onClose={() => setScannerBalcaoAberto(false)}
         onComandaConfirmada={handleConfirmarComandaBalcao}
+      />
+
+      {/* IMPORTAÇÃO EM LOTE DO CARDÁPIO (JSON) */}
+      <ImportarCardapioModal
+        open={modalImportarCardapioAberto}
+        onOpenChange={setModalImportarCardapioAberto}
+        restauranteId={restaurante?.id || ""}
+        itensAtuais={itensCardapio}
+        maxItensMenu={maxItensMenu}
       />
 
       {/* MODAL DE CONFIGURAÇÕES GLOBAIS DA LOJA */}
