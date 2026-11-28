@@ -594,10 +594,12 @@ export default function LandingPage() {
             </Link>
           </div>
 
-          <div className="text-xs text-neutral-500 text-center md:text-right space-y-0.5">
-            <div>© 2026 MAYaMenu • Todos os direitos reservados.</div>
-            <div className="text-[10px] text-neutral-400">
-              MAYARANAS SISTEMAS INOVA SIMPLES (I.S.) • CNPJ 70.099.118/0001-02 • Horizonte/CE
+          <div className="text-xs text-neutral-600 text-center md:text-right space-y-1">
+            <div className="font-semibold text-neutral-800">
+              Um produto desenvolvido por By MAYaRANas Sistemas — CNPJ 70.099.118/0001-02
+            </div>
+            <div className="text-[11px] text-neutral-500">
+              © 2026 MAYaMenu • MAYARANAS SISTEMAS INOVA SIMPLES (I.S.) • Horizonte/CE
             </div>
           </div>
         </div>
