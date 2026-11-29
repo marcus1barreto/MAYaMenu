@@ -50,6 +50,7 @@ tests/e2e/**/screenshots/
 
 # credenciais e chaves privadas do pendrive (air-gapped hq)
 service-account*.json
+*-firebase-adminsdk-*.json
 tools/mayahq-portable/chaves/*.json
 !tools/mayahq-portable/chaves/service-account.example.json
 

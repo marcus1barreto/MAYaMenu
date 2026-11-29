@@ -39,3 +39,4 @@ Bem-vindo ao pré-lançamento do **MAYaMenu**! Esta versão enxuta foi desenhada
 
 ## Dúvidas ou Feedback
 Este aplicativo está em **teste de lançamento**. Caso encontre qualquer dificuldade ou queira sugerir melhorias, escreva para **`contato@mayamenu.com.br`**.
+

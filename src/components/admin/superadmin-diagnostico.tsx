@@ -193,10 +193,11 @@ export function SuperadminDiagnostico() {
             {mesas.map((m) => (
               <div
                 key={m.numero}
-                className={`p-2.5 rounded-xl border text-xs ${m.inconsistente
+                className={`p-2.5 rounded-xl border text-xs ${
+                  m.inconsistente
                     ? "border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/30"
                     : "border-border bg-muted/30"
-                  }`}
+                }`}
               >
                 <div className="flex items-center justify-between font-bold">
                   <span>Mesa {m.numero}</span>

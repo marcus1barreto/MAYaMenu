@@ -40,12 +40,11 @@ env:
     value: 2024-10-21
     availability:
       - RUNTIME
-  # Descomentar após criar os secrets no Secret Manager via `firebase apphosting:secrets:set`:
-  # - variable: AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT
-  #   secret: AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT
-  #   availability:
-  #     - RUNTIME
-  # - variable: AZURE_DOCUMENT_INTELLIGENCE_KEY
-  #   secret: AZURE_DOCUMENT_INTELLIGENCE_KEY
-  #   availability:
-  #     - RUNTIME
+  - variable: AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT
+    secret: AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT
+    availability:
+      - RUNTIME
+  - variable: AZURE_DOCUMENT_INTELLIGENCE_KEY
+    secret: AZURE_DOCUMENT_INTELLIGENCE_KEY
+    availability:
+      - RUNTIME
