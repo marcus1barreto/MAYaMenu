@@ -12,7 +12,9 @@ const databaseId =
 
 export const adminApp: App = getApps().length
   ? getApp()
-  : initializeApp({ projectId });
+  : process.env.FIREBASE_CONFIG || process.env.K_SERVICE
+    ? initializeApp()
+    : initializeApp({ projectId });
 
 export const adminAuth: Auth = getAuth(adminApp);
 export const adminDb: Firestore = getFirestore(adminApp, databaseId);
