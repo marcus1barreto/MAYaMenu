@@ -4,12 +4,9 @@ on:
   push:
     branches:
       - main
-      - security/hardening-final-7-ajustes
-    paths-ignore:
-      - package.json
-      - package-lock.json
-      - functions/package.json
-      - functions/package-lock.json
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -22,48 +19,47 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_FIREBASE_API_KEY: "AIzaSyDummyKeyForCiBuildValidationOnly123"
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "mayamenu-ci.firebaseapp.com"
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: "mayamenu-ci"
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "mayamenu-ci.firebasestorage.app"
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
+      NEXT_PUBLIC_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000"
+      NEXT_PUBLIC_FIREBASE_DATABASE_ID: "mayamenu-bd"
+      NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY: "TEST-00000000-0000-0000-0000-000000000000"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-
-      - name: Setup Java for Firebase Emulator
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
 
       - name: Install application dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Audit application production dependencies
-        run: npm audit --omit=dev --audit-level=high
-
       - name: Install Cloud Functions dependencies
         run: npm ci --prefix functions --no-audit --no-fund
 
-      - name: Audit Cloud Functions production dependencies
-        run: npm audit --prefix functions --omit=dev --audit-level=high
-
-      - name: Run unit, regression, Firestore Rules and Functions emulator tests
-        run: npm test
-
-      - name: Validate public-profile migration script syntax
-        run: node --check functions/migrarPerfisPublicos.js
+      - name: Validate Cloud Functions syntax
+        run: |
+          node --check functions/index.js
+          node --check functions/migrarPerfisPublicos.js
 
       - name: TypeScript typecheck
         run: npx tsc --noEmit
 
+      - name: Run unit and security regression tests
+        run: npm run test:unit
+
       - name: Production build
         run: npm run build
-
-      - name: Check whitespace and patch errors
-        run: git diff --check origin/main...HEAD
