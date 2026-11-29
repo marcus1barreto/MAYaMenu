@@ -608,7 +608,8 @@ async function executarGerenciarQrAcessoSetor(firestoreDb, authUid, authToken, p
 
   const tokenGerado = acao === 'revogar' ? null : crypto.randomBytes(24).toString('hex');
   const agoraIso = new Date().toISOString();
-  const staffDocId = setor === 'admin' ? null : buildQrSetorStaffDocId(setor, restDoc.id);
+  // Todos os setores (incluindo 'admin') usam UID sintético isolado e revogável em equipe/
+  const staffDocId = buildQrSetorStaffDocId(setor, restDoc.id);
   let novaVersao = 1;
   let slugAtual = restDataInicial.slug || restDoc.id;
 
@@ -658,12 +659,18 @@ async function executarGerenciarQrAcessoSetor(firestoreDb, authUid, authToken, p
 
     if (staffDocId) {
       const staffRef = restDoc.ref.collection('equipe').doc(staffDocId);
+      const nomeSetor =
+        setor === 'cozinha'
+          ? 'Acesso QR Cozinha'
+          : setor === 'garcom'
+            ? 'Acesso QR Salão'
+            : 'Acesso QR Admin Operacional';
       t.set(
         staffRef,
         {
           uid: staffDocId,
           role: setor,
-          nome: setor === 'cozinha' ? 'Acesso QR Cozinha' : 'Acesso QR Salão',
+          nome: nomeSetor,
           ativo: acao !== 'revogar',
           tipo: 'qr_setor',
           ocultoListaPin: true,
@@ -725,6 +732,12 @@ async function executarLoginComQrSetor(firestoreDb, data, rawRequest, authApi = 
 
   const realRestauranteId = restDoc.id;
   const restData = restDoc.data() || {};
+  if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
+    throw new functions.https.HttpsError(
+      'failed-precondition',
+      'Estabelecimento suspenso. Acesso por QR de setor temporariamente bloqueado.'
+    );
+  }
   const agora = Date.now();
   const clientIp = extrairIpConviavel(rawRequest);
   const ipKey = sanitizarChave(clientIp);
@@ -760,24 +773,16 @@ async function executarLoginComQrSetor(firestoreDb, data, rawRequest, authApi = 
   );
 
   let targetUid = null;
-  const targetRole = setor === 'admin' ? 'owner' : setor;
+  const targetRole = setor;
 
   if (credencialValida) {
-    if (setor === 'admin') {
-      if (typeof restData.ownerId === 'string' && restData.ownerId.trim().length > 0) {
-        targetUid = String(restData.ownerId);
-      } else {
-        credencialValida = false;
-      }
+    const staffDocId = buildQrSetorStaffDocId(setor, realRestauranteId);
+    const staffSnap = await restDoc.ref.collection('equipe').doc(staffDocId).get();
+    const sData = staffSnap.exists ? (staffSnap.data() || {}) : {};
+    if (staffSnap.exists && sData.ativo === true && sData.role === setor && sData.tipo === 'qr_setor') {
+      targetUid = staffDocId;
     } else {
-      const staffDocId = buildQrSetorStaffDocId(setor, realRestauranteId);
-      const staffSnap = await restDoc.ref.collection('equipe').doc(staffDocId).get();
-      const sData = staffSnap.exists ? (staffSnap.data() || {}) : {};
-      if (staffSnap.exists && sData.ativo === true && sData.role === setor && sData.tipo === 'qr_setor') {
-        targetUid = staffDocId;
-      } else {
-        credencialValida = false;
-      }
+      credencialValida = false;
     }
   }
 
@@ -897,8 +902,8 @@ async function executarEnviarContatoEspecialista(
   const janelaContatoMs = 30 * 60 * 1000;
   const maxTentativasContatoIp = 4;
   const clientIp = extrairIpConviavel(rawRequest);
-  const ipKey = sanitizarChave(clientIp);
-  const rateRef = firestoreDb.collection('_contato_rate_limits').doc(`ip_${ipKey}`);
+  const ipHash = crypto.createHash('sha256').update(clientIp || 'unknown_ip').digest('hex').slice(0, 24);
+  const rateRef = firestoreDb.collection('_contato_rate_limits').doc(`ip_${ipHash}`);
   const chamadoId = `sup-${agora.toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
   const chamadoRef = firestoreDb.collection('chamados_suporte').doc(chamadoId);
 
@@ -5101,6 +5106,7 @@ exports._internal = {
   executarMercadoPagoWebhook,
   marcarTentativaPagamentoRevisao,
   limitarCriacaoPreferenciaPro,
+  executarTransferirMesaCliente,
 };
 
 /**
@@ -5137,28 +5143,39 @@ exports.pixWebhook = functions.https.onRequest(async (req, res) => {
  * Transferência atômica de mesa pelo cliente ("só solta o galho quando estiver seguro no outro").
  * Move comanda, pedidos e kds_tickets ativos da mesa de origem para a mesa de destino.
  */
-exports.transferirMesaCliente = functions.https.onCall(async (data, context) => {
-  const authUid = context.auth && context.auth.uid;
+const MAX_ESCRITAS_TRANSFERENCIA = 450;
+
+async function executarTransferirMesaCliente(firestoreDb, authUid, data) {
   if (!authUid) {
     throw new functions.https.HttpsError('unauthenticated', 'Autenticação necessária.');
   }
 
-  const firestoreDb = getDb();
-  const restauranteId = String((data && data.restauranteId) || '').trim();
-  const mesaOrigemStr = String((data && data.mesaOrigem) ?? '').trim();
-  const mesaDestinoStr = String((data && data.mesaDestino) ?? '').trim();
-  const qrCredencial = String((data && data.qrCredencial) || '').trim();
-  const mesaDestinoNum = Number(mesaDestinoStr);
-  if (!restauranteId || !mesaOrigemStr || !mesaDestinoStr || !Number.isFinite(mesaDestinoNum) || mesaDestinoNum <= 0) {
-    throw new functions.https.HttpsError('invalid-argument', 'Dados de transferência inválidos.');
-  }
-  if (mesaOrigemStr === mesaDestinoStr) {
-    return { ok: true, mesaDestino: mesaDestinoNum, transferida: false };
+  const restauranteId = normalizarIdDocumentoOperacional(
+    data && data.restauranteId,
+    'Estabelecimento'
+  );
+  const mesaOrigemNorm = normalizarMesaIdentificador(data && data.mesaOrigem);
+  const mesaDestinoNorm = normalizarMesaIdentificador(data && data.mesaDestino);
+  const qrCredencial = typeof (data && data.qrCredencial) === 'string'
+    ? data.qrCredencial.trim()
+    : '';
+
+  if (mesaOrigemNorm.mesaId === mesaDestinoNorm.mesaId) {
+    return { ok: true, mesaDestino: mesaDestinoNorm.numero, transferida: false };
   }
 
   const restDoc = await resolverRestDoc(firestoreDb, restauranteId);
-  const mesaOrigemRef = restDoc.ref.collection('mesas').doc(mesaOrigemStr);
-  const mesaDestinoRef = restDoc.ref.collection('mesas').doc(mesaDestinoStr);
+  const restData = restDoc.data() || {};
+  if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
+    throw new functions.https.HttpsError(
+      'failed-precondition',
+      'Estabelecimento temporariamente suspenso para novas operações.'
+    );
+  }
+  validarLimiteMesaLicenciado(restData, mesaDestinoNorm.numero);
+
+  const mesaOrigemRef = restDoc.ref.collection('mesas').doc(mesaOrigemNorm.mesaId);
+  const mesaDestinoRef = restDoc.ref.collection('mesas').doc(mesaDestinoNorm.mesaId);
   const comandaOrigemRef = mesaOrigemRef.collection('comandas_abertas').doc(authUid);
   const comandaDestinoRef = mesaDestinoRef.collection('comandas_abertas').doc(authUid);
 
@@ -5177,10 +5194,22 @@ exports.transferirMesaCliente = functions.https.onCall(async (data, context) => 
     if (mDest.ativa !== true || ['inativa', 'bloqueada', 'reservada'].includes(mDest.statusEstrutural)) {
       throw new functions.https.HttpsError('failed-precondition', 'Mesa de destino indisponível para transferência.');
     }
-    if (typeof mDest.qrCredencialHash === 'string' && qrCredencial) {
+
+    // Exige credencial QR válida sempre que a mesa de destino possuir hash cadastrado
+    const hashEsperado = typeof mDest.qrCredencialHash === 'string' ? mDest.qrCredencialHash.trim() : '';
+    if (hashEsperado.length > 0) {
+      if (!qrCredencial) {
+        throw new functions.https.HttpsError(
+          'permission-denied',
+          'Escaneie o QR Code válido da mesa de destino para concluir a transferência.'
+        );
+      }
       const recebido = hashQrCredencial(qrCredencial);
-      if (!compararSegredoConstante(recebido, mDest.qrCredencialHash)) {
-        throw new functions.https.HttpsError('permission-denied', 'QR Code da mesa de destino inválido ou expirado.');
+      if (!compararSegredoConstante(recebido, hashEsperado)) {
+        throw new functions.https.HttpsError(
+          'permission-denied',
+          'QR Code da mesa de destino inválido ou expirado.'
+        );
       }
     }
 
@@ -5195,34 +5224,75 @@ exports.transferirMesaCliente = functions.https.onCall(async (data, context) => 
       throw new functions.https.HttpsError('failed-precondition', 'Já existe uma comanda ativa sua na mesa de destino.');
     }
 
-    const pedidosSnap = await tx.get(comandaOrigemRef.collection('pedidos'));
+    const [pedidosOrigemSnap, pedidosDestinoStaleSnap] = await Promise.all([
+      tx.get(comandaOrigemRef.collection('pedidos')),
+      comandaDestinoSnap.exists
+        ? tx.get(comandaDestinoRef.collection('pedidos'))
+        : Promise.resolve({ docs: [] }),
+    ]);
+
+    const kdsRefs = pedidosOrigemSnap.docs.map((pDoc) =>
+      restDoc.ref.collection('kds_tickets').doc(pDoc.id)
+    );
+    let kdsSnaps = [];
+    if (kdsRefs.length > 0) {
+      if (typeof tx.getAll === 'function') {
+        kdsSnaps = await tx.getAll(...kdsRefs);
+      } else {
+        kdsSnaps = await Promise.all(kdsRefs.map((ref) => tx.get(ref)));
+      }
+    }
+
+    const kdsExistentes = kdsSnaps.filter((s) => s && s.exists);
+    const totalEscritas =
+      2 + // set comandaDestino + delete comandaOrigem
+      pedidosDestinoStaleSnap.docs.length +
+      pedidosOrigemSnap.docs.length * 2 + // set destino + delete origem
+      kdsExistentes.length +
+      (mDest.statusEstrutural === 'livre' || !mDest.statusEstrutural ? 1 : 0);
+
+    if (totalEscritas > MAX_ESCRITAS_TRANSFERENCIA) {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'A comanda possui muitos lançamentos para transferência automática. Solicite apoio ao garçom.'
+      );
+    }
+
     const agora = admin.firestore.FieldValue.serverTimestamp();
+
+    // Limpa eventuais pedidos residuais de uma visita anterior arquivada na mesa de destino
+    pedidosDestinoStaleSnap.docs.forEach((staleDoc) => {
+      tx.delete(staleDoc.ref);
+    });
 
     tx.set(comandaDestinoRef, {
       ...cData,
-      mesa: mesaDestinoNum,
-      numeroMesa: mesaDestinoNum,
+      arquivada: false,
+      mesa: mesaDestinoNorm.numero,
+      numeroMesa: mesaDestinoNorm.numero,
       atualizadoEm: agora,
     });
     tx.delete(comandaOrigemRef);
 
-    pedidosSnap.docs.forEach((pDoc) => {
+    pedidosOrigemSnap.docs.forEach((pDoc, idx) => {
       const pData = pDoc.data() || {};
       const novoPedidoRef = comandaDestinoRef.collection('pedidos').doc(pDoc.id);
       tx.set(novoPedidoRef, {
         ...pData,
-        mesa: mesaDestinoNum,
-        numeroMesa: mesaDestinoNum,
+        mesa: mesaDestinoNorm.numero,
+        numeroMesa: mesaDestinoNorm.numero,
         atualizadoEm: agora,
       });
       tx.delete(pDoc.ref);
-      const kdsRef = restDoc.ref.collection('kds_tickets').doc(pDoc.id);
-      tx.update(kdsRef, {
-        mesa: mesaDestinoNum,
-        numeroMesa: mesaDestinoNum,
-        pedidoRefPath: novoPedidoRef.path,
-        atualizadoEm: agora,
-      });
+      const kdsSnap = kdsSnaps[idx];
+      if (kdsSnap && kdsSnap.exists) {
+        tx.update(kdsRefs[idx], {
+          mesa: mesaDestinoNorm.numero,
+          numeroMesa: mesaDestinoNorm.numero,
+          pedidoRefPath: novoPedidoRef.path,
+          atualizadoEm: agora,
+        });
+      }
     });
 
     if (mDest.statusEstrutural === 'livre' || !mDest.statusEstrutural) {
@@ -5231,7 +5301,11 @@ exports.transferirMesaCliente = functions.https.onCall(async (data, context) => 
     transferida = true;
   });
 
-  return { ok: true, mesaDestino: mesaDestinoNum, transferida };
+  return { ok: true, mesaDestino: mesaDestinoNorm.numero, transferida };
+}
+
+exports.transferirMesaCliente = functions.https.onCall(async (data, context) => {
+  return executarTransferirMesaCliente(getDb(), context.auth && context.auth.uid, data);
 });
 
 

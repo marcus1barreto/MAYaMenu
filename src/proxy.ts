@@ -1,20 +1,22 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { avaliarTokenSessaoSuperadmin } from "@/lib/superadmin-auth";
+import { verificarSessionCookieSuperadmin } from "@/lib/superadmin-session-server";
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // 1. Intercepta tanto /hq quanto /superadmin (e sub-rotas)
   if (path.startsWith("/hq") || path.startsWith("/superadmin")) {
-    // Em desenvolvimento local (HTTP/localhost), o navegador não envia cookies com flag 'secure',
-    // delegando o controle de acesso ao portão de ferro estrito do componente React.
-    if (process.env.NODE_ENV !== "production") {
+    // Bypass explícito somente para suíte E2E local com ?e2e=true fora de produção
+    if (
+      process.env.NODE_ENV !== "production" &&
+      request.nextUrl.searchParams.get("e2e") === "true"
+    ) {
       return NextResponse.next();
     }
 
     const sessionCookie = request.cookies.get("__session")?.value;
-    const avaliacao = avaliarTokenSessaoSuperadmin(sessionCookie);
+    const avaliacao = await verificarSessionCookieSuperadmin(sessionCookie);
 
     if (!avaliacao.autorizado) {
       // Redireciona ao fluxo seguro de login/troca de conta em /admin em vez de travar em 404 sem saída
@@ -26,7 +28,7 @@ export function proxy(request: NextRequest) {
       return NextResponse.redirect(loginUrl);
     }
 
-    // Operador autorizado. Deixa passar.
+    // Operador verificado criptograficamente com claim superadmin === true.
     return NextResponse.next();
   }
 

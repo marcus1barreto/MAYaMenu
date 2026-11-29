@@ -1,11 +1,24 @@
 rules_version = '2';
 
 // Fotos públicas do cardápio e da equipe.
-// Uploads somente pelo titular do tenant, com limite de tamanho e MIME permitido.
+// Uploads bloqueados para usuários anônimos; permitidos apenas para o titular
+// autenticado (claim owner + restauranteId ou UID compatível não-anônimo) ou superadmin.
 service firebase.storage {
   match /b/{bucket}/o {
+    function isNonAnonymous() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
     function isRestaurantOwner(restauranteId) {
-      return request.auth != null && request.auth.uid == restauranteId;
+      return isNonAnonymous() && (
+        request.auth.token.superadmin == true
+        || (
+          request.auth.token.role == 'owner'
+          && request.auth.token.restauranteId == restauranteId
+        )
+        || request.auth.uid == restauranteId
+      );
     }
 
     match /restaurantes/{restauranteId}/cardapio/{fileName} {

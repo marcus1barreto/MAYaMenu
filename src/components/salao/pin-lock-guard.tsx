@@ -23,6 +23,10 @@ import { collection, doc, getDoc, getDocs, query, where } from "firebase/firesto
 import { httpsCallable } from "firebase/functions";
 import { signInWithCustomToken } from "firebase/auth";
 import { CrachaScannerModal, type CrachaPayload } from "./cracha-scanner-modal";
+import {
+  getColaboradorSessionKey,
+  getPinUnlockedKey,
+} from "@/lib/qr-acesso-setor";
 
 export interface ColaboradorItem {
   id: string;
@@ -71,7 +75,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
         if (ativo) setDesbloqueado(false);
         return;
       }
-      const salvo = sessionStorage.getItem(`mayamenu_pin_unlocked_${role}_${targetRestId}`);
+      const salvo = sessionStorage.getItem(getPinUnlockedKey(role, targetRestId));
       if (salvo !== "true") {
         if (ativo) setDesbloqueado(false);
         return;
@@ -79,7 +83,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
 
       const currentUser = auth.currentUser;
       if (!currentUser || currentUser.isAnonymous) {
-        sessionStorage.removeItem(`mayamenu_pin_unlocked_${role}_${targetRestId}`);
+        sessionStorage.removeItem(getPinUnlockedKey(role, targetRestId));
         if (ativo) setDesbloqueado(false);
         return;
       }
@@ -215,8 +219,8 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
       if (data?.token && data.membro?.role === role) {
         await signInWithCustomToken(auth, data.token);
         const tenantAutenticado = data.restauranteId || targetRestId;
-        sessionStorage.setItem(`mayamenu_pin_unlocked_${role}_${tenantAutenticado}`, "true");
-        sessionStorage.setItem(`mayamenu_colaborador_${role}_${tenantAutenticado}`, JSON.stringify(data.membro));
+        sessionStorage.setItem(getPinUnlockedKey(role, tenantAutenticado), "true");
+        sessionStorage.setItem(getColaboradorSessionKey(role, tenantAutenticado), JSON.stringify(data.membro));
         setDesbloqueado(true);
         return;
       }
@@ -272,8 +276,8 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
         throw new Error("Crachá não pertence a este perfil ou estabelecimento.");
       }
       await signInWithCustomToken(auth, data.token);
-      sessionStorage.setItem(`mayamenu_pin_unlocked_${role}_${data.restauranteId}`, "true");
-      sessionStorage.setItem(`mayamenu_colaborador_${role}_${data.restauranteId}`, JSON.stringify(data.membro));
+      sessionStorage.setItem(getPinUnlockedKey(role, data.restauranteId), "true");
+      sessionStorage.setItem(getColaboradorSessionKey(role, data.restauranteId), JSON.stringify(data.membro));
       setDesbloqueado(true);
     } catch (err: any) {
       console.error("Falha ao autenticar com crachá:", err);

@@ -71,6 +71,12 @@ service cloud.firestore {
       return hasRole(restauranteId, "cozinha");
     }
 
+    // Sessão operacional revogável emitida via QR Code do setor Admin (qr_setor_admin_{restauranteId}).
+    // Escopo restrito a salão, cardápio e KDS — sem permissão em Pix, configurações da loja, equipe ou cobrança.
+    function isAdminQr(restauranteId) {
+      return hasRole(restauranteId, "admin");
+    }
+
     // Transições operacionais válidas para Pedidos e Tickets KDS
     // 'entregue' e 'cancelado' são estados finais na regra do cliente/equipe.
     function isValidOperationalTransition(antes, depois) {
@@ -196,8 +202,12 @@ service cloud.firestore {
             request.resource.data.configuracoes is map
             && resource.data.configuracoes is map
             && request.resource.data.configuracoes.diff(resource.data.configuracoes).affectedKeys().hasOnly([
-              'corPrimaria', 'tema', 'logoUrl', 'capaUrl', 'modoOperacao', 'modoFilaKds', 'taxaServico', 'pixConfig'
+              'corPrimaria', 'tema', 'logoUrl', 'capaUrl', 'modoOperacao', 'modoFilaKds', 'taxaServico', 'pixConfig', 'permitirPagamentoAntecipado'
             ])
+            && (
+              !request.resource.data.configuracoes.diff(resource.data.configuracoes).affectedKeys().hasAny(['permitirPagamentoAntecipado'])
+              || request.resource.data.configuracoes.permitirPagamentoAntecipado is bool
+            )
           )
         )
       );
@@ -224,11 +234,11 @@ service cloud.firestore {
       }
 
       // Cardápio público. Itens patrocinados são inseridos pelo backend e não podem
-      // ser falsificados, editados ou removidos pelo estabelecimento.
+      // ser falsificados, alterados em metadados contratuais ou excluídos pelo estabelecimento.
       match /cardapio/{itemId} {
         allow read: if true;
         allow create: if isSuperAdmin() || (
-          (isOwner(restauranteId) || (isCozinha(restauranteId) && request.resource.data.ativo == false))
+          (isOwner(restauranteId) || isAdminQr(restauranteId))
           && !itemId.matches('^spn-.*')
           && !('origemPatrocinadorId' in request.resource.data)
           && !('patrocinioId' in request.resource.data)
@@ -239,10 +249,22 @@ service cloud.firestore {
         );
         allow update: if isSuperAdmin() || (
           isCozinha(restauranteId)
+          && !itemId.matches('^spn-.*')
+          && !('origemPatrocinadorId' in resource.data)
+          && resource.data.get('bloqueadoParaExclusao', false) != true
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ativo'])
           && request.resource.data.ativo is bool
         ) || (
-          isOwner(restauranteId)
+          // Em itens patrocinados, o lojista/admin operacional só pode ajustar preço de venda ou pausar disponibilidade
+          (isOwner(restauranteId) || isAdminQr(restauranteId))
+          && (itemId.matches('^spn-.*') || ('origemPatrocinadorId' in resource.data))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ativo', 'precoBase'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ativo'])
+            || request.resource.data.ativo is bool)
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['precoBase'])
+            || (request.resource.data.precoBase is number && request.resource.data.precoBase >= 0))
+        ) || (
+          (isOwner(restauranteId) || isAdminQr(restauranteId))
           && !itemId.matches('^spn-.*')
           && !('origemPatrocinadorId' in resource.data)
           && !('origemPatrocinadorId' in request.resource.data)
@@ -258,7 +280,7 @@ service cloud.firestore {
           && !('seloPatrocinador' in request.resource.data)
         );
         allow delete: if isSuperAdmin() || (
-          isOwner(restauranteId)
+          (isOwner(restauranteId) || isAdminQr(restauranteId))
           && !itemId.matches('^spn-.*')
           && !('origemPatrocinadorId' in resource.data)
           && resource.data.get('bloqueadoParaExclusao', false) != true
@@ -267,22 +289,22 @@ service cloud.firestore {
 
       // Fichas técnicas e receitas privadas do Chef (nunca expostas no cardápio público)
       match /fichas_tecnicas/{fichaId} {
-        allow read: if isOwner(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin();
-        allow create, update: if isOwner(restauranteId) || isCozinha(restauranteId) || isSuperAdmin();
-        allow delete: if isOwner(restauranteId) || isSuperAdmin();
+        allow read: if isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin();
+        allow create, update: if isOwner(restauranteId) || isAdminQr(restauranteId) || isCozinha(restauranteId) || isSuperAdmin();
+        allow delete: if isOwner(restauranteId) || isAdminQr(restauranteId) || isSuperAdmin();
       }
 
       // Fila Operacional da Cozinha (KDS Tickets Isolados)
       match /kds_tickets/{ticketId} {
         // Leitura restrita à equipe operacional do restaurante ou superadmin
-        allow read: if isOwner(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin();
+        allow read: if isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin();
 
         // Criação de tickets no KDS:
         // EXCLUSIVA das Cloud Functions (Admin SDK) via criarPedidoCliente / lancarPedidoGarcom.
         allow create: if false;
 
         // Equipe ativa só pode avançar o status operacional seguindo o ciclo válido
-        allow update: if (isOwner(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin())
+        allow update: if (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'atualizadoEm'])
           && isValidOperationalTransition(resource.data.status, request.resource.data.status);
 
@@ -294,8 +316,8 @@ service cloud.firestore {
       // Campos de credencial QR (qrCredencialHash, qrVersao, qrCredencial) são protegidos contra escrita direta
       // Livro-razão financeiro imutável (append-only)
       match /movimentacoes_caixa/{movId} {
-        allow read: if isOwner(restauranteId) || isGarcom(restauranteId) || isSuperAdmin();
-        allow create: if (isOwner(restauranteId) || isGarcom(restauranteId) || isSuperAdmin())
+        allow read: if isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin();
+        allow create: if (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin())
           && request.resource.data.valorCentavos is int
           && request.resource.data.valorCentavos >= 0
           && request.resource.data.idempotencyKey == movId;
@@ -303,8 +325,8 @@ service cloud.firestore {
       }
 
       match /mesas/{numeroMesa} {
-        allow read: if isOwner(restauranteId) || isGarcom(restauranteId) || isSuperAdmin();
-        allow create: if (isOwner(restauranteId) || isGarcom(restauranteId) || isSuperAdmin())
+        allow read: if isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin();
+        allow create: if (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin())
           && !('qrCredencialHash' in request.resource.data)
           && !('qrVersao' in request.resource.data)
           && !('qrCredencial' in request.resource.data)
@@ -319,7 +341,7 @@ service cloud.firestore {
             || request.resource.data.statusEstrutural in ['livre', 'reservada', 'bloqueada']);
         allow update: if (
           isSuperAdmin()
-          || ((isOwner(restauranteId) || isGarcom(restauranteId))
+          || ((isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId))
             && resource.data.statusEstrutural != 'inativa')
         )
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -337,8 +359,9 @@ service cloud.firestore {
 
         // NÓ PAI: Comanda da Sessão do Cliente (agrega o subtotal)
         match /comandas_abertas/{clienteId} {
-          // Leitura restrita: apenas o dono, garçom, superadmin ou o titular da sessão
+          // Leitura restrita: apenas o dono, admin QR operacional, garçom, superadmin ou o titular da sessão
           allow read: if isOwner(restauranteId)
+            || isAdminQr(restauranteId)
             || isGarcom(restauranteId)
             || isSuperAdmin()
             || (isSignedIn() && request.auth.uid == clienteId);
@@ -353,12 +376,21 @@ service cloud.firestore {
             || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['restauranteId'])
           ) && (
             (
-              (isOwner(restauranteId) || isGarcom(restauranteId) || isSuperAdmin())
+              (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin())
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'chamadoGarcom',
                 'garcomResponsavel',
                 'atualizadoEm'
               ])
+            )
+            || (
+              isCozinha(restauranteId)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'chamadoGarcom',
+                'atualizadoEm'
+              ])
+              && request.resource.data.chamadoGarcom is map
+              && request.resource.data.chamadoGarcom.ativo == false
             )
             || (
               isSignedIn()
@@ -397,6 +429,7 @@ service cloud.firestore {
           // NÓ FILHO: Rodadas do Cliente (Vai para o KDS da Cozinha)
           match /pedidos/{pedidoId} {
             allow read: if isOwner(restauranteId)
+              || isAdminQr(restauranteId)
               || isGarcom(restauranteId)
               || isCozinha(restauranteId)
               || isSuperAdmin()
@@ -406,7 +439,7 @@ service cloud.firestore {
             allow create: if false;
 
             // Apenas a equipe ativa do restaurante pode avançar status operacional válido do pedido
-            allow update: if (isOwner(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin())
+            allow update: if (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin())
               && (
                 request.resource.data.restauranteId == resource.data.restauranteId
                 || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['restauranteId'])
@@ -427,7 +460,7 @@ service cloud.firestore {
 
       // Histórico de Sessões de Mesas: criado exclusivamente por liberarMesaBackend (Admin SDK)
       match /historico_sessoes_mesas/{historicoId} {
-        allow read: if isOwner(restauranteId) || isGarcom(restauranteId) || isSuperAdmin();
+        allow read: if isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin();
         allow write: if false;
       }
 

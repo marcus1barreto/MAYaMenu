@@ -8,7 +8,7 @@ import type { MenuItem, ComandaCliente, HistoricoSessaoMesa, TipoChavePix, Ficha
 import { getLimitesLicenca, getPlanoRestaurante } from "@/lib/licenca-limites";
 import { parseDateToMillis } from "@/lib/datas";
 import { db } from "@/lib/firebase";
-import { collectionGroup, query, where, onSnapshot } from "firebase/firestore";
+import { collection, collectionGroup, query, where, onSnapshot } from "firebase/firestore";
 import { simularImpressaoTermicaPDF } from "@/lib/thermal-pdf-simulator";
 import {
   escutarCardapio,
@@ -232,6 +232,7 @@ export function AdminDashboard({
     restaurante?.municipio || restaurante?.configuracoes?.pixConfig?.cidade || ""
   );
   const [salvandoConfig, setSalvandoConfig] = useState(false);
+  const [erroConfig, setErroConfig] = useState<string | null>(null);
   const [scannerBalcaoAberto, setScannerBalcaoAberto] = useState(false);
   const [modalImportarCardapioAberto, setModalImportarCardapioAberto] = useState(false);
   const [modalImportarIAAberto, setModalImportarIAAberto] = useState(false);
@@ -450,8 +451,7 @@ export function AdminDashboard({
   useEffect(() => {
     if (!restaurante?.id) return;
     const qKds = query(
-      collectionGroup(db, "kds_tickets"),
-      where("restauranteId", "==", restaurante.id),
+      collection(db, "restaurantes", restaurante.id, "kds_tickets"),
       where("status", "in", ["a_fazer", "em_preparo", "pronto"])
     );
     const unsub = onSnapshot(
@@ -1097,8 +1097,9 @@ export function AdminDashboard({
     }
   };
 
-  const handleSalvarConfiguracoes = async () => {
+  const handleSalvarConfiguracoes = async (): Promise<boolean> => {
     setSalvandoConfig(true);
+    setErroConfig(null);
     try {
       await atualizarRestaurante({
         configuracoes: {
@@ -1139,6 +1140,15 @@ export function AdminDashboard({
           );
         }
       }
+      return true;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar as configurações da loja. Tente novamente.";
+      console.error("Falha ao salvar configurações da loja:", err);
+      setErroConfig(msg);
+      return false;
     } finally {
       setSalvandoConfig(false);
     }
@@ -3570,11 +3580,20 @@ export function AdminDashboard({
               </div>
             </div>
 
+            {erroConfig && (
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
+                {erroConfig}
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-2 pt-2">
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setModalConfigAberto(false)}
+                onClick={() => {
+                  setErroConfig(null);
+                  setModalConfigAberto(false);
+                }}
                 className="text-muted-foreground hover:text-foreground rounded-xl text-xs"
               >
                 Fechar
@@ -3582,8 +3601,8 @@ export function AdminDashboard({
               <Button
                 type="button"
                 onClick={async () => {
-                  await handleSalvarConfiguracoes();
-                  setModalConfigAberto(false);
+                  const ok = await handleSalvarConfiguracoes();
+                  if (ok) setModalConfigAberto(false);
                 }}
                 disabled={salvandoConfig}
                 className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs h-10 px-5 shadow-xs flex items-center gap-1.5"

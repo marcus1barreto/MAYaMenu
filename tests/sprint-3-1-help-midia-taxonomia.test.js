@@ -46,6 +46,7 @@ const helpKnowledge = carregarModuloTs("src/modules/help/help-knowledge.ts");
 const helpAi = carregarModuloTs("src/modules/help/help-ai-service.ts");
 const helpSuggestions = carregarModuloTs("src/modules/help/help-suggestions.ts");
 const acsEmail = carregarModuloTs("src/modules/help/acs-email-service.ts");
+const apiServerUtils = carregarModuloTs("src/lib/api-server-utils.ts");
 
 let passed = 0;
 let failed = 0;
@@ -362,6 +363,86 @@ async function main() {
     assert.match(capturedAuth, /^HMAC-SHA256 SignedHeaders=/);
     assert.strictEqual(capturedBody.recipients.to[0].address, "comercial@mayamenu.com.br");
     assert.strictEqual(capturedBody.replyTo[0].address, "joao@bistro.com.br");
+
+    // Trava de anti-email-bombing: enviarConfirmacaoSolicitante=false envia apenas 1 e-mail (para equipe)
+    let chamadasFetch = 0;
+    const semConfirmacao = await acsEmail.dispararEmailsTicketSuporte(
+      {
+        chamadoId: "sup-abc-124",
+        nome: "Visitante\r\nInjetado",
+        email: "vitima@terceiro.com",
+        assunto: "suporte_tecnico",
+        mensagem: "Teste com trava de confirmação.",
+        rotaAtual: "/precos",
+      },
+      {
+        config: cfg,
+        enviarConfirmacaoSolicitante: false,
+        fetchFn: async (_url, opts) => {
+          chamadasFetch += 1;
+          const b = JSON.parse(opts.body);
+          assert.strictEqual(b.content.subject.includes("\r"), false);
+          assert.strictEqual(b.content.subject.includes("\n"), false);
+          return {
+            ok: true,
+            status: 202,
+            headers: { get: () => "https://acs/op/2" },
+            async json() {
+              return { id: "op-acs-1000" };
+            },
+          };
+        },
+      }
+    );
+    assert.strictEqual(semConfirmacao.status, "enviado");
+    assert.strictEqual(chamadasFetch, 1);
+  });
+
+  await runTest("Onda 1 (P0-04): extração confiável de IP ignora spoofing à esquerda, x-real-ip e proxy privado, e rateMemoria é limitada", () => {
+    const reqSpoof = new Request("https://mayamenu.com.br/api/help/ask", {
+      headers: {
+        "x-forwarded-for": "1.2.3.4, 200.150.10.25, 10.128.0.4",
+        "x-real-ip": "9.9.9.9",
+      },
+    });
+    assert.strictEqual(
+      apiServerUtils.extrairIpClienteConfiavel(reqSpoof),
+      "200.150.10.25"
+    );
+
+    const reqSemXff = new Request("https://mayamenu.com.br/api/help/ask", {
+      headers: { "x-real-ip": "9.9.9.9" },
+    });
+    assert.strictEqual(
+      apiServerUtils.extrairIpClienteConfiavel(reqSemXff),
+      "unknown_ip"
+    );
+
+    const store = new Map();
+    const agora = 1_700_000_000_000;
+    for (let i = 0; i < 15; i += 1) {
+      apiServerUtils.verificarRateLimitMemoriaLimitada(
+        store,
+        `ip_${i}`,
+        60_000,
+        2,
+        agora,
+        10
+      );
+    }
+    assert.ok(store.size <= 10, `Esperado store.size <= 10, obtido ${store.size}`);
+    assert.strictEqual(
+      apiServerUtils.verificarRateLimitMemoriaLimitada(store, "ip_fixo", 60_000, 2, agora, 10),
+      true
+    );
+    assert.strictEqual(
+      apiServerUtils.verificarRateLimitMemoriaLimitada(store, "ip_fixo", 60_000, 2, agora, 10),
+      true
+    );
+    assert.strictEqual(
+      apiServerUtils.verificarRateLimitMemoriaLimitada(store, "ip_fixo", 60_000, 2, agora, 10),
+      false
+    );
   });
 
   await runTest("Regra de ouro de desacoplamento: módulos Help e Taxonomia não importam Mesa, Garçom ou Comanda", () => {

@@ -1137,7 +1137,7 @@ export function MenuView({
               restauranteId: restaurante.id,
               mesaOrigem: numeroMesa,
               mesaDestino: Number(novaMesa),
-              qrCredencial: qrCredencialLida || qrCredencialAtiva || "",
+              qrCredencial: qrCredencialLida || "",
             });
           } catch (err: any) {
             console.warn("Falha ao transferir comanda para a nova mesa:", err);

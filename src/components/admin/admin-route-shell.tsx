@@ -35,7 +35,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
     try {
       if (user && !user.isAnonymous) {
         const token = await user.getIdToken();
-        sincronizarCookieSessao(token);
+        await sincronizarCookieSessao(token);
       }
     } catch {
       // Segue com o redirecionamento usando o cookie atual caso getIdToken falhe momentaneamente
@@ -46,7 +46,19 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
   // Encaminhamento automático: ?redirect= válido, SuperAdmin sem loja, ou entrada raiz /admin -> /admin/operacao.
   useEffect(() => {
     if (carregando || !user || user.isAnonymous) return;
-    if (user.uid.startsWith("pin_") || user.uid.startsWith("qr_setor_")) return;
+    const ehSessaoQrAdmin = user.uid.startsWith("qr_setor_admin_");
+    if (user.uid.startsWith("pin_") || (user.uid.startsWith("qr_setor_") && !ehSessaoQrAdmin)) {
+      return;
+    }
+
+    if (ehSessaoQrAdmin) {
+      if (redirectRoot && restaurante) {
+        const searchAtual =
+          typeof window !== "undefined" ? window.location.search : "";
+        router.replace(`/admin/operacao${searchAtual}`);
+      }
+      return;
+    }
 
     const destinoAuto =
       isSafeInternalRedirect(redirectTarget) && (!alvoPrivilegiado || ehContaSuperAdmin)
@@ -61,7 +73,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
         (async () => {
           try {
             const token = await user.getIdToken();
-            if (!cancelado) sincronizarCookieSessao(token);
+            if (!cancelado) await sincronizarCookieSessao(token);
           } catch {
             // Prossegue mesmo se getIdToken falhar momentaneamente
           }
@@ -107,8 +119,45 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
     );
   }
 
+  const ehSessaoQrAdmin = user.uid.startsWith("qr_setor_admin_");
+
+  // QR Admin operacional: permitido em /admin/operacao e /admin/gerencial; bloqueado em /admin/setup (Pix, Equipe, Cobrança, QRs)
+  if (ehSessaoQrAdmin && modo === "setup") {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm space-y-4 text-center">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center font-black text-xl">
+            !
+          </div>
+          <h1 className="text-lg font-black text-neutral-900">
+            Área restrita ao Proprietário
+          </h1>
+          <p className="text-sm text-neutral-600">
+            O acesso via QR Admin é restrito à operação diária (Salão ao Vivo e Cardápio). Para alterar Pix, configurações da loja, equipe, assinatura ou QR Codes, entre com a conta do Proprietário.
+          </p>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => router.replace("/admin/operacao")}
+              className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition-colors"
+            >
+              Voltar para Operação ao Vivo
+            </button>
+            <button
+              type="button"
+              onClick={() => logout()}
+              className="w-full h-10 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 font-bold text-xs transition-colors"
+            >
+              Sair do QR Admin e entrar como Proprietário
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Bloqueia sessões operacionais (/garcom ou /cozinha) no Painel Administrativo
-  if (user.uid.startsWith("pin_") || user.uid.startsWith("qr_setor_")) {
+  if (user.uid.startsWith("pin_") || (user.uid.startsWith("qr_setor_") && !ehSessaoQrAdmin)) {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm space-y-4 text-center">

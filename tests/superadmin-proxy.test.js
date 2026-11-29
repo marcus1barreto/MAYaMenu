@@ -1,45 +1,51 @@
 /**
- * Testes unitários de sessão, decodificação JWT base64url e redirecionamento do Proxy SuperAdmin.
+ * Testes unitários de verificação criptográfica do Session Cookie (__session),
+ * avaliação de claims (exp obrigatório + superadmin === true) e redirecionamento do Proxy SuperAdmin.
  * Execução: node tests/superadmin-proxy.test.js
  */
 
 const assert = require("assert");
-const fs = require("fs");
 const path = require("path");
 const esbuild = require("esbuild");
 
-const tsSource = fs.readFileSync(
-  path.join(__dirname, "..", "src", "lib", "superadmin-auth.ts"),
-  "utf8"
-);
-const compiled = esbuild.transformSync(tsSource, {
-  loader: "ts",
-  format: "cjs",
-  target: "node20",
-});
-
-const moduleObj = { exports: {} };
-const fn = new Function("exports", "module", "require", compiled.code);
-fn(moduleObj.exports, moduleObj, require);
+function carregarTs(relPath) {
+  const built = esbuild.buildSync({
+    entryPoints: [path.join(__dirname, "..", relPath)],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    target: "node20",
+    write: false,
+    external: ["firebase-admin", "firebase-admin/*"],
+    alias: {
+      "@": path.join(__dirname, "..", "src"),
+    },
+  });
+  const moduleObj = { exports: {} };
+  new Function("exports", "module", "require", built.outputFiles[0].text)(
+    moduleObj.exports,
+    moduleObj,
+    require
+  );
+  return moduleObj.exports;
+}
 
 const {
-  avaliarTokenSessaoSuperadmin,
+  avaliarClaimsSessaoSuperadmin,
   isSafeInternalRedirect,
   isPrivilegedSuperadminPath,
-} = moduleObj.exports;
+} = carregarTs("src/lib/superadmin-auth.ts");
 
-function makeJwt(payload) {
-  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
-  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${header}.${body}.sig`;
-}
+const { verificarSessionCookieSuperadmin } = carregarTs(
+  "src/lib/superadmin-session-server.ts"
+);
 
 let passed = 0;
 let failed = 0;
 
-function runTest(name, testFn) {
+async function runTest(name, testFn) {
   try {
-    testFn();
+    await testFn();
     console.log(`[PASSOU] ${name}`);
     passed += 1;
   } catch (err) {
@@ -52,97 +58,144 @@ const NOW_MS = 1_800_000_000_000;
 const FUTURE_EXP = Math.floor(NOW_MS / 1000) + 3600;
 const PAST_EXP = Math.floor(NOW_MS / 1000) - 60;
 
-runTest("Cookie ausente ou malformado redireciona para login", () => {
-  assert.deepStrictEqual(avaliarTokenSessaoSuperadmin(undefined, NOW_MS), {
-    autorizado: false,
-    motivo: "sem_cookie",
-  });
-  assert.deepStrictEqual(avaliarTokenSessaoSuperadmin("token-invalido", NOW_MS), {
-    autorizado: false,
-    motivo: "token_invalido",
-  });
-  assert.deepStrictEqual(avaliarTokenSessaoSuperadmin("a.!!!.b", NOW_MS), {
-    autorizado: false,
-    motivo: "token_invalido",
-  });
-});
+async function main() {
+  await runTest("Cookie ausente ou JWT forjado sem assinatura é rejeitado criptograficamente", async () => {
+    assert.deepStrictEqual(
+      await verificarSessionCookieSuperadmin(undefined, { nowMs: NOW_MS }),
+      { autorizado: false, motivo: "sem_cookie" }
+    );
 
-runTest("Token expirado ou anônimo não causa 404 silencioso e força novo login", () => {
-  const expirado = makeJwt({
-    email: "marcus1fialho@gmail.com",
-    exp: PAST_EXP,
-  });
-  assert.deepStrictEqual(avaliarTokenSessaoSuperadmin(expirado, NOW_MS), {
-    autorizado: false,
-    motivo: "token_expirado",
-  });
+    const forgedUnsigned =
+      Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url") +
+      "." +
+      Buffer.from(JSON.stringify({ superadmin: true, exp: FUTURE_EXP })).toString("base64url") +
+      ".assinatura_falsa";
 
-  const anonimo = makeJwt({
-    firebase: { sign_in_provider: "anonymous" },
-    exp: FUTURE_EXP,
-  });
-  assert.deepStrictEqual(avaliarTokenSessaoSuperadmin(anonimo, NOW_MS), {
-    autorizado: false,
-    motivo: "anonimo",
-  });
-});
-
-runTest("Usuário autenticado comum sinaliza conta_sem_permissao sem liberar painel", () => {
-  const restauranteJwt = makeJwt({
-    email: "dono@restaurante.com",
-    role: "owner",
-    exp: FUTURE_EXP,
-  });
-  assert.deepStrictEqual(avaliarTokenSessaoSuperadmin(restauranteJwt, NOW_MS), {
-    autorizado: false,
-    motivo: "conta_sem_permissao",
-    email: "dono@restaurante.com",
-  });
-});
-
-runTest("Operador autorizado via e-mail whitelist ou claim superadmin passa com base64url", () => {
-  const emailJwt = makeJwt({
-    email: "Marcus1Fialho@gmail.com",
-    note: "~~~???___utf8-çãõ",
-    exp: FUTURE_EXP,
-  });
-  assert.strictEqual(
-    emailJwt.split(".")[1].includes("-") && emailJwt.split(".")[1].includes("_"),
-    true
-  );
-  assert.deepStrictEqual(avaliarTokenSessaoSuperadmin(emailJwt, NOW_MS), {
-    autorizado: true,
-    motivo: "autorizado",
-    email: "marcus1fialho@gmail.com",
+    const resForjado = await verificarSessionCookieSuperadmin(forgedUnsigned, {
+      nowMs: NOW_MS,
+      verifySessionCookie: async () => {
+        const err = new Error("Decoding Firebase session cookie failed.");
+        err.code = "auth/argument-error";
+        throw err;
+      },
+    });
+    assert.deepStrictEqual(resForjado, {
+      autorizado: false,
+      motivo: "token_invalido",
+    });
   });
 
-  const claimJwt = makeJwt({
-    email: "operador@parceiro.com",
-    superadmin: true,
-    exp: FUTURE_EXP,
+  await runTest("Claims sem exp, com exp vencido ou de usuário anônimo são rejeitadas", async () => {
+    assert.deepStrictEqual(
+      avaliarClaimsSessaoSuperadmin(
+        { email: "op@mayamenu.com.br", superadmin: true },
+        NOW_MS
+      ),
+      { autorizado: false, motivo: "token_expirado" }
+    );
+
+    assert.deepStrictEqual(
+      avaliarClaimsSessaoSuperadmin(
+        { email: "op@mayamenu.com.br", superadmin: true, exp: PAST_EXP },
+        NOW_MS
+      ),
+      { autorizado: false, motivo: "token_expirado" }
+    );
+
+    const resExpiradoSdk = await verificarSessionCookieSuperadmin("cookie-expirado", {
+      nowMs: NOW_MS,
+      verifySessionCookie: async () => {
+        const err = new Error("Firebase session cookie has expired.");
+        err.code = "auth/session-cookie-expired";
+        throw err;
+      },
+    });
+    assert.deepStrictEqual(resExpiradoSdk, {
+      autorizado: false,
+      motivo: "token_expirado",
+    });
+
+    assert.deepStrictEqual(
+      avaliarClaimsSessaoSuperadmin(
+        { firebase: { sign_in_provider: "anonymous" }, exp: FUTURE_EXP },
+        NOW_MS
+      ),
+      { autorizado: false, motivo: "anonimo" }
+    );
   });
-  assert.deepStrictEqual(avaliarTokenSessaoSuperadmin(claimJwt, NOW_MS), {
-    autorizado: true,
-    motivo: "autorizado",
-    email: "operador@parceiro.com",
+
+  await runTest("Usuário autenticado sem claim superadmin === true é bloqueado (mesmo se e-mail estiver na lista legada)", async () => {
+    const comum = await verificarSessionCookieSuperadmin("cookie-owner", {
+      nowMs: NOW_MS,
+      verifySessionCookie: async () => ({
+        email: "dono@restaurante.com",
+        role: "owner",
+        exp: FUTURE_EXP,
+      }),
+    });
+    assert.deepStrictEqual(comum, {
+      autorizado: false,
+      motivo: "conta_sem_permissao",
+      email: "dono@restaurante.com",
+    });
+
+    // Sem a claim superadmin: true, apenas e-mail não basta no proxy
+    const semClaim = await verificarSessionCookieSuperadmin("cookie-sem-claim", {
+      nowMs: NOW_MS,
+      verifySessionCookie: async () => ({
+        email: "marcus1fialho@gmail.com",
+        exp: FUTURE_EXP,
+      }),
+    });
+    assert.deepStrictEqual(semClaim, {
+      autorizado: false,
+      motivo: "conta_sem_permissao",
+      email: "marcus1fialho@gmail.com",
+    });
   });
-});
 
-runTest("Valida redirecionamento interno seguro e rotas privilegiadas", () => {
-  assert.strictEqual(isSafeInternalRedirect("/superadmin"), true);
-  assert.strictEqual(isSafeInternalRedirect("//evil.com"), false);
-  assert.strictEqual(isSafeInternalRedirect("https://evil.com"), false);
-  assert.strictEqual(isPrivilegedSuperadminPath("/superadmin"), true);
-  assert.strictEqual(isPrivilegedSuperadminPath("/superadmin/diagnostico"), true);
-  assert.strictEqual(isPrivilegedSuperadminPath("/hq/ajuda"), true);
-  assert.strictEqual(isPrivilegedSuperadminPath("/admin/operacao"), false);
-  assert.strictEqual(isPrivilegedSuperadminPath("//superadmin"), false);
-});
+  await runTest("Session cookie válido e verificado com claim superadmin === true + exp futuro é autorizado", async () => {
+    let checkRevokedRecebido = false;
+    const autorizado = await verificarSessionCookieSuperadmin("cookie-valido-assinado", {
+      nowMs: NOW_MS,
+      verifySessionCookie: async (_cookie, checkRevoked) => {
+        checkRevokedRecebido = Boolean(checkRevoked);
+        return {
+          email: "Operador@MAYaMenu.com.br",
+          superadmin: true,
+          exp: FUTURE_EXP,
+        };
+      },
+    });
+    assert.strictEqual(checkRevokedRecebido, true);
+    assert.deepStrictEqual(autorizado, {
+      autorizado: true,
+      motivo: "autorizado",
+      email: "operador@mayamenu.com.br",
+    });
+  });
 
-console.log("\n=================================================");
-console.log(`Relatório Proxy SuperAdmin: ${passed} Passaram | ${failed} Falharam`);
-console.log("=================================================");
+  await runTest("Valida redirecionamento interno seguro (bloqueando //, \\\\ e controle) e rotas privilegiadas", () => {
+    assert.strictEqual(isSafeInternalRedirect("/superadmin"), true);
+    assert.strictEqual(isSafeInternalRedirect("/superadmin/ajuda"), true);
+    assert.strictEqual(isSafeInternalRedirect("//evil.com"), false);
+    assert.strictEqual(isSafeInternalRedirect("/\\evil.com"), false);
+    assert.strictEqual(isSafeInternalRedirect("/superadmin\r\nX-Injected: 1"), false);
+    assert.strictEqual(isSafeInternalRedirect("https://evil.com"), false);
+    assert.strictEqual(isPrivilegedSuperadminPath("/superadmin"), true);
+    assert.strictEqual(isPrivilegedSuperadminPath("/superadmin/diagnostico"), true);
+    assert.strictEqual(isPrivilegedSuperadminPath("/hq/ajuda"), true);
+    assert.strictEqual(isPrivilegedSuperadminPath("/admin/operacao"), false);
+    assert.strictEqual(isPrivilegedSuperadminPath("//superadmin"), false);
+  });
 
-if (failed > 0) {
-  process.exit(1);
+  console.log("\n=================================================");
+  console.log(`Relatório Proxy SuperAdmin: ${passed} Passaram | ${failed} Falharam`);
+  console.log("=================================================");
+
+  if (failed > 0) {
+    process.exit(1);
+  }
 }
+
+main();

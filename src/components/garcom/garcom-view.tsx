@@ -44,6 +44,10 @@ import { deleteField } from "firebase/firestore";
 import { audioAlertService } from "@/lib/audio-alerts";
 import { useCacheMidiaOperacional } from "@/hooks/useCacheMidiaOperacional";
 import {
+  getColaboradorSessionKey,
+  limparSessaoPinSetor,
+} from "@/lib/qr-acesso-setor";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -271,9 +275,12 @@ export function GarcomView({
     return () => unsub();
   }, [restauranteId, restaurante?.id]);
 
-  // Carrega dados da sessão do colaborador
+  // Carrega dados da sessão do colaborador (chave escopada por tenant, com fallback legado)
   useEffect(() => {
-    const salvo = sessionStorage.getItem("mayamenu_colaborador_garcom");
+    const restId = restauranteId || restaurante?.id || slug || restaurante?.slug;
+    const salvo =
+      (restId ? sessionStorage.getItem(getColaboradorSessionKey("garcom", restId)) : null) ||
+      sessionStorage.getItem("mayamenu_colaborador_garcom");
     if (salvo) {
       try {
         setColaboradorAtivo(JSON.parse(salvo));
@@ -285,7 +292,7 @@ export function GarcomView({
         fotoUrl: user.photoURL || undefined,
       });
     }
-  }, [user]);
+  }, [user, restauranteId, restaurante?.id, slug, restaurante?.slug]);
 
   // Escuta status do turno do garçom logado e lista de garçons em serviço
   useEffect(() => {
@@ -368,8 +375,10 @@ export function GarcomView({
   };
 
   const handleBloquearTerminal = () => {
-    sessionStorage.removeItem("mayamenu_pin_unlocked_garcom");
-    sessionStorage.removeItem("mayamenu_colaborador_garcom");
+    const restId = restauranteId || restaurante?.id || slug || restaurante?.slug;
+    limparSessaoPinSetor("garcom", restId);
+    // Limpa todas as chaves de desbloqueio de garçom nesta aba para garantir bloqueio real
+    limparSessaoPinSetor("garcom");
     window.location.reload();
   };
 
@@ -1377,6 +1386,7 @@ export function GarcomView({
         restauranteId={restaurante?.id || restauranteId}
         pedidosOffline={pedidosOffline}
         taxaServicoPercentual={restaurante?.configuracoes?.taxaServico}
+        permitirPagamentoAntecipado={Boolean(restaurante?.configuracoes?.permitirPagamentoAntecipado)}
         garcomLogado={colaboradorAtivo || (user ? { uid: user.uid, nome: user.displayName || "Garçom" } : undefined)}
         garconsDisponiveis={garconsAtivos}
         onAssumirMesa={handleAssumirMesa}

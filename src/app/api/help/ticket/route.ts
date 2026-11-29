@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { adminAuth, adminDb } from "@/lib/firebase-admin";
 import {
+  extrairIpClienteConfiavel,
+  gerarChaveEmailHash,
+  gerarChaveIpHash,
+} from "@/lib/api-server-utils";
+import {
   dispararEmailsTicketSuporte,
   EMAIL_SUPORTE_PADRAO,
 } from "@/modules/help/acs-email-service";
@@ -22,15 +27,7 @@ const ASSUNTOS_VALIDOS = new Set<HelpAssuntoTicket>([
 
 const JANELA_CONTATO_MS = 30 * 60 * 1000; // 30 minutos
 const MAX_TICKETS_IP_JANELA = 4;
-
-function extrairIpCliente(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for") || "";
-  return (
-    forwarded.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "desconhecido"
-  );
-}
+const JANELA_CONFIRMACAO_EMAIL_MS = 60 * 60 * 1000; // 1 confirmação/hora por destinatário
 
 export async function POST(request: Request) {
   let body: HelpTicketRequest;
@@ -54,7 +51,10 @@ export async function POST(request: Request) {
     return NextResponse.json(respBot);
   }
 
-  const nome = typeof body?.nome === "string" ? body.nome.trim().slice(0, 120) : "";
+  const nome =
+    typeof body?.nome === "string"
+      ? body.nome.replace(/[\r\n\t]+/g, " ").trim().slice(0, 120)
+      : "";
   const email =
     typeof body?.email === "string" ? body.email.trim().toLowerCase().slice(0, 160) : "";
   const mensagem =
@@ -142,19 +142,24 @@ export async function POST(request: Request) {
   }
 
   const agora = Date.now();
-  const ipHash = crypto
-    .createHash("sha256")
-    .update(extrairIpCliente(request))
-    .digest("hex")
-    .slice(0, 24);
+  const chaveIp = gerarChaveIpHash(extrairIpClienteConfiavel(request));
+  const chaveEmailConfirmacao = gerarChaveEmailHash(email);
   const chamadoId = `sup-${agora.toString(36)}-${crypto.randomBytes(4).toString("hex")}`;
 
-  const rateRef = adminDb.collection("_contato_rate_limits").doc(`ip_${ipHash}`);
+  const rateRef = adminDb.collection("_contato_rate_limits").doc(chaveIp);
+  const emailConfirmRateRef = adminDb
+    .collection("_contato_email_confirm_limits")
+    .doc(chaveEmailConfirmacao);
   const chamadoRef = adminDb.collection("chamados_suporte").doc(chamadoId);
+
+  let podeEnviarConfirmacaoSolicitante = false;
 
   try {
     await adminDb.runTransaction(async (tx) => {
-      const rateSnap = await tx.get(rateRef);
+      const [rateSnap, emailRateSnap] = await Promise.all([
+        tx.get(rateRef),
+        tx.get(emailConfirmRateRef),
+      ]);
       const rateData = rateSnap.exists ? rateSnap.data() || {} : {};
       const inicio = Number(rateData.janelaIniciadaEm) || 0;
       const janelaExpirada = !inicio || agora - inicio > JANELA_CONTATO_MS;
@@ -163,6 +168,12 @@ export async function POST(request: Request) {
       if (contagemAtual >= MAX_TICKETS_IP_JANELA) {
         throw new Error("RATE_LIMIT_EXCEEDED");
       }
+
+      const emailRateData = emailRateSnap.exists ? emailRateSnap.data() || {} : {};
+      const ultimoEnvioEmail = Number(emailRateData.ultimoEnvioEm) || 0;
+      const confirmacaoPermitida =
+        !ultimoEnvioEmail || agora - ultimoEnvioEmail > JANELA_CONFIRMACAO_EMAIL_MS;
+      podeEnviarConfirmacaoSolicitante = confirmacaoPermitida;
 
       tx.set(
         rateRef,
@@ -173,6 +184,17 @@ export async function POST(request: Request) {
         },
         { merge: true }
       );
+
+      if (confirmacaoPermitida) {
+        tx.set(
+          emailConfirmRateRef,
+          {
+            ultimoEnvioEm: agora,
+            atualizadoEm: agora,
+          },
+          { merge: true }
+        );
+      }
 
       tx.set(chamadoRef, {
         id: chamadoId,
@@ -205,6 +227,7 @@ export async function POST(request: Request) {
         { status: 429 }
       );
     }
+    console.error("[help/ticket] Falha ao registrar chamado no Firestore:", err);
     return NextResponse.json(
       {
         error: `Não foi possível registrar seu chamado agora. Escreva para ${EMAIL_SUPORTE_PADRAO}.`,
@@ -214,18 +237,23 @@ export async function POST(request: Request) {
   }
 
   // Disparo automático via Azure Communication Services Email (resiliente se ainda não configurado)
-  const resultadoEmail = await dispararEmailsTicketSuporte({
-    chamadoId,
-    nome,
-    email,
-    assunto,
-    mensagem,
-    entidadeId: entidadeId || null,
-    entidadeNome: entidadeNome || null,
-    rotaAtual,
-    resumoIa: resumoIa || null,
-    historicoAjuda,
-  });
+  const resultadoEmail = await dispararEmailsTicketSuporte(
+    {
+      chamadoId,
+      nome,
+      email,
+      assunto,
+      mensagem,
+      entidadeId: entidadeId || null,
+      entidadeNome: entidadeNome || null,
+      rotaAtual,
+      resumoIa: resumoIa || null,
+      historicoAjuda,
+    },
+    {
+      enviarConfirmacaoSolicitante: podeEnviarConfirmacaoSolicitante,
+    }
+  );
 
   // Atualiza status do envio de e-mail no registro do chamado
   try {

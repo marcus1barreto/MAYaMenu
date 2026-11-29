@@ -60,14 +60,14 @@ export function useSuperAdminOperadorAuth(
         try {
           const tokenRes = await user.getIdTokenResult();
           setClaimSuperAdmin(tokenRes.claims?.superadmin === true);
-          sincronizarCookieSessao(tokenRes.token);
+          await sincronizarCookieSessao(tokenRes.token);
         } catch (e) {
           setClaimSuperAdmin(false);
           console.warn("Aviso ao sincronizar token no superadmin:", e);
         }
       } else {
         setClaimSuperAdmin(false);
-        sincronizarCookieSessao(null);
+        void sincronizarCookieSessao(null);
       }
     });
 
@@ -108,7 +108,7 @@ export function useSuperAdminOperadorAuth(
 
   const handleLogoutOperador = async () => {
     try {
-      sincronizarCookieSessao(null);
+      await sincronizarCookieSessao(null);
       if (typeof window !== "undefined") {
         localStorage.removeItem("mayamenu_mock_auth");
       }

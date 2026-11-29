@@ -45,6 +45,20 @@ function createFakeFirestore(seed = {}) {
       doc(id) {
         return makeRef(`${colPath}/${id}`);
       },
+      async get() {
+        const docs = [];
+        for (const [k, v] of store.entries()) {
+          if (k.startsWith(`${colPath}/`) && k.slice(colPath.length + 1).indexOf("/") === -1) {
+            docs.push({
+              exists: true,
+              id: k.split("/").pop(),
+              ref: makeRef(k),
+              data: () => JSON.parse(JSON.stringify(v)),
+            });
+          }
+        }
+        return { empty: docs.length === 0, docs };
+      },
       where(field, _op, value) {
         return {
           limit() {
@@ -81,6 +95,9 @@ function createFakeFirestore(seed = {}) {
         const t = {
           async get(ref) {
             return ref.get();
+          },
+          async getAll(...refs) {
+            return Promise.all(refs.map((ref) => ref.get()));
           },
           delete(ref) {
             writes.push({ path: ref.path, delete: true });
@@ -292,7 +309,7 @@ async function runTests() {
     );
   });
 
-  await test("Admin Opcional: emite, autentica owner_1 e revoga sem deixar vínculo em equipe", async () => {
+  await test("Admin Operacional: usa UID sintético revogável em equipe/ sem expor owner_1 e revoga refresh tokens", async () => {
     const db = createFakeFirestore(seedBase());
     const auth = createMockAuth();
     const req = { headers: { "x-forwarded-for": "187.50.10.4" } };
@@ -304,7 +321,13 @@ async function runTests() {
       { restauranteId: "rest_1", setor: "admin", acao: "emitir" },
       auth
     );
-    assert.strictEqual(db._store.get("restaurantes/rest_1/equipe/qr_setor_admin_rest_1"), undefined);
+    const staffAdmin = db._store.get("restaurantes/rest_1/equipe/qr_setor_admin_rest_1");
+    assert.ok(staffAdmin, "Deve criar vínculo sintético em equipe/qr_setor_admin_rest_1");
+    assert.strictEqual(staffAdmin.role, "admin");
+    assert.strictEqual(staffAdmin.tipo, "qr_setor");
+    assert.strictEqual(staffAdmin.ativo, true);
+    assert.strictEqual(staffAdmin.ocultoListaPin, true);
+    assert.strictEqual(validarMembroEquipeParaLogin(staffAdmin, "qr_setor_admin_rest_1"), false);
 
     const loginAdmin = await executarLoginComQrSetor(
       db,
@@ -312,8 +335,14 @@ async function runTests() {
       req,
       auth
     );
-    assert.strictEqual(loginAdmin.role, "owner");
-    assert.strictEqual(auth.mintedTokens[0].uid, "owner_1");
+    assert.strictEqual(loginAdmin.role, "admin");
+    assert.strictEqual(auth.mintedTokens[0].uid, "qr_setor_admin_rest_1");
+    assert.notStrictEqual(auth.mintedTokens[0].uid, "owner_1");
+    assert.deepStrictEqual(auth.mintedTokens[0].claims, {
+      role: "admin",
+      restauranteId: "rest_1",
+      acessoQrSetor: "admin",
+    });
 
     await executarGerenciarQrAcessoSetor(
       db,
@@ -322,10 +351,130 @@ async function runTests() {
       { restauranteId: "rest_1", setor: "admin", acao: "revogar" },
       auth
     );
+    assert.strictEqual(
+      db._store.get("restaurantes/rest_1/equipe/qr_setor_admin_rest_1").ativo,
+      false
+    );
+    assert.ok(
+      auth.revokedUids.includes("qr_setor_admin_rest_1"),
+      "Revogar QR admin deve revogar refresh tokens do UID sintético"
+    );
     await assert.rejects(
       () => executarLoginComQrSetor(db, { restauranteId: "rest_1", setor: "admin", token: adminQr.token }, req, auth),
       /inválido/i
     );
+  });
+
+  await test("P0-02 transferirMesaCliente: obriga QR válido do destino, valida suspenso/limite e limpa pedidos arquivados", async () => {
+    const { executarTransferirMesaCliente } = _internal;
+    const qrDestValido = "credencial-destino-segura-123456";
+    const seedTransfer = {
+      "restaurantes/rest_1": {
+        nome: "Bistrô Teste",
+        slug: "bistro-teste",
+        ownerId: "owner_1",
+        maxMesas: 10,
+      },
+      "restaurantes/rest_1/mesas/1": { numero: 1, ativa: true, statusEstrutural: "ocupada" },
+      "restaurantes/rest_1/mesas/2": {
+        numero: 2,
+        ativa: true,
+        statusEstrutural: "livre",
+        qrCredencialHash: hashQr(qrDestValido),
+      },
+      "restaurantes/rest_1/mesas/1/comandas_abertas/cli_1": {
+        id: "cli_1",
+        mesa: 1,
+        status: "pedindo",
+        subtotal: 45,
+        arquivada: false,
+      },
+      "restaurantes/rest_1/mesas/1/comandas_abertas/cli_1/pedidos/ped_1": {
+        id: "ped_1",
+        mesa: 1,
+        status: "a_fazer",
+        subtotal: 45,
+      },
+      "restaurantes/rest_1/mesas/2/comandas_abertas/cli_1": {
+        id: "cli_1",
+        mesa: 2,
+        status: "pago",
+        arquivada: true,
+      },
+      "restaurantes/rest_1/mesas/2/comandas_abertas/cli_1/pedidos/ped_antigo": {
+        id: "ped_antigo",
+        mesa: 2,
+        status: "entregue",
+        subtotal: 99,
+      },
+    };
+
+    const db = createFakeFirestore(seedTransfer);
+    // Suporte a tx.get(collectionRef) no fake firestore local para este teste
+    const origCollection = db.collection;
+    db.collection = (colPath) => {
+      const col = origCollection(colPath);
+      const enhance = (c, basePath) => ({
+        ...c,
+        async get() {
+          const docs = [];
+          for (const [k, v] of db._store.entries()) {
+            if (k.startsWith(`${basePath}/`) && !k.slice(basePath.length + 1).includes("/")) {
+              docs.push({
+                id: k.split("/").pop(),
+                ref: enhanceRef(c.doc(k.split("/").pop()), k),
+                data: () => JSON.parse(JSON.stringify(v)),
+              });
+            }
+          }
+          return { docs };
+        },
+        doc(id) {
+          return enhanceRef(c.doc(id), `${basePath}/${id}`);
+        },
+      });
+      const enhanceRef = (ref, docPath) => ({
+        ...ref,
+        collection(sub) {
+          return enhance(ref.collection(sub), `${docPath}/${sub}`);
+        },
+      });
+      return enhance(col, colPath);
+    };
+
+    // 1. Sem qrCredencial -> bloqueado (elimina bypass P0-02)
+    await assert.rejects(
+      () => executarTransferirMesaCliente(db, "cli_1", { restauranteId: "rest_1", mesaOrigem: 1, mesaDestino: 2, qrCredencial: "" }),
+      /QR Code/i
+    );
+
+    // 2. Com qrCredencial errado -> bloqueado
+    await assert.rejects(
+      () => executarTransferirMesaCliente(db, "cli_1", { restauranteId: "rest_1", mesaOrigem: 1, mesaDestino: 2, qrCredencial: "credencial-mesa-origem-errada" }),
+      /inválido|expirado/i
+    );
+
+    // 3. Com restauranteId contendo '/' -> invalid-argument
+    await assert.rejects(
+      () => executarTransferirMesaCliente(db, "cli_1", { restauranteId: "rest_1/evil", mesaOrigem: 1, mesaDestino: 2, qrCredencial: qrDestValido }),
+      /inválido/i
+    );
+
+    // 4. Com QR destino válido (e mesmo sem kds_tickets/ped_1 existente) -> transfere e limpa ped_antigo!
+    const ok = await executarTransferirMesaCliente(db, "cli_1", {
+      restauranteId: "rest_1",
+      mesaOrigem: 1,
+      mesaDestino: 2,
+      qrCredencial: qrDestValido,
+    });
+    assert.strictEqual(ok.transferida, true);
+    assert.strictEqual(ok.mesaDestino, 2);
+    assert.strictEqual(db._store.has("restaurantes/rest_1/mesas/1/comandas_abertas/cli_1"), false);
+    assert.strictEqual(db._store.get("restaurantes/rest_1/mesas/2/comandas_abertas/cli_1").mesa, 2);
+    assert.strictEqual(db._store.get("restaurantes/rest_1/mesas/2/comandas_abertas/cli_1").arquivada, false);
+    assert.strictEqual(db._store.has("restaurantes/rest_1/mesas/2/comandas_abertas/cli_1/pedidos/ped_antigo"), false);
+    assert.strictEqual(db._store.has("restaurantes/rest_1/mesas/2/comandas_abertas/cli_1/pedidos/ped_1"), true);
+    assert.strictEqual(db._store.get("restaurantes/rest_1/mesas/2").statusEstrutural, "ocupada");
   });
 
   await test("Rate Limiting: bloqueia tentativas inválidas repetidas por IP e setor", async () => {

@@ -506,7 +506,13 @@ export function KdsView({
                 {restauranteId && (
                   <button
                     type="button"
-                    onClick={() => atenderGarcomFirestore(restauranteId, ch.mesa, ch.id)}
+                    onClick={async () => {
+                      try {
+                        await atenderGarcomFirestore(restauranteId, ch.mesa, ch.id);
+                      } catch (err) {
+                        console.warn("Falha ao concluir chamado de atendimento no KDS:", err);
+                      }
+                    }}
                     className="rounded-full bg-amber-900 hover:bg-amber-950 text-white px-2 py-0.5 text-[10px] font-bold transition-colors cursor-pointer"
                   >
                     Atender

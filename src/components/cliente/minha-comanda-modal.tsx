@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import type { PedidoRodada, StatusPedido } from "@/types";
 import { escutarPedidosCliente } from "@/lib/restaurante-service";
 import { ensureClienteAnonimo, db } from "@/lib/firebase";
-import { collection, onSnapshot, doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { onSnapshot, doc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -79,6 +79,7 @@ export function MinhaComandaModal({
   useEffect(() => {
     if (!isOpen || !restauranteId) return;
 
+    let cancelado = false;
     let unsub: (() => void) | null = null;
     setCarregando(true);
 
@@ -90,60 +91,57 @@ export function MinhaComandaModal({
 
     obterUid()
       .then((uid) => {
+        if (cancelado) return;
         setClienteUid(uid);
         unsub = escutarPedidosCliente(restauranteId, mesaNumero, uid, (lista) => {
+          if (cancelado) return;
           setPedidos(lista);
           setCarregando(false);
         });
       })
       .catch((err) => {
+        if (cancelado) return;
         console.warn("Erro ao obter identificação para consultar comanda:", err);
         setCarregando(false);
       });
 
     return () => {
+      cancelado = true;
       if (unsub) unsub();
     };
   }, [isOpen, restauranteId, mesaNumero, clienteUidProp]);
 
-  // Escuta as comandas da mesa: soma o que as outras pessoas consumiram e a flag da taxa de serviço
+  // Escuta apenas o documento da própria comanda do cliente (alinhado com firestore.rules)
+  // para refletir imediatamente a flag taxaServicoAtiva no extrato e no QR Code Pix.
   useEffect(() => {
     if (!isOpen || !restauranteId || !clienteUid) return;
 
     try {
-      const colRef = collection(
+      const comandaRef = doc(
         db,
         "restaurantes",
         restauranteId,
         "mesas",
         String(mesaNumero),
-        "comandas_abertas"
+        "comandas_abertas",
+        clienteUid
       );
 
-      const unsubMesa = onSnapshot(
-        colRef,
+      const unsubComanda = onSnapshot(
+        comandaRef,
         (snap) => {
-          let total = 0;
-          let ativa = true;
-          snap.forEach((d) => {
-            const data = d.data();
-            if (d.id === clienteUid) {
-              if (data.taxaServicoAtiva === false) ativa = false;
-              return;
-            }
-            total += Number(data.subtotal) || 0;
-          });
-          setTotalOutrasComandas(total);
-          setTaxaServicoAtiva(ativa);
+          const data = snap.exists() ? snap.data() : null;
+          setTotalOutrasComandas(0);
+          setTaxaServicoAtiva(data?.taxaServicoAtiva !== false);
         },
         (err) => {
-          console.warn("Aviso ao escutar total da mesa para rateio:", err);
+          console.warn("Aviso ao escutar status da comanda do cliente:", err);
         }
       );
 
-      return () => unsubMesa();
+      return () => unsubComanda();
     } catch (e) {
-      console.warn("Falha ao inicializar listener de total da mesa:", e);
+      console.warn("Falha ao inicializar listener da comanda do cliente:", e);
     }
   }, [isOpen, restauranteId, mesaNumero, clienteUid]);
 

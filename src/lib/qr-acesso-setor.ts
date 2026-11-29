@@ -6,6 +6,38 @@ import { httpsCallable } from "firebase/functions";
 import { auth, functions } from "@/lib/firebase";
 import type { SetorQrAcesso } from "@/types";
 
+export type PapelTerminalPin = "garcom" | "cozinha";
+
+export function getPinUnlockedKey(role: PapelTerminalPin, restauranteId: string): string {
+  return `mayamenu_pin_unlocked_${role}_${restauranteId}`;
+}
+
+export function getColaboradorSessionKey(role: PapelTerminalPin, restauranteId: string): string {
+  return `mayamenu_colaborador_${role}_${restauranteId}`;
+}
+
+export function limparSessaoPinSetor(role: PapelTerminalPin, restauranteId?: string | null): void {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    if (restauranteId) {
+      sessionStorage.removeItem(getPinUnlockedKey(role, restauranteId));
+      sessionStorage.removeItem(getColaboradorSessionKey(role, restauranteId));
+    }
+    // Limpa também chaves legadas sem escopo de tenant e eventuais variantes do mesmo setor
+    sessionStorage.removeItem(`mayamenu_pin_unlocked_${role}`);
+    sessionStorage.removeItem(`mayamenu_colaborador_${role}`);
+    const prefixos = [`mayamenu_pin_unlocked_${role}_`, `mayamenu_colaborador_${role}_`];
+    for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+      const chave = sessionStorage.key(i);
+      if (chave && (!restauranteId || chave.endsWith(`_${restauranteId}`)) && prefixos.some((p) => chave.startsWith(p))) {
+        sessionStorage.removeItem(chave);
+      }
+    }
+  } catch {
+    // Ignora falha de storage
+  }
+}
+
 export interface CredencialQrSetorExtraida {
   token: string;
   restauranteId: string | null;
@@ -16,7 +48,7 @@ export interface ResultadoLoginQrSetor {
   restauranteId: string;
   slug: string;
   setor: SetorQrAcesso;
-  role: "owner" | "garcom" | "cozinha";
+  role: "owner" | "admin" | "garcom" | "cozinha";
 }
 
 // Deduplica chamadas simultâneas (ex: StrictMode em dev) para o mesmo QR lido da URL.
@@ -141,7 +173,7 @@ export async function autenticarComQrSetor(
       restauranteId?: string;
       slug?: string;
       setor?: SetorQrAcesso;
-      role?: "owner" | "garcom" | "cozinha";
+      role?: "owner" | "admin" | "garcom" | "cozinha";
     };
 
     if (!data.token || !data.restauranteId || data.setor !== setor) {
@@ -154,12 +186,7 @@ export async function autenticarComQrSetor(
     if (setor === "cozinha" || setor === "garcom") {
       // Acesso nominal obrigatório: o QR de setor autentica apenas o vínculo com o restaurante
       // e limpa qualquer desbloqueio prévio para exigir seleção do colaborador e PIN pessoal.
-      try {
-        sessionStorage.removeItem(`mayamenu_pin_unlocked_${setor}_${data.restauranteId}`);
-        sessionStorage.removeItem(`mayamenu_colaborador_${setor}_${data.restauranteId}`);
-      } catch {
-        // Ignora falha de storage
-      }
+      limparSessaoPinSetor(setor, data.restauranteId);
     }
 
     return {
@@ -167,7 +194,7 @@ export async function autenticarComQrSetor(
       restauranteId: data.restauranteId,
       slug: data.slug || data.restauranteId,
       setor,
-      role: data.role || (setor === "admin" ? "owner" : setor),
+      role: data.role || setor,
     };
   })();
 

@@ -1,5 +1,12 @@
 import { db, functions } from "@/lib/firebase";
-import { doc, setDoc, onSnapshot, collection, getDoc } from "firebase/firestore";
+import {
+  doc,
+  setDoc,
+  onSnapshot,
+  collection,
+  getDoc,
+  type WithFieldValue,
+} from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 
 export interface ConfigMesa {
@@ -25,18 +32,21 @@ export interface ConfigMesa {
 export async function salvarConfigMesa(
   restauranteId: string,
   numeroMesa: number,
-  dados: Partial<ConfigMesa>
+  dados: WithFieldValue<Partial<ConfigMesa>>
 ): Promise<void> {
   if (!restauranteId || !numeroMesa) return;
   const mesaRef = doc(db, "restaurantes", restauranteId, "mesas", String(numeroMesa));
   const atual = await getDoc(mesaRef);
   const defaults = atual.exists() ? {} : { ativa: true, statusEstrutural: "livre" as const };
+  const dadosLimpos = Object.fromEntries(
+    Object.entries(dados).filter(([, valor]) => valor !== undefined)
+  );
   await setDoc(
     mesaRef,
     {
       numero: numeroMesa,
       ...defaults,
-      ...dados,
+      ...dadosLimpos,
       atualizadoEm: new Date().toISOString(),
     },
     { merge: true }

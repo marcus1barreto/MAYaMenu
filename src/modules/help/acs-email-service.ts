@@ -199,15 +199,16 @@ export async function enviarEmailViaAcs(
 
   const bodyJson = JSON.stringify(bodyObj);
   const dateUtc = new Date().toUTCString();
-  const authHeaders = assinarRequisicaoAcs({
-    method: "POST",
-    url,
-    body: bodyJson,
-    accessKeyBase64: config.accessKey,
-    dateUtc,
-  });
 
   try {
+    const authHeaders = assinarRequisicaoAcs({
+      method: "POST",
+      url,
+      body: bodyJson,
+      accessKeyBase64: config.accessKey,
+      dateUtc,
+    });
+
     const httpFetch = deps?.fetchFn ?? fetch;
     const res = await httpFetch(url, {
       method: "POST",
@@ -261,10 +262,12 @@ export async function dispararEmailsTicketSuporte(
     config?: AcsEmailConfig | null;
     env?: Record<string, string | undefined>;
     fetchFn?: typeof fetch;
+    enviarConfirmacaoSolicitante?: boolean;
   }
 ): Promise<ResultadoEnvioEmailAcs> {
   const destinatario = resolverDestinatarioTicket(ticket.assunto, deps?.env);
   const rotuloAssunto = ROTULO_ASSUNTO[ticket.assunto] || ticket.assunto;
+  const nomeSeguroHeader = ticket.nome.replace(/[\r\n\t]+/g, " ").trim();
   const telaDescrita = descreverRotaAtual(ticket.rotaAtual);
   const rotaTexto = ticket.rotaAtual || "/";
   const entidadeLabel = ticket.entidadeNome
@@ -279,7 +282,7 @@ export async function dispararEmailsTicketSuporte(
     )
     .join("\n");
 
-  const assuntoEmail = `[MAYaMenu #${ticket.chamadoId}] ${rotuloAssunto} — ${ticket.nome}`;
+  const assuntoEmail = `[MAYaMenu #${ticket.chamadoId}] ${rotuloAssunto} — ${nomeSeguroHeader}`;
 
   const textoSimples = [
     `Novo ticket aberto via Help Contextual MAYaMenu`,
@@ -333,7 +336,7 @@ export async function dispararEmailsTicketSuporte(
   const resultadoEquipe = await enviarEmailViaAcs(
     {
       para: [destinatario],
-      responderPara: { address: ticket.email, displayName: ticket.nome },
+      responderPara: { address: ticket.email, displayName: nomeSeguroHeader },
       assunto: assuntoEmail,
       textoSimples,
       html,
@@ -341,15 +344,16 @@ export async function dispararEmailsTicketSuporte(
     deps
   );
 
-  // Best-effort: envia confirmação de protocolo para o cliente se o envio principal funcionou
-  if (resultadoEquipe.status === "enviado") {
-    void enviarEmailViaAcs(
+  // Envio controlado de confirmação ao solicitante (protegido contra email-bombing por rate-limit por destinatário)
+  const deveConfirmar = deps?.enviarConfirmacaoSolicitante !== false;
+  if (resultadoEquipe.status === "enviado" && deveConfirmar) {
+    await enviarEmailViaAcs(
       {
-        para: [{ address: ticket.email, displayName: ticket.nome }],
+        para: [{ address: ticket.email, displayName: nomeSeguroHeader }],
         responderPara: destinatario,
         assunto: `Recebemos seu chamado MAYaMenu (#${ticket.chamadoId})`,
         textoSimples: [
-          `Olá, ${ticket.nome}!`,
+          `Olá, ${nomeSeguroHeader}!`,
           "",
           `Recebemos sua solicitação de atendimento no MAYaMenu sob o protocolo #${ticket.chamadoId}.`,
           `Assunto: ${rotuloAssunto}`,
@@ -362,7 +366,7 @@ export async function dispararEmailsTicketSuporte(
         html: `
           <div style="font-family: Arial, Helvetica, sans-serif; color: #171717; max-width: 560px; line-height: 1.5;">
             <h2 style="color: #e11d48; margin-bottom: 8px;">Chamado recebido — #${escaparHtml(ticket.chamadoId)}</h2>
-            <p>Olá, <strong>${escaparHtml(ticket.nome)}</strong>!</p>
+            <p>Olá, <strong>${escaparHtml(nomeSeguroHeader)}</strong>!</p>
             <p>Registramos seu ticket sobre <strong>${escaparHtml(rotuloAssunto)}</strong> com o contexto da sua tela para agilizar o atendimento.</p>
             <p>Nosso especialista responderá diretamente para este e-mail em breve.</p>
             <p style="font-size: 12px; color: #737373; margin-top: 20px;">Equipe MAYaMenu • ${escaparHtml(destinatario.address)}</p>

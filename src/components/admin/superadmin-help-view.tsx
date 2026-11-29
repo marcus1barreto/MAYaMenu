@@ -31,6 +31,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  SuperAdminAcessoBloqueado,
+  useSuperAdminOperadorAuth,
+} from "./superadmin-auth-gate";
 
 interface SuperAdminFaq {
   pergunta: string;
@@ -79,14 +83,24 @@ const FAQS_SUPERADMIN: SuperAdminFaq[] = [
     categoria: "seguranca",
     pergunta: "Como a rota /hq é protegida contra acessos não autorizados?",
     resposta:
-      "O Next.js 16 intercepta todas as requisições em `src/proxy.ts`. O proxy inspeciona o cookie seguro `__session`, decodifica o JWT do Firebase Auth e verifica a claim booleana `superadmin === true`. Qualquer requisição sem o token ou sem essa claim recebe imediatamente uma resposta 404 (Not Found), ocultando até mesmo a existência do painel.",
+      "O Next.js 16 intercepta todas as requisições em `src/proxy.ts`. O proxy verifica criptograficamente o cookie HttpOnly `__session` (emitido via `/api/auth/session` pelo Firebase Admin SDK), exigindo assinatura válida, expiração (`exp`) ativa e claim booleana `superadmin === true`. Requisições sem autorização são redirecionadas ao fluxo seguro de autenticação.",
   },
 ];
 
 export function SuperAdminHelpView() {
+  const authOperador = useSuperAdminOperadorAuth();
   const [faqAberta, setFaqAberta] = useState<number | null>(0);
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<"todas" | "licencas" | "planos" | "auditoria" | "seguranca" | "hardware">("todas");
+
+  if (!authOperador.isSuperAdminAutorizado) {
+    return (
+      <SuperAdminAcessoBloqueado
+        authState={authOperador}
+        subtitulo="Identifique-se com sua conta de operador SuperAdmin para acessar o Manual Interno da MAYaRAnas HQ."
+      />
+    );
+  }
 
   const faqsFiltradas = FAQS_SUPERADMIN.filter((item) => {
     const matchCat = categoria === "todas" || item.categoria === categoria;

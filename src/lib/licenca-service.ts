@@ -85,7 +85,7 @@ export async function criarNovaLicenca(params: {
     plano: params.plano,
     limites,
     criadaEm: agora,
-    expiracaoEm,
+    ...(expiracaoEm ? { expiracaoEm } : {}),
     responsavel: params.responsavel?.trim() || "",
     notas: params.notas?.trim() || "",
   };
@@ -147,7 +147,7 @@ export async function criarLoteLicencas(params: {
       plano: params.plano,
       limites,
       criadaEm: agora,
-      expiracaoEm,
+      ...(expiracaoEm ? { expiracaoEm } : {}),
       responsavel,
       notas: params.notas?.trim() || "",
     });

@@ -263,12 +263,7 @@ export async function alternarDisponibilidadePrato(
   ativo: boolean
 ): Promise<void> {
   const itemRef = doc(db, "restaurantes", restauranteId, "cardapio", itemId);
-  try {
-    await updateDoc(itemRef, { ativo });
-  } catch (err) {
-    console.warn("Erro ao atualizar status do prato, tentando setDoc:", err);
-    await setDoc(itemRef, { ativo }, { merge: true });
-  }
+  await updateDoc(itemRef, { ativo });
 }
 
 /**

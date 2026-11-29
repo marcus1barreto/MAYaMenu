@@ -15,12 +15,13 @@ import type { Restaurante } from "@/types";
 import { RESTAURANTE_DEMO } from "@/lib/mock-data";
 import { sincronizarCookieSessao } from "@/lib/superadmin-auth";
 
-type RoleUsuario = "owner" | "garcom" | "cozinha" | "superadmin" | null;
+type RoleUsuario = "owner" | "admin" | "garcom" | "cozinha" | "superadmin" | null;
 
 function extrairRoleDasClaims(claims: Record<string, unknown>): RoleUsuario {
   const roleBruta = claims.role;
   if (
     roleBruta === "owner" ||
+    roleBruta === "admin" ||
     roleBruta === "garcom" ||
     roleBruta === "cozinha" ||
     roleBruta === "superadmin"
@@ -57,21 +58,21 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [restaurante, setRestaurante] = useState<Restaurante | null>(null);
-  const [role, setRole] = useState<"owner" | "garcom" | "cozinha" | "superadmin" | null>(null);
+  const [role, setRole] = useState<RoleUsuario>(null);
   const [carregando, setCarregando] = useState(true);
 
   // Monitora estado do Auth e escuta o documento do restaurante em tempo real
   useEffect(() => {
     let unsubRestaurante: (() => void) | null = null;
 
-    // Sincroniza apenas contas autenticadas não-anônimas com o cookie '__session' para o Proxy
+    // Sincroniza apenas contas autenticadas não-anônimas com o cookie HttpOnly '__session' via /api/auth/session
     const unsubIdToken = onIdTokenChanged(auth, async (currentUser) => {
       if (currentUser && !currentUser.isAnonymous) {
         const tokenResult = await currentUser.getIdTokenResult();
         setRole(extrairRoleDasClaims(tokenResult.claims));
-        sincronizarCookieSessao(tokenResult.token);
+        void sincronizarCookieSessao(tokenResult.token);
       } else {
-        sincronizarCookieSessao(null);
+        void sincronizarCookieSessao(null);
       }
     });
 
@@ -129,8 +130,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setCarregando(false);
         }
       } else {
-        // Verifica se há sessão simulada puramente demo
-        const sessaoSimulada = localStorage.getItem("mayamenu_mock_auth");
+        // Verifica se há sessão simulada puramente demo (estritamente fora de produção)
+        const sessaoSimulada =
+          process.env.NODE_ENV !== "production"
+            ? localStorage.getItem("mayamenu_mock_auth")
+            : null;
         if (sessaoSimulada) {
           setUser({
             uid: "owner-demo-uid",
@@ -181,7 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const tokenResult = await cred.user.getIdTokenResult();
         if (!cred.user.isAnonymous) {
-          sincronizarCookieSessao(tokenResult.token);
+          await sincronizarCookieSessao(tokenResult.token);
         }
         setRole(extrairRoleDasClaims(tokenResult.claims));
         const restauranteId = typeof tokenResult.claims.restauranteId === "string"
@@ -300,8 +304,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    await sincronizarCookieSessao(null);
     localStorage.removeItem("mayamenu_mock_auth");
-    sincronizarCookieSessao(null);
     try {
       await firebaseSignOut(auth);
     } catch {

@@ -29,8 +29,23 @@ async function setup() {
 async function main() {
   await setup();
   try {
-    const ownerStorage = testEnv.authenticatedContext("rest_a").storage();
-    const otherStorage = testEnv.authenticatedContext("intruso").storage();
+    const ownerStorage = testEnv
+      .authenticatedContext("owner_a", {
+        role: "owner",
+        restauranteId: "rest_a",
+        firebase: { sign_in_provider: "password" },
+      })
+      .storage();
+    const anonSameUidStorage = testEnv
+      .authenticatedContext("rest_a", {
+        firebase: { sign_in_provider: "anonymous" },
+      })
+      .storage();
+    const otherStorage = testEnv
+      .authenticatedContext("intruso", {
+        firebase: { sign_in_provider: "password" },
+      })
+      .storage();
     const anonymousStorage = testEnv.unauthenticatedContext().storage();
 
     const menuPath = "restaurantes/rest_a/cardapio/item.jpg";
@@ -39,6 +54,11 @@ async function main() {
 
     await assertSucceeds(uploadBytes(menuRef, jpeg, { contentType: "image/jpeg" }));
     await assertSucceeds(getBytes(ref(anonymousStorage, menuPath)));
+    await assertFails(uploadBytes(
+      ref(anonSameUidStorage, "restaurantes/rest_a/cardapio/abuso-anonimo.jpg"),
+      jpeg,
+      { contentType: "image/jpeg" }
+    ));
     await assertFails(uploadBytes(
       ref(otherStorage, "restaurantes/rest_a/cardapio/invasor.jpg"),
       jpeg,

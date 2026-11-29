@@ -182,8 +182,8 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
       if (garcomId === "livre") {
         await salvarConfigMesa(restauranteId, num, {
           modoAtendimento: "livre",
-          garcomFixoId: undefined,
-          garcomFixoNome: undefined,
+          garcomFixoId: deleteField(),
+          garcomFixoNome: deleteField(),
         });
       } else {
         const garcomSelecionado = garcons.find((g) => g.uid === garcomId);

@@ -1,25 +1,25 @@
 import { NextResponse } from "next/server";
-import crypto from "node:crypto";
 import { adminAuth, adminDb } from "@/lib/firebase-admin";
+import {
+  extrairIpClienteConfiavel,
+  gerarChaveIpHash,
+  verificarRateLimitMemoriaLimitada,
+  type EntradaRateMemoria,
+} from "@/lib/api-server-utils";
 import { responderHelpContextual } from "@/modules/help/help-ai-service";
 import type { HelpAskRequest, HelpHistoricoMensagem } from "@/modules/help/help-suggestions";
 import type { TenantModulos } from "@/types";
 
 const JANELA_RATE_MS = 15 * 60 * 1000; // 15 minutos
 const MAX_PERGUNTAS_JANELA = 15;
+const MAX_ENTRADAS_MEMORIA = 2000;
 
-// Fallback em memória caso o Firestore Admin não esteja disponível em dev local
-const rateMemoria = new Map<string, { inicio: number; contagem: number }>();
+// Fallback em memória estritamente limitado caso o Firestore Admin não esteja disponível em dev local
+const rateMemoria = new Map<string, EntradaRateMemoria>();
 
 function extrairChaveCliente(request: Request, uid?: string | null): string {
   if (uid) return `uid_${uid.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64)}`;
-  const forwarded = request.headers.get("x-forwarded-for") || "";
-  const ip =
-    forwarded.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "desconhecido";
-  const hash = crypto.createHash("sha256").update(ip).digest("hex").slice(0, 24);
-  return `ip_${hash}`;
+  return gerarChaveIpHash(extrairIpClienteConfiavel(request));
 }
 
 async function verificarRateLimitHelp(chave: string): Promise<boolean> {
@@ -46,16 +46,16 @@ async function verificarRateLimitHelp(chave: string): Promise<boolean> {
       return true;
     });
     return permitido;
-  } catch {
-    // Fallback resiliente em memória local
-    const atual = rateMemoria.get(chave);
-    if (!atual || agora - atual.inicio > JANELA_RATE_MS) {
-      rateMemoria.set(chave, { inicio: agora, contagem: 1 });
-      return true;
-    }
-    if (atual.contagem >= MAX_PERGUNTAS_JANELA) return false;
-    atual.contagem += 1;
-    return true;
+  } catch (err) {
+    console.warn("[help/ask] Fallback de rate-limit em memória:", err instanceof Error ? err.message : err);
+    return verificarRateLimitMemoriaLimitada(
+      rateMemoria,
+      chave,
+      JANELA_RATE_MS,
+      MAX_PERGUNTAS_JANELA,
+      agora,
+      MAX_ENTRADAS_MEMORIA
+    );
   }
 }
 
@@ -91,7 +91,9 @@ export async function POST(request: Request) {
       ? body.modulosAtivos
       : undefined;
   let entidadeId =
-    typeof body.entidadeId === "string" ? body.entidadeId.trim().slice(0, 128) : undefined;
+    typeof body.entidadeId === "string" && !body.entidadeId.includes("/")
+      ? body.entidadeId.trim().slice(0, 128)
+      : undefined;
 
   const authHeader = request.headers.get("authorization") || "";
   const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
