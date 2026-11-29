@@ -104,9 +104,15 @@ import confetti from "canvas-confetti";
 import Link from "next/link";
 import Image from "next/image";
 import { uploadFotoPrato, excluirFotoPrato } from "@/lib/storage-service";
+import {
+  UFS_BRASIL,
+  normalizarMunicipio,
+  normalizarUf,
+} from "@/lib/taxonomia-canonica";
 import { MesaDetalheModal } from "@/components/salao/mesa-detalhe-modal";
 import { MESAS_INICIAIS, type MesaOperacional, type ComandaGarcom, TEMPO_TOLERANCIA_MINUTOS } from "@/components/garcom/garcom-view";
 import { useTotalComanda } from "@/hooks/useTotalComanda";
+import { useCacheMidiaOperacional } from "@/hooks/useCacheMidiaOperacional";
 
 function ValorDinamicoMesa({
   restauranteId,
@@ -218,6 +224,12 @@ export function AdminDashboard({
   );
   const [pixCidade, setPixCidade] = useState<string>(
     restaurante?.configuracoes?.pixConfig?.cidade || ""
+  );
+  const [ufRestaurante, setUfRestaurante] = useState<string>(
+    restaurante?.uf || ""
+  );
+  const [municipioRestaurante, setMunicipioRestaurante] = useState<string>(
+    restaurante?.municipio || restaurante?.configuracoes?.pixConfig?.cidade || ""
   );
   const [salvandoConfig, setSalvandoConfig] = useState(false);
   const [scannerBalcaoAberto, setScannerBalcaoAberto] = useState(false);
@@ -418,6 +430,18 @@ export function AdminDashboard({
       unsubFichas();
     };
   }, [restaurante?.id]);
+
+  // Pré-cache operacional leve das fotos otimizadas do cardápio ativo (/admin)
+  useCacheMidiaOperacional(
+    restaurante?.id,
+    [
+      restaurante?.configuracoes?.logoUrl,
+      restaurante?.configuracoes?.capaUrl,
+      ...itensCardapio.map((i) => i.fotoUrl),
+      ...Object.values(fichasPorItem).map((f) => f.fotoReferenciaUrl),
+    ],
+    Boolean(restaurante?.id)
+  );
 
   // Controle de Mesas do Salão (sincronizadas com Firestore conforme o limite do plano)
   const { maxMesas, maxItensMenu } = getLimitesLicenca(restaurante);
@@ -1094,6 +1118,27 @@ export function AdminDashboard({
           },
         },
       });
+
+      const ufNormalizada = normalizarUf(ufRestaurante) || "";
+      const municipioNormalizado =
+        normalizarMunicipio(municipioRestaurante || pixCidade) || "";
+      const alterouLocalizacao =
+        ufNormalizada !== (restaurante?.uf || "") ||
+        municipioNormalizado !== (restaurante?.municipio || "");
+
+      if (alterouLocalizacao) {
+        try {
+          await atualizarRestaurante({
+            uf: ufNormalizada,
+            municipio: municipioNormalizado,
+          });
+        } catch (err) {
+          console.warn(
+            "Aviso ao persistir UF/Município (aguardando atualização de regras Firestore):",
+            err
+          );
+        }
+      }
     } finally {
       setSalvandoConfig(false);
     }
@@ -1360,7 +1405,7 @@ export function AdminDashboard({
                 <Button
                   variant="ghost"
                   className="text-muted-foreground hover:text-foreground hover:bg-card font-semibold text-xs h-7 px-2.5 rounded-lg flex items-center gap-1.5"
-                  title="Abrir Central de Ajuda, Guia Rápido e FAQ"
+                  title="Abrir Manual Completo"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-rose-500" />
                   <span className="hidden sm:inline">Manual</span>
@@ -1368,6 +1413,17 @@ export function AdminDashboard({
               </Link>
             </div>
           )}
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setModalEspecialistaAberto(true)}
+            className="bg-card border-border hover:bg-muted text-foreground font-bold text-xs h-9 px-3 rounded-xl flex items-center gap-1.5"
+            title="Abrir Central de Ajuda Contextual com IA"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-rose-500" />
+            <span className="hidden sm:inline">Ajuda IA</span>
+          </Button>
 
           <Button
             type="button"
@@ -2420,7 +2476,7 @@ export function AdminDashboard({
                             onClick={() => setModalEspecialistaAberto(true)}
                             className="h-11 px-5 border border-border bg-card hover:bg-muted text-foreground font-bold text-xs rounded-2xl"
                           >
-                            Falar com Especialista
+                            Central de Ajuda &amp; Especialista
                           </Button>
                         </div>
 
@@ -2906,10 +2962,10 @@ export function AdminDashboard({
                           <Upload className="w-4 h-4" />
                         </div>
                         <p className="text-xs font-bold text-foreground">
-                          Clique para enviar ou tirar foto
+                          Clique para enviar ou tirar foto real do prato
                         </p>
                         <p className="text-[10px] text-muted-foreground">
-                          Upload direto para o Firebase Storage
+                          Otimizada automaticamente até 800×800 px (WebP/JPEG leve) no Firebase Storage
                         </p>
                       </div>
                       <input
@@ -2921,10 +2977,10 @@ export function AdminDashboard({
                     </label>
                   )}
 
-                  {/* GALERIA MAYA MEDIA LIBRARY (OPÇÕES PROFISSIONAIS PRONTAS) */}
+                  {/* BIBLIOTECA BASE MAYAMENU (OPÇÕES LEVES COMPARTILHADAS POR REFERÊNCIA) */}
                   <div className="pt-1">
                     <span className="text-[11px] font-bold text-muted-foreground block mb-1.5">
-                      Ou selecione uma foto profissional da Galeria MAYa:
+                      Ou escolha da Biblioteca Base MAYaMenu (recomendamos a foto real do prato):
                     </span>
                     <div className="grid grid-cols-5 gap-2">
                       {MAYA_MEDIA_LIBRARY.map((foto) => {
@@ -3262,6 +3318,50 @@ export function AdminDashboard({
               </div>
             </div>
 
+            {/* LOCALIZAÇÃO PADRONIZADA DO ESTABELECIMENTO (UF E MUNICÍPIO) */}
+            <div className="space-y-3 p-4 rounded-xl bg-muted/30 border border-border">
+              <label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-primary" />
+                Localização do Estabelecimento
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Informe estado (UF) e município padronizados do estabelecimento.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-bold text-foreground block mb-1">
+                    UF
+                  </label>
+                  <select
+                    value={ufRestaurante}
+                    onChange={(e) => setUfRestaurante(e.target.value)}
+                    className="w-full h-10 px-3 bg-background border border-input rounded-xl text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="">Selecione...</option>
+                    {UFS_BRASIL.map((uf) => (
+                      <option key={uf} value={uf}>
+                        {uf}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="text-[11px] font-bold text-foreground block mb-1">
+                    Município
+                  </label>
+                  <Input
+                    type="text"
+                    maxLength={80}
+                    placeholder="Ex: São Paulo"
+                    value={municipioRestaurante}
+                    onChange={(e) => setMunicipioRestaurante(e.target.value)}
+                    className="bg-background border-input text-foreground text-xs h-10"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* CONFIGURAÇÃO DE PIX DO ESTABELECIMENTO (BACEN) */}
             <div className="space-y-3 p-4 rounded-xl bg-muted/30 border border-border">
               <div className="flex items-center justify-between">
@@ -3517,6 +3617,8 @@ export function AdminDashboard({
         restauranteId={restaurante?.id || ""}
         restauranteNome={restaurante?.nome || ""}
         origem={`admin_${modo}`}
+        rotaAtual={`/admin/${modo}`}
+        modulosAtivos={restaurante?.modulos}
       />
     </div>
   );

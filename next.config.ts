@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: "security",
   },
+  outputFileTracingIncludes: {
+    "/api/help/ask": ["./docs/help/**/*"],
+  },
   images: {
     remotePatterns: [
       {
@@ -77,6 +80,24 @@ const nextConfig: NextConfig = {
           {
             key: "Referrer-Policy",
             value: "no-referrer",
+          },
+        ],
+      },
+      {
+        source: "/images/demo/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      {
+        source: "/images/biblioteca-base/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
           },
         ],
       },

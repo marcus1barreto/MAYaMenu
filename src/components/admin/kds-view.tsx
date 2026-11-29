@@ -14,6 +14,7 @@ import { FichaTecnicaConsultaModal } from "@/components/cozinha/ficha-tecnica-mo
 import { imprimirComandaKds } from "@/lib/kds-printer";
 import { obterImpressoraSalva, esquecerImpressoraUSB } from "@/lib/web-serial";
 import { audioAlertService } from "@/lib/audio-alerts";
+import { useCacheMidiaOperacional } from "@/hooks/useCacheMidiaOperacional";
 
 export interface PedidoKDS {
   id: string; // id do pedido
@@ -186,6 +187,16 @@ export function KdsView({
       unsubFichas();
     };
   }, [restauranteId, slug, isSandbox]);
+
+  // Pré-cache operacional leve das fotos otimizadas do cardápio e fichas técnicas no KDS
+  useCacheMidiaOperacional(
+    restauranteId || slug,
+    [
+      ...Object.values(cardapioPorId).map((m) => m.fotoUrl),
+      ...Object.values(fichasPorItem).map((f) => f.fotoReferenciaUrl),
+    ],
+    Boolean(!isSandbox && (restauranteId || slug))
+  );
 
   const [chamadosAtendimento, setChamadosAtendimento] = useState<
     { id: string; mesa: number | string; nomeCliente?: string }[]

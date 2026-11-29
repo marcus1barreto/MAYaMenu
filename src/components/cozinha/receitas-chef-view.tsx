@@ -39,6 +39,7 @@ import {
   FichaTecnicaEditorModal,
 } from "./ficha-tecnica-modal";
 import type { FichaTecnicaItem, MenuItem } from "@/types";
+import { useCacheMidiaOperacional } from "@/hooks/useCacheMidiaOperacional";
 
 interface ReceitasChefViewProps {
   restauranteId: string;
@@ -92,6 +93,15 @@ export function ReceitasChefView({
       unsubFichas();
     };
   }, [restauranteId]);
+
+  useCacheMidiaOperacional(
+    restauranteId,
+    [
+      ...itens.map((i) => i.fotoUrl),
+      ...Object.values(fichasPorItem).map((f) => f.fotoReferenciaUrl),
+    ],
+    Boolean(restauranteId)
+  );
 
   const categorias = useMemo(() => {
     const set = new Set<string>();

@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
-import { httpsCallable } from "firebase/functions";
+import React, { useMemo, useState } from "react";
 import {
   ArrowLeft,
+  BookOpen,
   Bot,
   CheckCircle2,
+  HelpCircle,
   Loader2,
   Mail,
   MessageSquareText,
@@ -22,62 +23,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { functions } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
+import type { TenantModulos } from "@/types";
+import {
+  descreverRotaAtual,
+  obterSugestoesContextuais,
+  type HelpAskResponse,
+  type HelpAssuntoTicket,
+  type HelpHistoricoMensagem,
+  type HelpTicketResponse,
+} from "@/modules/help/help-suggestions";
 
-interface FaqItem {
+interface MensagemChatUi extends HelpHistoricoMensagem {
   id: string;
-  pergunta: string;
-  resposta: string;
-  dicaExtra?: string;
-  assuntoRelacionado:
-    | "duvida_planos"
-    | "duvida_operacao"
-    | "suporte_tecnico"
-    | "comercial_pro"
-    | "sugestao_lancamento";
+  passosSugeridos?: string[];
+  fontes?: Array<{ id: string; titulo: string }>;
+  precisaEspecialista?: boolean;
 }
 
-const FAQ_ASSISTENTE: FaqItem[] = [
-  {
-    id: "planos",
-    pergunta: "Como funciona o plano Free e as mesas extras (R$ 8/mês)?",
-    resposta:
-      "O plano Free inclui até 5 mesas grátis, cardápio digital ilimitado, Módulo Chef (KDS da cozinha + receitas + QR com PIN) e pagamentos Pix sem taxa extra. Na versão PRO são até 20 mesas, e mesas adicionais em qualquer plano custam R$ 8,00/mês (equivalente a R$ 0,27 por dia por mesa).",
-    dicaExtra: "Você pode começar hoje no Free sem cartão e crescer no seu ritmo.",
-    assuntoRelacionado: "duvida_planos",
-  },
-  {
-    id: "qr_chef",
-    pergunta: "Como meus cozinheiros acessam a Cozinha com QR e PIN?",
-    resposta:
-      "Em /admin/setup na aba Equipe & Chef, gere o QR Cozinha (KDS) e cadastre cada cozinheiro com nome e PIN de 4 a 6 dígitos. Ao apontar o telemóvel para o QR da cozinha, o funcionário escolhe o próprio nome e digita o PIN pessoal para entrar no KDS e no Espaço do Chef (/cozinha/receitas).",
-    dicaExtra: "Se precisar trocar acessos, clique em Regenerar no QR do setor para invalidar o antigo na hora.",
-    assuntoRelacionado: "duvida_operacao",
-  },
-  {
-    id: "chef_receitas",
-    pergunta: "O cliente vê as receitas e fichas técnicas da cozinha?",
-    resposta:
-      "Não. As fichas técnicas ficam protegidas em subcoleção privada da equipe e nunca aparecem no cardápio público. Os cozinheiros consultam porcionamento, preparo e pausam itens esgotados no Espaço do Chef (/cozinha/receitas), enquanto você controla os preços no Gerencial.",
-    assuntoRelacionado: "duvida_operacao",
-  },
-  {
-    id: "impressora",
-    pergunta: "Quais impressoras térmicas funcionam no KDS e no caixa?",
-    resposta:
-      "Impressoras térmicas de bobina 58mm ou 80mm com USB (Epson, Elgin, Daruma, Bematech e compatíveis ESC/POS) conectando direto pelo botão Parear Impressora USB no KDS ou no detalhe da mesa — além da simulação PDF em Teste 80mm.",
-    assuntoRelacionado: "suporte_tecnico",
-  },
-  {
-    id: "pro_voucher",
-    pergunta: "Como ativar um Voucher de parceiro ou migrar para o PRO?",
-    resposta:
-      "Você pode ativar códigos promocionais direto em /ativar ou clicando em Voucher / Loja & Pix em /admin/setup. Para contratação comercial ou dúvidas sobre a versão PRO, fale com nossa equipe abaixo.",
-    assuntoRelacionado: "comercial_pro",
-  },
-];
-
-interface EspecialistaAssistenteModalProps {
+export interface EspecialistaAssistenteModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   nomeInicial?: string;
@@ -85,22 +49,38 @@ interface EspecialistaAssistenteModalProps {
   restauranteId?: string;
   restauranteNome?: string;
   origem?: string;
-  abrirDiretoFormulario?: boolean;
+  rotaAtual?: string;
+  modulosAtivos?: Partial<TenantModulos>;
 }
 
-export function EspecialistaAssistenteModal(props: EspecialistaAssistenteModalProps) {
+export function EspecialistaAssistenteModal(
+  props: EspecialistaAssistenteModalProps
+) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="max-w-lg w-[95vw] max-h-[90vh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
         {props.open ? (
           <EspecialistaAssistenteConteudo
-            key={`${props.origem || "modal"}-${props.abrirDiretoFormulario ? "form" : "bot"}`}
+            key={`${props.origem || "modal"}-${props.rotaAtual || "rota"}`}
             {...props}
           />
         ) : null}
       </DialogContent>
     </Dialog>
   );
+}
+
+// Alias semântico para novos usos no sistema
+export const CentralAjudaContextualModal = EspecialistaAssistenteModal;
+
+async function obterTokenOpcional(): Promise<string | null> {
+  try {
+    const currentUser = auth.currentUser;
+    if (!currentUser || currentUser.isAnonymous) return null;
+    return await currentUser.getIdToken();
+  } catch {
+    return null;
+  }
 }
 
 function EspecialistaAssistenteConteudo({
@@ -110,324 +90,585 @@ function EspecialistaAssistenteConteudo({
   restauranteId = "",
   restauranteNome = "",
   origem = "",
-  abrirDiretoFormulario = false,
+  rotaAtual,
+  modulosAtivos,
 }: EspecialistaAssistenteModalProps) {
-  const [etapa, setEtapa] = useState<"bot" | "form" | "sucesso">(
-    abrirDiretoFormulario ? "form" : "bot"
-  );
-  const [faqSelecionada, setFaqSelecionada] = useState<FaqItem | null>(null);
+  const rotaResolvida = useMemo(() => {
+    if (rotaAtual && rotaAtual.trim()) return rotaAtual.trim();
+    if (typeof window !== "undefined") return window.location.pathname || "/";
+    return "/";
+  }, [rotaAtual]);
 
+  const nomeTela = useMemo(
+    () => descreverRotaAtual(rotaResolvida),
+    [rotaResolvida]
+  );
+  const sugestoes = useMemo(
+    () => obterSugestoesContextuais(rotaResolvida),
+    [rotaResolvida]
+  );
+
+  // Funil obrigatório: começa sempre no Help Contextual com IA (sem formulário aberto frio)
+  const [etapa, setEtapa] = useState<"ajuda" | "ticket" | "sucesso">("ajuda");
+  const [perguntaInput, setPerguntaInput] = useState("");
+  const [consultandoIa, setConsultandoIa] = useState(false);
+  const [erroAjuda, setErroAjuda] = useState<string | null>(null);
+  const [mensagens, setMensagens] = useState<MensagemChatUi[]>([]);
+  const [ultimaRespostaIa, setUltimaRespostaIa] =
+    useState<HelpAskResponse | null>(null);
+
+  // Estado do ticket no final do funil ("Falar com Especialista")
   const [nome, setNome] = useState(nomeInicial);
   const [email, setEmail] = useState(emailInicial);
-  const [assunto, setAssunto] = useState<FaqItem["assuntoRelacionado"]>("duvida_planos");
+  const [assunto, setAssunto] = useState<HelpAssuntoTicket>("duvida_operacao");
   const [mensagem, setMensagem] = useState("");
   const [website, setWebsite] = useState(""); // Honeypot invisível anti-bot
-  const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [enviandoTicket, setEnviandoTicket] = useState(false);
+  const [erroTicket, setErroTicket] = useState<string | null>(null);
   const [protocolo, setProtocolo] = useState<string | null>(null);
+  const [emailStatus, setEmailStatus] = useState<
+    HelpTicketResponse["emailStatus"] | null
+  >(null);
 
-  const handleAbrirFormulario = (assuntoSugerido?: FaqItem["assuntoRelacionado"]) => {
-    if (assuntoSugerido) setAssunto(assuntoSugerido);
-    setErro(null);
-    setEtapa("form");
+  const handleConsultarAjuda = async (perguntaTexto?: string) => {
+    const pergunta = (perguntaTexto ?? perguntaInput).trim();
+    if (pergunta.length < 3 || consultandoIa) return;
+
+    setErroAjuda(null);
+    setPerguntaInput("");
+
+    const msgUsuario: MensagemChatUi = {
+      id: `u-${Date.now()}`,
+      papel: "usuario",
+      texto: pergunta,
+    };
+
+    const historicoParaApi: HelpHistoricoMensagem[] = [
+      ...mensagens.map((m) => ({ papel: m.papel, texto: m.texto })),
+      { papel: "usuario" as const, texto: pergunta },
+    ].slice(-6);
+
+    setMensagens((prev) => [...prev, msgUsuario]);
+    setConsultandoIa(true);
+
+    try {
+      const token = await obterTokenOpcional();
+      const res = await fetch("/api/help/ask", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          pergunta,
+          rotaAtual: rotaResolvida,
+          entidadeId: restauranteId || undefined,
+          modulosAtivos,
+          historico: historicoParaApi.slice(0, -1),
+        }),
+      });
+
+      const data = (await res.json()) as HelpAskResponse & { error?: string };
+      if (!res.ok) {
+        throw new Error(
+          data?.error ||
+            "Não foi possível consultar o assistente agora. Você pode abrir um ticket abaixo."
+        );
+      }
+
+      setUltimaRespostaIa(data);
+      setMensagens((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          papel: "assistente",
+          texto: data.resposta,
+          passosSugeridos: data.passosSugeridos,
+          fontes: data.fontes,
+          precisaEspecialista: data.precisaEspecialista,
+        },
+      ]);
+    } catch (err) {
+      const msgErro =
+        err instanceof Error
+          ? err.message
+          : "Falha ao consultar a Central de Ajuda.";
+      setErroAjuda(msgErro);
+      setUltimaRespostaIa({
+        resposta: msgErro,
+        passosSugeridos: [],
+        precisaEspecialista: true,
+        categoriaSugerida: "suporte_tecnico",
+        resumoParaTicket: pergunta.slice(0, 220),
+        fontes: [],
+      });
+    } finally {
+      setConsultandoIa(false);
+    }
   };
 
-  const handleEnviarChamado = async (e: React.FormEvent) => {
+  const handleAbrirTicketEspecialista = () => {
+    setErroTicket(null);
+    if (ultimaRespostaIa?.categoriaSugerida) {
+      setAssunto(ultimaRespostaIa.categoriaSugerida);
+    }
+    if (!mensagem.trim()) {
+      const ultimaPergunta = [...mensagens]
+        .reverse()
+        .find((m) => m.papel === "usuario")?.texto;
+      setMensagem(ultimaRespostaIa?.resumoParaTicket || ultimaPergunta || "");
+    }
+    setEtapa("ticket");
+  };
+
+  const handleEnviarTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErro(null);
+    setErroTicket(null);
 
     if (nome.trim().length < 2) {
-      setErro("Informe seu nome para podermos retornar.");
+      setErroTicket("Informe seu nome para podermos retornar.");
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setErro("Informe um e-mail válido.");
+      setErroTicket("Informe um e-mail válido para retorno.");
       return;
     }
     if (mensagem.trim().length < 10) {
-      setErro("Conte em poucas palavras sua dúvida (mínimo 10 caracteres).");
+      setErroTicket(
+        "Descreva brevemente sua dúvida ou solicitação (mínimo 10 caracteres)."
+      );
       return;
     }
 
-    setEnviando(true);
+    setEnviandoTicket(true);
     try {
-      const enviarFn = httpsCallable(functions, "enviarContatoEspecialista");
-      const res = await enviarFn({
-        nome: nome.trim(),
-        email: email.trim(),
-        assunto,
-        mensagem: mensagem.trim(),
-        restauranteId: restauranteId || "",
-        restauranteNome: restauranteNome || "",
-        origem:
-          origem || (typeof window !== "undefined" ? window.location.pathname : ""),
-        website,
+      const token = await obterTokenOpcional();
+      const historicoCompacto: HelpHistoricoMensagem[] = mensagens
+        .slice(-6)
+        .map((m) => ({ papel: m.papel, texto: m.texto }));
+
+      const res = await fetch("/api/help/ticket", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          nome: nome.trim(),
+          email: email.trim(),
+          assunto,
+          mensagem: mensagem.trim(),
+          entidadeId: restauranteId || undefined,
+          entidadeNome: restauranteNome || undefined,
+          rotaAtual: rotaResolvida,
+          origem: origem || rotaResolvida,
+          modulosAtivos,
+          historicoAjuda: historicoCompacto,
+          resumoIa: ultimaRespostaIa?.resumoParaTicket || undefined,
+          website,
+        }),
       });
 
-      const data = (res.data || {}) as { chamadoId?: string };
+      const data = (await res.json()) as HelpTicketResponse & {
+        error?: string;
+      };
+      if (!res.ok || !data?.sucesso) {
+        throw new Error(
+          data?.error ||
+            "Não foi possível enviar seu ticket agora. Tente pelo e-mail suporte@mayamenu.com.br."
+        );
+      }
+
       setProtocolo(data.chamadoId || "REGISTRADO");
+      setEmailStatus(data.emailStatus || "pendente_configuracao");
       setMensagem("");
       setEtapa("sucesso");
-    } catch (err: unknown) {
-      const msg =
+    } catch (err) {
+      setErroTicket(
         err instanceof Error
           ? err.message
-          : "Não foi possível enviar agora. Tente pelo e-mail suporte@mayamenu.com.br.";
-      setErro(msg);
+          : "Não foi possível abrir o ticket agora. Escreva para suporte@mayamenu.com.br."
+      );
     } finally {
-      setEnviando(false);
+      setEnviandoTicket(false);
     }
   };
+
+  const podeEscalarParaEspecialista =
+    mensagens.some((m) => m.papel === "assistente") || Boolean(erroAjuda);
+  const destacarEspecialista = Boolean(ultimaRespostaIa?.precisaEspecialista);
 
   return (
     <>
       <DialogHeader>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shadow-sm shrink-0">
-              {etapa === "bot" ? (
-                <Bot className="w-5 h-5" />
-              ) : (
-                <MessageSquareText className="w-5 h-5" />
-              )}
-            </div>
-            <div>
-              <DialogTitle className="text-base sm:text-lg font-black">
-                {etapa === "bot"
-                  ? "Assistente MAYaMenu"
-                  : etapa === "form"
-                    ? "Falar com Especialista"
-                    : "Contato Registrado"}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground">
-                {etapa === "bot"
-                  ? "Respostas imediatas 24h ou envie sua mensagem para retorno por e-mail (sem WhatsApp)."
-                  : etapa === "form"
-                    ? "Nossa equipe recebe sua mensagem direto e responde no seu e-mail."
-                    : "Recebemos sua solicitação com segurança."}
-              </DialogDescription>
-            </div>
+        <div className="flex items-center gap-2.5">
+          <div className="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            {etapa === "ajuda" ? (
+              <Bot className="w-5 h-5" />
+            ) : etapa === "ticket" ? (
+              <MessageSquareText className="w-5 h-5" />
+            ) : (
+              <CheckCircle2 className="w-5 h-5" />
+            )}
           </div>
-        </DialogHeader>
+          <div className="min-w-0">
+            <DialogTitle className="text-base sm:text-lg font-black">
+              {etapa === "ajuda"
+                ? "Central de Ajuda Contextual"
+                : etapa === "ticket"
+                  ? "Falar com Especialista (Ticket)"
+                  : "Ticket Registrado"}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {etapa === "ajuda"
+                ? "Autoatendimento imediato com IA baseado na tela atual e na documentação oficial."
+                : etapa === "ticket"
+                  ? "Seu chamado vai com o contexto desta tela e retorna no seu e-mail."
+                  : "Recebemos sua solicitação com o contexto do atendimento."}
+            </DialogDescription>
+          </div>
+        </div>
+      </DialogHeader>
 
-        {etapa === "bot" && (
-          <div className="space-y-4 pt-2">
-            {!faqSelecionada ? (
-              <div className="space-y-2">
-                <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground block">
-                  Escolha um tópico para resposta na hora:
-                </span>
-                {FAQ_ASSISTENTE.map((item) => (
+      {etapa === "ajuda" && (
+        <div className="space-y-3.5 pt-2">
+          {/* Contexto ativo detectado */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <Badge
+              variant="secondary"
+              className="font-semibold text-[11px] gap-1"
+            >
+              <HelpCircle className="w-3 h-3 text-rose-600" />
+              Tela: {nomeTela}
+            </Badge>
+            {restauranteNome ? (
+              <Badge variant="outline" className="font-semibold text-[11px]">
+                {restauranteNome}
+              </Badge>
+            ) : null}
+          </div>
+
+          {/* Sugestões rápidas da tela atual (antes da primeira pergunta) */}
+          {mensagens.length === 0 ? (
+            <div className="space-y-2">
+              <div className="text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+                <span>Atalhos rápidos para esta tela</span>
+              </div>
+              <div className="space-y-1.5">
+                {sugestoes.map((item) => (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setFaqSelecionada(item)}
-                    className="w-full text-left p-3 rounded-2xl border border-border bg-muted/30 hover:bg-muted/60 hover:border-rose-500/40 transition-all text-xs sm:text-sm font-bold text-foreground flex items-center justify-between gap-2"
+                    disabled={consultandoIa}
+                    onClick={() => void handleConsultarAjuda(item.pergunta)}
+                    className="w-full text-left px-3.5 py-2.5 rounded-2xl border border-border bg-muted/40 hover:bg-muted text-xs sm:text-sm font-semibold text-foreground transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    <span>{item.pergunta}</span>
-                    <Sparkles className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                    {item.pergunta}
                   </button>
                 ))}
               </div>
-            ) : (
-              <div className="space-y-3 p-4 rounded-2xl bg-muted/35 border border-border">
-                <button
-                  type="button"
-                  onClick={() => setFaqSelecionada(null)}
-                  className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1"
+            </div>
+          ) : (
+            /* Conversa contextual */
+            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+              {mensagens.map((msg) => (
+                <div
+                  key={msg.id}
+                  className={
+                    msg.papel === "usuario"
+                      ? "ml-8 rounded-2xl rounded-tr-sm bg-rose-600 text-white px-3.5 py-2.5 text-xs sm:text-sm font-medium"
+                      : "mr-4 rounded-2xl rounded-tl-sm border border-border bg-muted/40 px-3.5 py-3 text-xs sm:text-sm text-foreground space-y-2"
+                  }
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Ver outros tópicos</span>
-                </button>
-
-                <h3 className="text-sm font-black text-foreground">
-                  {faqSelecionada.pergunta}
-                </h3>
-                <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed">
-                  {faqSelecionada.resposta}
-                </p>
-                {faqSelecionada.dicaExtra && (
-                  <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-                    {faqSelecionada.dicaExtra}
-                  </div>
-                )}
-
-                <div className="pt-2 flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => handleAbrirFormulario(faqSelecionada.assuntoRelacionado)}
-                    className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold"
-                  >
-                    Ainda preciso falar com um especialista
-                  </Button>
+                  <p className="whitespace-pre-wrap leading-relaxed">
+                    {msg.texto}
+                  </p>
+                  {msg.passosSugeridos && msg.passosSugeridos.length > 0 ? (
+                    <ol className="list-decimal list-inside space-y-1 text-xs text-muted-foreground pt-1 border-t border-border/60">
+                      {msg.passosSugeridos.map((passo, idx) => (
+                        <li key={idx} className="leading-relaxed">
+                          {passo}
+                        </li>
+                      ))}
+                    </ol>
+                  ) : null}
+                  {msg.fontes && msg.fontes.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1 pt-1">
+                      <BookOpen className="w-3 h-3 text-muted-foreground shrink-0" />
+                      {msg.fontes.map((f) => (
+                        <span
+                          key={f.id}
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-background border border-border text-muted-foreground"
+                        >
+                          {f.titulo}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-              </div>
-            )}
+              ))}
 
-            <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-muted-foreground">
-                Prefere atendimento direto?
-              </span>
+              {consultandoIa ? (
+                <div className="mr-4 rounded-2xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
+                  <span>Consultando a documentação oficial do MAYaMenu...</span>
+                </div>
+              ) : null}
+            </div>
+          )}
+
+          {erroAjuda ? (
+            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
+              {erroAjuda}
+            </div>
+          ) : null}
+
+          {/* Campo de pergunta livre para a IA */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleConsultarAjuda();
+            }}
+            className="flex items-center gap-2"
+          >
+            <Input
+              value={perguntaInput}
+              onChange={(e) => setPerguntaInput(e.target.value)}
+              maxLength={800}
+              disabled={consultandoIa}
+              placeholder="Digite sua dúvida sobre o MAYaMenu..."
+              className="rounded-xl h-10 text-xs sm:text-sm"
+            />
+            <Button
+              type="submit"
+              disabled={consultandoIa || perguntaInput.trim().length < 3}
+              className="h-10 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 flex items-center gap-1.5"
+            >
+              {consultandoIa ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+              <span className="hidden sm:inline">Perguntar</span>
+            </Button>
+          </form>
+
+          {/* Final do funil: Falar com Especialista só libera após consultar o Help Contextual */}
+          {podeEscalarParaEspecialista ? (
+            <div
+              className={`pt-3 border-t border-border rounded-2xl p-3 space-y-2 ${
+                destacarEspecialista
+                  ? "bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-800"
+                  : "bg-muted/20"
+              }`}
+            >
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {destacarEspecialista
+                  ? "Essa solicitação parece exigir atendimento humano ou comercial. Abra um ticket estruturado por e-mail com o contexto desta conversa."
+                  : "Isso não resolveu totalmente? Você pode escalar para um especialista abrindo um ticket por e-mail."}
+              </p>
               <Button
                 type="button"
-                variant="outline"
-                onClick={() => handleAbrirFormulario()}
-                className="h-9 px-4 rounded-xl text-xs font-black flex items-center gap-1.5"
+                variant={destacarEspecialista ? "default" : "outline"}
+                onClick={handleAbrirTicketEspecialista}
+                className={
+                  destacarEspecialista
+                    ? "w-full h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-2"
+                    : "w-full h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-2"
+                }
               >
-                <MessageSquareText className="w-3.5 h-3.5 text-rose-500" />
-                <span>Enviar Mensagem para Especialista</span>
+                <Mail className="w-4 h-4" />
+                <span>Falar com Especialista (Abrir Ticket por E-mail)</span>
               </Button>
             </div>
+          ) : (
+            <p className="text-[11px] text-muted-foreground text-center pt-1">
+              Escolha um atalho acima ou faça sua pergunta para respostas imediatas. Caso precise de atendimento humano, a abertura de ticket por e-mail aparece logo em seguida.
+            </p>
+          )}
+        </div>
+      )}
+
+      {etapa === "ticket" && (
+        <form onSubmit={handleEnviarTicket} className="space-y-3.5 pt-2">
+          <button
+            type="button"
+            onClick={() => setEtapa("ajuda")}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Voltar para a Ajuda Contextual</span>
+          </button>
+
+          {/* Resumo automático do contexto anexado ao ticket */}
+          <div className="p-3 rounded-2xl bg-muted/40 border border-border text-[11px] text-muted-foreground space-y-1">
+            <div className="font-bold text-foreground">
+              Contexto anexado automaticamente ao ticket:
+            </div>
+            <div>
+              Tela: <strong className="text-foreground">{nomeTela}</strong> (
+              <code>{rotaResolvida}</code>)
+            </div>
+            {restauranteNome ? (
+              <div>
+                Estabelecimento:{" "}
+                <strong className="text-foreground">{restauranteNome}</strong>
+              </div>
+            ) : null}
+            {ultimaRespostaIa?.resumoParaTicket ? (
+              <div>
+                Resumo IA:{" "}
+                <span className="text-foreground">
+                  {ultimaRespostaIa.resumoParaTicket}
+                </span>
+              </div>
+            ) : null}
           </div>
-        )}
 
-        {etapa === "form" && (
-          <form onSubmit={handleEnviarChamado} className="space-y-3.5 pt-2">
-            <button
-              type="button"
-              onClick={() => setEtapa("bot")}
-              className="text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Voltar às respostas rápidas</span>
-            </button>
-
-            {erro && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 text-xs font-semibold">
-                {erro}
-              </div>
-            )}
-
-            {/* Honeypot anti-spam oculto */}
-            <div className="hidden" aria-hidden="true">
-              <label>
-                Site
-                <input
-                  type="text"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={website}
-                  onChange={(e) => setWebsite(e.target.value)}
-                />
-              </label>
+          {erroTicket && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
+              {erroTicket}
             </div>
+          )}
 
-            {restauranteNome && (
-              <Badge variant="outline" className="text-[11px] font-bold">
-                Estabelecimento: {restauranteNome}
-              </Badge>
-            )}
+          {/* Campo Honeypot invisível para bloquear spam automatizado */}
+          <div className="hidden" aria-hidden="true">
+            <input
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              name="website"
+            />
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
-                  Seu Nome *
-                </label>
-                <Input
-                  type="text"
-                  value={nome}
-                  onChange={(e) => setNome(e.target.value)}
-                  placeholder="ex: Maria Silva"
-                  className="h-10 text-xs rounded-xl"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
-                  Seu E-mail *
-                </label>
-                <Input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="voce@restaurante.com"
-                  className="h-10 text-xs rounded-xl"
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
-                Assunto
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-foreground">
+                Seu nome *
               </label>
-              <select
-                value={assunto}
-                onChange={(e) =>
-                  setAssunto(e.target.value as FaqItem["assuntoRelacionado"])
-                }
-                className="w-full h-10 px-3 rounded-xl border border-input bg-background text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-ring"
-              >
-                <option value="duvida_planos">Dúvidas sobre Planos Free / PRO</option>
-                <option value="duvida_operacao">Operação do Salão, QR ou Cozinha</option>
-                <option value="suporte_tecnico">Suporte Técnico / Impressora</option>
-                <option value="comercial_pro">Falar sobre Contratação PRO / B2B</option>
-                <option value="sugestao_lancamento">Feedback do Teste de Lançamento</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
-                Como podemos ajudar? *
-              </label>
-              <textarea
-                rows={4}
-                value={mensagem}
-                onChange={(e) => setMensagem(e.target.value)}
-                placeholder="Descreva sua dúvida, cenário do restaurante ou feedback..."
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-ring"
+              <Input
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                placeholder="Ex: Ana Paula"
                 required
+                className="rounded-xl h-10"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
-              <a
-                href="mailto:suporte@mayamenu.com.br?subject=Suporte%20MAYaMenu"
-                className="text-[11px] text-muted-foreground hover:text-foreground underline flex items-center gap-1"
-              >
-                <Mail className="w-3 h-3" />
-                <span>suporte@mayamenu.com.br</span>
-              </a>
-
-              <Button
-                type="submit"
-                disabled={enviando}
-                className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1.5"
-              >
-                {enviando ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Send className="w-3.5 h-3.5" />
-                )}
-                <span>{enviando ? "Enviando..." : "Enviar para Especialista"}</span>
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {etapa === "sucesso" && (
-          <div className="py-6 text-center space-y-4">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
             <div className="space-y-1">
-              <h3 className="text-base font-black text-foreground">
-                Solicitação enviada com sucesso!
-              </h3>
-              <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
-                Registramos sua mensagem{protocolo ? ` (protocolo ${protocolo})` : ""}. Retornaremos diretamente para o e-mail <strong>{email}</strong>.
-              </p>
+              <label className="text-xs font-bold text-foreground">
+                E-mail para retorno *
+              </label>
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="voce@restaurante.com.br"
+                required
+                className="rounded-xl h-10"
+              />
             </div>
-            <Button
-              type="button"
-              onClick={() => onOpenChange(false)}
-              className="h-10 px-6 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-foreground">
+              Assunto do ticket
+            </label>
+            <select
+              value={assunto}
+              onChange={(e) =>
+                setAssunto(e.target.value as HelpAssuntoTicket)
+              }
+              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
             >
-              Fechar
+              <option value="duvida_operacao">
+                Operação (Cardápio, KDS, Equipe, Mesas)
+              </option>
+              <option value="duvida_planos">
+                Planos Free, PRO e Mesas Extras
+              </option>
+              <option value="comercial_pro">
+                Comercial, Múltiplas Lojas ou Parceria B2B
+              </option>
+              <option value="suporte_tecnico">
+                Suporte Técnico / Impressora / Conta
+              </option>
+              <option value="sugestao_lancamento">
+                Sugestão ou Feedback do Produto
+              </option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-bold text-foreground">
+              Detalhes da solicitação *
+            </label>
+            <textarea
+              rows={4}
+              value={mensagem}
+              onChange={(e) => setMensagem(e.target.value)}
+              placeholder="Descreva o que aconteceu ou o que precisa. O histórico da conversa com a IA já segue junto."
+              required
+              className="w-full rounded-xl border border-input bg-background p-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500 resize-y"
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+            <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+              <Mail className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+              Retorno enviado para seu e-mail
+            </span>
+
+            <Button
+              type="submit"
+              disabled={enviandoTicket}
+              className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-2"
+            >
+              {enviandoTicket ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+              <span>
+                {enviandoTicket ? "Abrindo ticket..." : "Abrir Ticket por E-mail"}
+              </span>
             </Button>
           </div>
-        )}
+        </form>
+      )}
+
+      {etapa === "sucesso" && (
+        <div className="py-5 text-center space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-black text-foreground">
+              Ticket aberto com sucesso!
+            </h3>
+            <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
+              {emailStatus === "enviado"
+                ? `Enviamos seu chamado por e-mail para nossa equipe especialista e uma confirmação para ${email}.`
+                : `Registramos seu chamado no histórico de suporte. Nossa equipe responderá para ${email} em breve.`}
+            </p>
+            {protocolo && (
+              <Badge variant="outline" className="mt-2 font-mono text-[11px]">
+                Protocolo: {protocolo}
+              </Badge>
+            )}
+          </div>
+          <Button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="h-10 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
+          >
+            Fechar
+          </Button>
+        </div>
+      )}
     </>
   );
 }

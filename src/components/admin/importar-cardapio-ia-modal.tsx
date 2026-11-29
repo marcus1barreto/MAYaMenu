@@ -214,6 +214,7 @@ export function ImportarCardapioIAModal({
         id: `item-${baseTs}-${idx}`,
         nome: item.name.trim(),
         categoria,
+        categoriaCanonica: item.canonicalCategory,
         descricao: item.description.trim(),
         precoBase: preco,
         tempoPreparoEstimado: 15,

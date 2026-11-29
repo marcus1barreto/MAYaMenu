@@ -174,7 +174,8 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
                 src={item.fotoUrl}
                 alt={item.nome}
                 fill
-                priority
+                loading="lazy"
+                sizes="(max-width: 640px) 100vw, 512px"
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />

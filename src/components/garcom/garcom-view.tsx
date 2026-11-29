@@ -42,6 +42,7 @@ import {
 import { escutarConfigsMesas, salvarConfigMesa, type ConfigMesa } from "@/lib/mesas-service";
 import { deleteField } from "firebase/firestore";
 import { audioAlertService } from "@/lib/audio-alerts";
+import { useCacheMidiaOperacional } from "@/hooks/useCacheMidiaOperacional";
 import {
   Dialog,
   DialogContent,
@@ -309,6 +310,17 @@ export function GarcomView({
       unsubGarcons();
     };
   }, [restauranteId, restaurante?.id, colaboradorAtivo?.uid, user?.uid]);
+
+  // Pré-cache operacional leve de mídia da equipe e identidade da loja no app do Garçom
+  useCacheMidiaOperacional(
+    restauranteId || restaurante?.id,
+    [
+      restaurante?.configuracoes?.logoUrl,
+      colaboradorAtivo?.fotoUrl,
+      ...garconsAtivos.map((g) => g.fotoUrl),
+    ],
+    Boolean(restauranteId || restaurante?.id)
+  );
 
   const handleIniciarTurno = async () => {
     const restId = restauranteId || restaurante?.id;

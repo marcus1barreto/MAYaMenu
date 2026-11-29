@@ -40,7 +40,7 @@ export default function NotFound() {
             className="w-full h-10 rounded-xl text-xs font-bold text-neutral-600 hover:text-neutral-950 hover:bg-neutral-100 flex items-center justify-center gap-1.5 transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5 text-rose-600" />
-            <span>Ver Planos e Falar com Especialista</span>
+            <span>Ver Planos e Central de Ajuda</span>
             <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
           </Link>
         </div>

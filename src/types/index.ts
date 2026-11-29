@@ -15,11 +15,34 @@ export interface AcessoSetorStatus {
   atualizadoPor?: string;
 }
 
+export interface TenantModulos {
+  // Núcleo Operacional (Core)
+  cardapioDigital: boolean;
+  pedidosMesaKds: boolean;
+
+  // Camada de Inteligência (Azure)
+  importadorIa: boolean;
+  helpContextualIa: boolean;
+  traducaoContextual: boolean;
+  copilotoFechamento: boolean;
+
+  // Camada de Engenharia Gastronômica (Modular)
+  laboratorioChef: boolean;
+  nutricaoAlergenicos: boolean;
+  controleEstoque: boolean;
+
+  // Governança de Dados
+  compartilharTelemetriaAnonima: boolean; // Alimenta o GeralData sem atribuição
+}
+
 export interface Restaurante {
   id: string;
   ownerId: string; // ID do Firebase Auth do lojista
   slug: string; // Ex: "burger-do-marcus"
   nome: string;
+  uf?: string; // UF padronizada (ex: "SP", "RJ", "MG") — semente silenciosa
+  municipio?: string; // Município padronizado (ex: "São Paulo") — semente silenciosa
+  modulos?: Partial<TenantModulos>;
   plano?: PlanoTipo; // 'free' | 'pro' | 'enterprise'
   maxMesas?: number;
   maxPratos?: number;
@@ -96,6 +119,7 @@ export interface MenuItem {
   id: string;
   nome: string;
   categoria?: string; // Ex: "Hambúrgueres", "Pizzas", "Bebidas", "Sobremesas"
+  categoriaCanonica?: string; // Taxonomia canônica interna (ex: "massas", "bebidas_nao_alcoolicas")
   descricao: string;
   precoBase: number;
   fotoUrl?: string;

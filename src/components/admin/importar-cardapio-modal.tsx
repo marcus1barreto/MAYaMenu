@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { FileUp, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import type { MenuItem } from "@/types";
 import { importarItensCardapioBatch } from "@/lib/restaurante-service";
+import { ehUrlImagemSeguraCardapio } from "@/lib/storage-service";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -138,6 +139,10 @@ export function ImportarCardapioModal({
       const tempoPreparoEstimado =
         Number.isFinite(tempoRaw) && tempoRaw >= 1 ? Math.round(tempoRaw) : 15;
 
+      const fotoBruta =
+        typeof bruto.fotoUrl === "string" ? bruto.fotoUrl.trim() : "";
+      const fotoSegura = ehUrlImagemSeguraCardapio(fotoBruta) ? fotoBruta : "";
+
       itensProntos.push({
         id: `item-${baseTs}-${idx}`,
         nome,
@@ -148,8 +153,7 @@ export function ImportarCardapioModal({
         tempoPreparoEstimado,
         ativo: bruto.ativo !== false,
         ordem: ordemAtual,
-        fotoUrl:
-          typeof bruto.fotoUrl === "string" ? bruto.fotoUrl.trim() : "",
+        fotoUrl: fotoSegura,
         grupoModificadores: [],
       });
     }

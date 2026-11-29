@@ -4,6 +4,10 @@
 // `maxEscolhas` e/ou não ter `minimo`.
 
 import type { GrupoModificador, MenuItem, OpcaoModificador } from "@/types";
+import {
+  inferirCategoriaCanonica,
+  normalizarCategoriaCanonica,
+} from "@/lib/taxonomia-canonica";
 
 /** Formato aceito na leitura: campos legados e ausências são tolerados. */
 type GrupoModificadorBruto = Partial<Omit<GrupoModificador, "opcoes">> & {
@@ -31,11 +35,21 @@ export function normalizarGrupoModificador(bruto: GrupoModificadorBruto): GrupoM
   return grupo;
 }
 
-/** Normaliza os grupos de modificadores de um prato (mantém o item intacto se não houver grupos). */
+/** Normaliza os grupos de modificadores e garante a categoriaCanonica interna de um prato. */
 export function normalizarItemCardapio(item: MenuItem): MenuItem {
-  if (!item.grupoModificadores) return item;
+  const categoriaCanonica =
+    normalizarCategoriaCanonica(item.categoriaCanonica) ??
+    inferirCategoriaCanonica(item.categoria, item.nome);
+
   return {
     ...item,
-    grupoModificadores: item.grupoModificadores.map(normalizarGrupoModificador),
+    categoriaCanonica,
+    ...(item.grupoModificadores
+      ? {
+          grupoModificadores: item.grupoModificadores.map(
+            normalizarGrupoModificador
+          ),
+        }
+      : {}),
   };
 }

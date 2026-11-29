@@ -180,8 +180,16 @@ service cloud.firestore {
         isSignedIn()
         && resource.data.ownerId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'nome', 'configuracoes', 'atualizadoEm'
+          'nome', 'uf', 'municipio', 'configuracoes', 'atualizadoEm'
         ])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uf'])
+          || (request.resource.data.uf is string && request.resource.data.uf.size() <= 2)
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['municipio'])
+          || (request.resource.data.municipio is string && request.resource.data.municipio.size() <= 80)
+        )
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['configuracoes'])
           || (

@@ -9,13 +9,13 @@ export function BannerLancamentoContato() {
   return (
     <>
       <div className="w-full bg-amber-400 text-neutral-950 text-xs sm:text-sm font-semibold px-3 py-1.5 text-center border-b border-amber-500/40">
-        Este aplicativo está em teste de lançamento. Se quiser,{" "}
+        Este aplicativo está em evolução contínua. Precisa de ajuda?{" "}
         <button
           type="button"
           onClick={() => setAberto(true)}
           className="underline font-bold hover:text-neutral-800 cursor-pointer"
         >
-          tire dúvidas ou deixe um contato para nos falarmos
+          Abra a Central de Ajuda com IA
         </button>
         .
       </div>

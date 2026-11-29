@@ -9,18 +9,20 @@ const fs = require("fs");
 const path = require("path");
 const esbuild = require("esbuild");
 
-const tsSource = fs.readFileSync(
-  path.join(__dirname, "..", "src", "lib", "menu-ai-importer.ts"),
-  "utf8"
-);
-const compiled = esbuild.transformSync(tsSource, {
-  loader: "ts",
+const built = esbuild.buildSync({
+  entryPoints: [path.join(__dirname, "..", "src", "lib", "menu-ai-importer.ts")],
+  bundle: true,
+  platform: "node",
   format: "cjs",
   target: "node20",
+  write: false,
+  alias: {
+    "@": path.join(__dirname, "..", "src"),
+  },
 });
 
 const moduleObj = { exports: {} };
-new Function("exports", "module", "require", compiled.code)(
+new Function("exports", "module", "require", built.outputFiles[0].text)(
   moduleObj.exports,
   moduleObj,
   require
@@ -251,6 +253,36 @@ runTest("Sanitização de adicionais e moeda: converte '20.00 PO' para 'R$ 20,00
   assert.match(normalizado.items[0].confidenceNote, /Preço não identificado — revisar/);
   assert.match(normalizado.items[0].confidenceNote, /Verificar disponibilidade/);
   assert.match(SYSTEM_PROMPT_IMPORTADOR_CARDAPIO, /Reais \(R\$ \/ BRL\)/);
+  assert.strictEqual(normalizado.items[0].canonicalCategory, "entradas");
+});
+
+runTest("Semente silenciosa: preenche canonicalCategory via IA ou fallback determinístico", () => {
+  const normalizado = normalizarRespostaMenuIA(
+    {
+      items: [
+        {
+          category: "Massas Artesanais",
+          canonicalCategory: "massas",
+          name: "Spaghetti Carbonara",
+          description: "Massa fresca com guanciale",
+          price: 54.9,
+          confidenceNote: null,
+        },
+        {
+          category: "Bebidas Geladas",
+          name: "Suco Natural de Laranja 400ml",
+          description: "Espremido na hora",
+          price: 12.0,
+          confidenceNote: null,
+        },
+      ],
+      warnings: [],
+    },
+    7
+  );
+
+  assert.strictEqual(normalizado.items[0].canonicalCategory, "massas");
+  assert.strictEqual(normalizado.items[1].canonicalCategory, "bebidas_nao_alcoolicas");
 });
 
 console.log("\n=================================================");

@@ -911,7 +911,7 @@ async function executarEnviarContatoEspecialista(
     if (contagemAtual >= maxTentativasContatoIp) {
       throw new functions.https.HttpsError(
         'resource-exhausted',
-        'Limite de envios atingido no momento. Aguarde alguns minutos ou escreva para contato@mayamenu.com.br.'
+        'Limite de envios atingido no momento. Aguarde alguns minutos ou escreva para suporte@mayamenu.com.br.'
       );
     }
 

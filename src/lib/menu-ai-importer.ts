@@ -1,6 +1,14 @@
+import {
+  CATEGORIAS_CANONICAS,
+  type CategoriaCanonica,
+  inferirCategoriaCanonica,
+  normalizarCategoriaCanonica,
+} from "@/lib/taxonomia-canonica";
+
 export interface ImportedMenuItem {
   tempId: string;
   category: string;
+  canonicalCategory: CategoriaCanonica;
   name: string;
   description: string;
   price: number;
@@ -147,7 +155,8 @@ Regras obrigatórias:
 4. Mantenha descrições objetivas, corrigindo apenas quebras de linha artificiais do OCR sem alterar ingredientes ou gramaturas.
 5. Menções a adicionais, complementos ou acréscimos citados apenas em observações/notas sem item próprio na lista principal devem gerar um aviso claro e objetivo em "warnings" em Português do Brasil (formatando eventuais valores em "R$ 00,00"), ou ser incluídos como item opcional com price: 0 e confidenceNote explicativa quando aplicável.
 6. Não substitua ausência de preço por frases de disponibilidade ("Verificar disponibilidade", "Sob consulta"). Quando o valor não constar no cardápio, defina price: 0 e informe ambos em confidenceNote se houver nota de disponibilidade.
-7. Ignore rodapés de gráfica, números de telefone, endereços, chaves Pix e mensagens promocionais genéricas que não sejam produtos vendáveis.`;
+7. Ignore rodapés de gráfica, números de telefone, endereços, chaves Pix e mensagens promocionais genéricas que não sejam produtos vendáveis.
+8. Para cada item extraído, classifique também "canonicalCategory" usando exclusivamente um dos valores canônicos da taxonomia interna: ${CATEGORIAS_CANONICAS.join(", ")}.`;
 
 export const MENU_EXTRACTION_JSON_SCHEMA = {
   type: "object",
@@ -159,9 +168,20 @@ export const MENU_EXTRACTION_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["category", "name", "description", "price", "confidenceNote"],
+        required: [
+          "category",
+          "canonicalCategory",
+          "name",
+          "description",
+          "price",
+          "confidenceNote",
+        ],
         properties: {
           category: { type: "string" },
+          canonicalCategory: {
+            type: "string",
+            enum: [...CATEGORIAS_CANONICAS],
+          },
           name: { type: "string" },
           description: { type: "string" },
           price: { type: "number" },
@@ -289,10 +309,16 @@ export function normalizarRespostaMenuIA(
       }
     }
 
+    const canonicalCategory =
+      (typeof record.canonicalCategory === "string"
+        ? normalizarCategoriaCanonica(record.canonicalCategory)
+        : undefined) ?? inferirCategoriaCanonica(category, name);
+
     categoriasSet.add(category);
     items.push({
       tempId: `ai-${Date.now().toString(36)}-${i}`,
       category,
+      canonicalCategory,
       name,
       description,
       price,
