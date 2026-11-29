@@ -48,3 +48,11 @@ env:
     secret: AZURE_DOCUMENT_INTELLIGENCE_KEY
     availability:
       - RUNTIME
+  - variable: AZURE_COMMUNICATION_CONNECTION_STRING
+    secret: AZURE_COMMUNICATION_CONNECTION_STRING
+    availability:
+      - RUNTIME
+  - variable: AZURE_COMMUNICATION_SENDER_ADDRESS
+    secret: AZURE_COMMUNICATION_SENDER_ADDRESS
+    availability:
+      - RUNTIME
