@@ -24,6 +24,91 @@ export const AI_MENU_ALLOWED_MIME_TYPES = [
 ] as const;
 
 export const AI_MENU_DAILY_QUOTA = 10;
+export const DEFAULT_AZURE_OPENAI_DEPLOYMENT = "gpt-4.1-mini";
+
+export function normalizarEndpointAzure(
+  valor: string | undefined,
+  nomeVariavel: string
+): string {
+  const limpo = (valor ?? "").trim().replace(/\/+$/, "");
+  const ehDocumentIntelligence = nomeVariavel
+    .toUpperCase()
+    .includes("DOCUMENT_INTELLIGENCE");
+
+  const mensagemErro = ehDocumentIntelligence
+    ? "Configuração inválida do serviço de leitura de documentos. Verifique o endpoint configurado no servidor."
+    : "Configuração inválida do serviço de IA. Verifique o endpoint configurado no servidor.";
+
+  if (!limpo || !/^https?:\/\/[^/\s]+/i.test(limpo)) {
+    throw new Error(mensagemErro);
+  }
+
+  try {
+    const parsed = new URL(limpo);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      throw new Error(mensagemErro);
+    }
+  } catch {
+    throw new Error(mensagemErro);
+  }
+
+  return limpo;
+}
+
+export function montarUrlDocumentIntelligence(
+  endpointRaw: string | undefined
+): string {
+  const base = normalizarEndpointAzure(
+    endpointRaw,
+    "AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT"
+  );
+  return `${base}/documentintelligence/documentModels/prebuilt-layout:analyze?api-version=2024-11-30&outputContentFormat=markdown`;
+}
+
+export function montarConfigRequisicaoFoundry(
+  endpointRaw: string | undefined,
+  deploymentRaw?: string,
+  apiVersionRaw?: string
+): { url: string; usarResponsesApi: boolean; deployment: string } {
+  const endpointSemBarra = normalizarEndpointAzure(
+    endpointRaw,
+    "AZURE_OPENAI_ENDPOINT"
+  );
+  const deployment =
+    deploymentRaw?.trim() || DEFAULT_AZURE_OPENAI_DEPLOYMENT;
+  const apiVersion = apiVersionRaw?.trim() || "2024-10-21";
+
+  if (endpointSemBarra.endsWith("/responses")) {
+    return {
+      url: endpointSemBarra,
+      usarResponsesApi: true,
+      deployment,
+    };
+  }
+
+  if (endpointSemBarra.endsWith("/openai/v1")) {
+    return {
+      url: `${endpointSemBarra}/responses`,
+      usarResponsesApi: true,
+      deployment,
+    };
+  }
+
+  if (endpointSemBarra.includes("/chat/completions")) {
+    return {
+      url: endpointSemBarra,
+      usarResponsesApi: false,
+      deployment,
+    };
+  }
+
+  const baseSemOpenai = endpointSemBarra.replace(/\/openai$/i, "");
+  return {
+    url: `${baseSemOpenai}/openai/deployments/${encodeURIComponent(deployment)}/chat/completions?api-version=${encodeURIComponent(apiVersion)}`,
+    usarResponsesApi: false,
+    deployment,
+  };
+}
 
 export function validarArquivoCardapioIA(
   mimeType: string,
@@ -202,17 +287,17 @@ export async function extrairMarkdownComDocumentIntelligence(
   buffer: ArrayBuffer,
   mimeType: string
 ): Promise<string> {
-  const endpointRaw = process.env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT?.trim();
   const apiKey = process.env.AZURE_DOCUMENT_INTELLIGENCE_KEY?.trim();
 
-  if (!endpointRaw || !apiKey) {
+  if (!apiKey) {
     throw new Error(
-      "AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT ou AZURE_DOCUMENT_INTELLIGENCE_KEY não configurados no servidor."
+      "Configuração incompleta do serviço de leitura de documentos. Verifique as credenciais no servidor."
     );
   }
 
-  const base = endpointRaw.replace(/\/+$/, "");
-  const analyzeUrl = `${base}/documentintelligence/documentModels/prebuilt-layout:analyze?api-version=2024-11-30&outputContentFormat=markdown`;
+  const analyzeUrl = montarUrlDocumentIntelligence(
+    process.env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT
+  );
 
   const submitRes = await fetch(analyzeUrl, {
     method: "POST",
@@ -315,25 +400,19 @@ export async function estruturarCardapioComFoundry(
   markdownOcr: string,
   remainingDailyQuota: number
 ): Promise<ImportedMenuResponse> {
-  const endpointRaw = process.env.AZURE_OPENAI_ENDPOINT?.trim();
   const apiKey = process.env.AZURE_OPENAI_API_KEY?.trim();
-  const deployment = process.env.AZURE_OPENAI_DEPLOYMENT?.trim() || "gpt-4o-mini";
-  const apiVersion = process.env.AZURE_OPENAI_API_VERSION?.trim() || "2024-10-21";
 
-  if (!endpointRaw || !apiKey) {
+  if (!apiKey) {
     throw new Error(
-      "AZURE_OPENAI_ENDPOINT ou AZURE_OPENAI_API_KEY não configurados no servidor."
+      "Configuração incompleta do serviço de IA. Verifique as credenciais no servidor."
     );
   }
 
-  const endpointSemBarra = endpointRaw.replace(/\/+$/, "");
-  const usarResponsesApi = endpointSemBarra.endsWith("/responses");
-
-  const url = usarResponsesApi
-    ? endpointSemBarra
-    : endpointSemBarra.includes("/chat/completions")
-      ? endpointSemBarra
-      : `${endpointSemBarra}/openai/deployments/${encodeURIComponent(deployment)}/chat/completions?api-version=${encodeURIComponent(apiVersion)}`;
+  const { url, usarResponsesApi, deployment } = montarConfigRequisicaoFoundry(
+    process.env.AZURE_OPENAI_ENDPOINT,
+    process.env.AZURE_OPENAI_DEPLOYMENT,
+    process.env.AZURE_OPENAI_API_VERSION
+  );
 
   const payload = usarResponsesApi
     ? {

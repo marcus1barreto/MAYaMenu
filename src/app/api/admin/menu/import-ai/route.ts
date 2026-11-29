@@ -5,6 +5,7 @@ import {
   AI_MENU_DAILY_QUOTA,
   estruturarCardapioComFoundry,
   extrairMarkdownComDocumentIntelligence,
+  normalizarEndpointAzure,
   validarArquivoCardapioIA,
 } from "@/lib/menu-ai-importer";
 
@@ -155,6 +156,27 @@ export async function POST(request: Request) {
       {
         error:
           "Integração Azure incompleta no servidor. Configure AZURE_DOCUMENT_INTELLIGENCE_* e AZURE_OPENAI_*.",
+      },
+      { status: 503 }
+    );
+  }
+
+  try {
+    normalizarEndpointAzure(
+      process.env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT,
+      "AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT"
+    );
+    normalizarEndpointAzure(
+      process.env.AZURE_OPENAI_ENDPOINT,
+      "AZURE_OPENAI_ENDPOINT"
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Configuração inválida dos endpoints do Azure no servidor.",
       },
       { status: 503 }
     );

@@ -33,7 +33,7 @@ env:
     availability:
       - RUNTIME
   - variable: AZURE_OPENAI_DEPLOYMENT
-    value: gpt-4o-mini
+    value: gpt-4.1-mini
     availability:
       - RUNTIME
   - variable: AZURE_OPENAI_API_VERSION

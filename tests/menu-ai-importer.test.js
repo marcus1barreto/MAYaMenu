@@ -28,8 +28,12 @@ new Function("exports", "module", "require", compiled.code)(
 
 const {
   AI_MENU_MAX_BYTES,
+  DEFAULT_AZURE_OPENAI_DEPLOYMENT,
   validarArquivoCardapioIA,
   normalizarRespostaMenuIA,
+  normalizarEndpointAzure,
+  montarUrlDocumentIntelligence,
+  montarConfigRequisicaoFoundry,
   SYSTEM_PROMPT_IMPORTADOR_CARDAPIO,
 } = moduleObj.exports;
 
@@ -137,6 +141,80 @@ runTest("Prompt e Rota API: garantem regras obrigatórias, auth 401/403 e limite
   assert.match(routeSrc, /status:\s*400/);
   assert.match(routeSrc, /status:\s*429/);
   assert.match(routeSrc, /validarArquivoCardapioIA/);
+});
+
+runTest("Endpoint Azure: rejeita credencial invertida sem https:// e nunca vaza o segredo", () => {
+  const segredoFalso = "CHAVE_SECRETA_INVERTIDA_998877665544";
+
+  assert.throws(
+    () =>
+      normalizarEndpointAzure(
+        segredoFalso,
+        "AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT"
+      ),
+    (err) => {
+      assert.ok(err instanceof Error);
+      assert.match(err.message, /serviço de leitura de documentos/i);
+      assert.strictEqual(err.message.includes(segredoFalso), false);
+      return true;
+    }
+  );
+
+  assert.throws(
+    () => normalizarEndpointAzure("   ", "AZURE_OPENAI_ENDPOINT"),
+    (err) => {
+      assert.ok(err instanceof Error);
+      assert.match(err.message, /serviço de IA/i);
+      return true;
+    }
+  );
+});
+
+runTest("Endpoint Azure: normaliza barra final, /openai/v1 e /responses sem duplicar rotas", () => {
+  const docUrl = montarUrlDocumentIntelligence(
+    "https://di-mayamenu-prod.cognitiveservices.azure.com///"
+  );
+  assert.strictEqual(
+    docUrl,
+    "https://di-mayamenu-prod.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-layout:analyze?api-version=2024-11-30&outputContentFormat=markdown"
+  );
+
+  const foundryV1 = montarConfigRequisicaoFoundry(
+    "https://aoai-mayamenu-prod.openai.azure.com/openai/v1/"
+  );
+  assert.strictEqual(
+    foundryV1.url,
+    "https://aoai-mayamenu-prod.openai.azure.com/openai/v1/responses"
+  );
+  assert.strictEqual(foundryV1.usarResponsesApi, true);
+  assert.strictEqual(foundryV1.url.includes("/openai/v1/openai/v1"), false);
+
+  const foundryResponses = montarConfigRequisicaoFoundry(
+    "https://aoai-mayamenu-prod.services.ai.azure.com/openai/v1/responses/"
+  );
+  assert.strictEqual(
+    foundryResponses.url,
+    "https://aoai-mayamenu-prod.services.ai.azure.com/openai/v1/responses"
+  );
+  assert.strictEqual(foundryResponses.usarResponsesApi, true);
+
+  const foundryClassic = montarConfigRequisicaoFoundry(
+    "https://aoai-mayamenu-prod.openai.azure.com/"
+  );
+  assert.strictEqual(
+    foundryClassic.url,
+    "https://aoai-mayamenu-prod.openai.azure.com/openai/deployments/gpt-4.1-mini/chat/completions?api-version=2024-10-21"
+  );
+  assert.strictEqual(foundryClassic.usarResponsesApi, false);
+});
+
+runTest("Foundry: usa gpt-4.1-mini como deployment padrão quando variável não é informada", () => {
+  assert.strictEqual(DEFAULT_AZURE_OPENAI_DEPLOYMENT, "gpt-4.1-mini");
+  const cfg = montarConfigRequisicaoFoundry(
+    "https://aoai-mayamenu-prod.openai.azure.com/openai/v1",
+    undefined
+  );
+  assert.strictEqual(cfg.deployment, "gpt-4.1-mini");
 });
 
 console.log("\n=================================================");
