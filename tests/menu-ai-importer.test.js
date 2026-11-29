@@ -31,6 +31,7 @@ const {
   DEFAULT_AZURE_OPENAI_DEPLOYMENT,
   validarArquivoCardapioIA,
   normalizarRespostaMenuIA,
+  sanitizarTextoMoedaPtBr,
   normalizarEndpointAzure,
   montarUrlDocumentIntelligence,
   montarConfigRequisicaoFoundry,
@@ -215,6 +216,41 @@ runTest("Foundry: usa gpt-4.1-mini como deployment padrão quando variável não
     undefined
   );
   assert.strictEqual(cfg.deployment, "gpt-4.1-mini");
+});
+
+runTest("Sanitização de adicionais e moeda: converte '20.00 PO' para 'R$ 20,00' sem termos espúrios", () => {
+  const avisoSanitizado = sanitizarTextoMoedaPtBr(
+    "Solicitação adicional de pão cafone tem custo de 20.00 PO - preço não listado como item separado."
+  );
+  assert.strictEqual(avisoSanitizado.includes("PO"), false);
+  assert.match(avisoSanitizado, /R\$ 20,00/);
+
+  const normalizado = normalizarRespostaMenuIA(
+    {
+      items: [
+        {
+          category: "entradas",
+          name: "Le Mini Pizze Fritte Napoletane Due",
+          description: "Massa napolitana frita.\nVerificar disponibilidade.",
+          price: 0,
+          confidenceNote: "Verificar disponibilidade.",
+        },
+      ],
+      warnings: [
+        "Solicitação adicional de pão cafone tem custo de 20.00 PO - preço não listado como item separado.",
+      ],
+    },
+    8
+  );
+
+  assert.strictEqual(normalizado.warnings.some((w) => w.includes("PO")), false);
+  assert.strictEqual(normalizado.warnings.some((w) => w.includes("R$ 20,00")), true);
+
+  // Disponibilidade não pode ocultar ausência de preço (price === 0)
+  assert.strictEqual(normalizado.items[0].price, 0);
+  assert.match(normalizado.items[0].confidenceNote, /Preço não identificado — revisar/);
+  assert.match(normalizado.items[0].confidenceNote, /Verificar disponibilidade/);
+  assert.match(SYSTEM_PROMPT_IMPORTADOR_CARDAPIO, /Reais \(R\$ \/ BRL\)/);
 });
 
 console.log("\n=================================================");

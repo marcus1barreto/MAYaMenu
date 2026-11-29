@@ -169,6 +169,9 @@ export function ImportarCardapioIAModal({
   const itensSelecionados = itens.filter(
     (item) => item.selected && item.name.trim().length > 0
   );
+  const itensSelecionadosSemPreco = itensSelecionados.filter(
+    (item) => item.price === 0
+  );
 
   const handlePublicar = async () => {
     setErro(null);
@@ -332,6 +335,22 @@ export function ImportarCardapioIAModal({
             </label>
           ) : (
             <div className="space-y-5">
+              {itensSelecionadosSemPreco.length > 0 && (
+                <div className="p-3 rounded-xl bg-amber-100/80 border border-amber-300 text-amber-950 text-xs flex items-start gap-2 font-medium">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>
+                      {itensSelecionadosSemPreco.length}{" "}
+                      {itensSelecionadosSemPreco.length === 1
+                        ? "item selecionado está"
+                        : "itens selecionados estão"}{" "}
+                      com preço R$ 0,00 (pendente de precificação).
+                    </strong>{" "}
+                    Informe o valor em reais ou desmarque antes de publicar.
+                  </span>
+                </div>
+              )}
+
               {warnings.length > 0 && (
                 <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
                   {warnings.map((w, idx) => (
@@ -388,7 +407,7 @@ export function ImportarCardapioIAModal({
                               <div className="flex items-center gap-1.5">
                                 {semPreco && (
                                   <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
-                                    Revisar preço
+                                    Revisar preço (R$ 0,00)
                                   </Badge>
                                 )}
                                 <Button
@@ -499,6 +518,11 @@ export function ImportarCardapioIAModal({
           )}
 
           <div className="flex items-center gap-2 ml-auto">
+            {etapa === "revisao" && itensSelecionadosSemPreco.length > 0 && (
+              <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 hidden sm:inline">
+                {itensSelecionadosSemPreco.length} sem preço
+              </span>
+            )}
             <Button
               type="button"
               variant="ghost"

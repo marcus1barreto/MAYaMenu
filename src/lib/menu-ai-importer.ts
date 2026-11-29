@@ -142,10 +142,12 @@ export function validarArquivoCardapioIA(
 export const SYSTEM_PROMPT_IMPORTADOR_CARDAPIO = `Você é um especialista em estruturação de cardápios brasileiros para o sistema MAYaMenu.
 Regras obrigatórias:
 1. Extraia EXCLUSIVAMENTE pratos, bebidas, combos e adicionais presentes no texto extraído pelo OCR. Nunca invente itens ou preços.
-2. Converta valores monetários brasileiros (ex.: "R$ 24,90", "24.90", "24,9") para número decimal puro (ex.: 24.9). Se um item não tiver preço legível, defina price: 0 e preencha confidenceNote: "Preço não identificado — revisar".
+2. Converta todos os valores monetários brasileiros (ex.: "R$ 24,90", "24.90", "24,9") para número decimal puro (ex.: 24.9) no padrão de Reais (R$ / BRL). Jamais utilize siglas monetárias estrangeiras ou fora do contexto do cardápio (como "PO", "USD" ou "EUR"). Se um item não tiver preço legível, defina price: 0 e preencha confidenceNote: "Preço não identificado — revisar".
 3. Padronize nomes de categorias em Português do Brasil com inicial maiúscula (ex.: "Entradas", "Pratos Principais", "Massas", "Pizzas", "Bebidas", "Sobremesas").
 4. Mantenha descrições objetivas, corrigindo apenas quebras de linha artificiais do OCR sem alterar ingredientes ou gramaturas.
-5. Ignore rodapés de gráfica, números de telefone, endereços, chaves Pix e mensagens promocionais genéricas que não sejam produtos vendáveis.`;
+5. Menções a adicionais, complementos ou acréscimos citados apenas em observações/notas sem item próprio na lista principal devem gerar um aviso claro e objetivo em "warnings" em Português do Brasil (formatando eventuais valores em "R$ 00,00"), ou ser incluídos como item opcional com price: 0 e confidenceNote explicativa quando aplicável.
+6. Não substitua ausência de preço por frases de disponibilidade ("Verificar disponibilidade", "Sob consulta"). Quando o valor não constar no cardápio, defina price: 0 e informe ambos em confidenceNote se houver nota de disponibilidade.
+7. Ignore rodapés de gráfica, números de telefone, endereços, chaves Pix e mensagens promocionais genéricas que não sejam produtos vendáveis.`;
 
 export const MENU_EXTRACTION_JSON_SCHEMA = {
   type: "object",
@@ -196,6 +198,33 @@ function limparDescricaoOcr(raw: string): string {
     .trim();
 }
 
+function formatarValorReal(numeroRaw: string): string {
+  const num = Number(numeroRaw.replace(",", "."));
+  if (!Number.isFinite(num) || num < 0) return numeroRaw;
+  return `R$ ${num.toFixed(2).replace(".", ",")}`;
+}
+
+/**
+ * Normaliza menções monetárias em textos/avisos gerados pela IA para o padrão R$ (BRL)
+ * e remove siglas espúrias fora de contexto (ex.: "20.00 PO" -> "R$ 20,00").
+ */
+export function sanitizarTextoMoedaPtBr(raw: string): string {
+  const limpo = limparDescricaoOcr(raw);
+  if (!limpo) return "";
+
+  return limpo
+    .replace(
+      /\b(\d{1,5}(?:[.,]\d{1,2}))\s*(?:PO|BRL|USD|EUR|R\$)\b/gi,
+      (_match, valor: string) => formatarValorReal(valor)
+    )
+    .replace(
+      /R\$\s*(\d{1,5}(?:[.,]\d{1,2}))/gi,
+      (_match, valor: string) => formatarValorReal(valor)
+    )
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export function normalizarRespostaMenuIA(
   raw: unknown,
   remainingDailyQuota: number
@@ -215,8 +244,9 @@ export function normalizarRespostaMenuIA(
 
   if (Array.isArray(obj.warnings)) {
     for (const w of obj.warnings) {
-      if (typeof w === "string" && w.trim()) {
-        warningsSet.add(w.trim());
+      if (typeof w === "string") {
+        const avisoLimpo = sanitizarTextoMoedaPtBr(w);
+        if (avisoLimpo) warningsSet.add(avisoLimpo);
       }
     }
   }
@@ -238,7 +268,7 @@ export function normalizarRespostaMenuIA(
 
     const description =
       typeof record.description === "string"
-        ? limparDescricaoOcr(record.description)
+        ? sanitizarTextoMoedaPtBr(record.description)
         : "";
 
     const rawPrice = typeof record.price === "number" ? record.price : Number(record.price);
@@ -247,13 +277,15 @@ export function normalizarRespostaMenuIA(
 
     let confidenceNote: string | undefined =
       typeof record.confidenceNote === "string" && record.confidenceNote.trim()
-        ? record.confidenceNote.trim()
+        ? sanitizarTextoMoedaPtBr(record.confidenceNote)
         : undefined;
 
     if (price === 0) {
       itensSemPreco += 1;
       if (!confidenceNote) {
         confidenceNote = "Preço não identificado — revisar";
+      } else if (!/pre[cç]o/i.test(confidenceNote)) {
+        confidenceNote = `Preço não identificado — revisar. ${confidenceNote}`;
       }
     }
 

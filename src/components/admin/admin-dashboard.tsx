@@ -1723,15 +1723,18 @@ export function AdminDashboard({
                             const ehPrimeiro = idx === 0;
                             const ehUltimo = idx === itensDaCat.length - 1;
                             const ehPatrocinado = Boolean(item.origemPatrocinadorId || item.seloPatrocinador || (item as any).posicaoFixaTopo);
+                            const precoPendente = !Number.isFinite(item.precoBase) || item.precoBase <= 0;
 
                             return (
                               <div
                                 key={item.id}
                                 className={`p-3.5 sm:p-4 rounded-2xl border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${ehPatrocinado
                                   ? "bg-amber-50/20 border-amber-300/80 shadow-xs hover:border-amber-400"
-                                  : item.ativo
-                                    ? "bg-white border-neutral-200/90 hover:border-neutral-300 shadow-sm hover:shadow-md"
-                                    : "bg-neutral-50 border-neutral-200/70 opacity-60"
+                                  : precoPendente
+                                    ? "bg-amber-50/35 border-amber-300 hover:border-amber-400 shadow-xs"
+                                    : item.ativo
+                                      ? "bg-white border-neutral-200/90 hover:border-neutral-300 shadow-sm hover:shadow-md"
+                                      : "bg-neutral-50 border-neutral-200/70 opacity-75"
                                   }`}
                               >
                                 <div className="flex items-center gap-3 min-w-0">
@@ -1743,6 +1746,16 @@ export function AdminDashboard({
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap">
                                       <h4 className="text-sm font-black text-neutral-950 truncate">{item.nome}</h4>
+                                      {precoPendente && (
+                                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1 shrink-0">
+                                          Preço pendente
+                                        </span>
+                                      )}
+                                      {!item.ativo && (
+                                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 border border-neutral-300 shrink-0">
+                                          Indisponível
+                                        </span>
+                                      )}
                                       {ehPatrocinado && (
                                         <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 shrink-0 shadow-2xs">
                                           <Sparkles className="w-2.5 h-2.5 text-amber-600" />
@@ -1762,12 +1775,27 @@ export function AdminDashboard({
                                     <p className="text-xs text-neutral-500 truncate max-w-md mt-0.5">
                                       {item.descricao}
                                     </p>
-                                    <span className="text-xs font-black text-rose-600 mt-1 block">
-                                      {item.precoBase.toLocaleString("pt-BR", {
-                                        style: "currency",
-                                        currency: "BRL",
-                                      })}
-                                    </span>
+                                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                                      <span
+                                        className={`text-xs font-black ${
+                                          precoPendente ? "text-amber-800" : "text-rose-600"
+                                        }`}
+                                      >
+                                        {(Number.isFinite(item.precoBase) ? item.precoBase : 0).toLocaleString("pt-BR", {
+                                          style: "currency",
+                                          currency: "BRL",
+                                        })}
+                                      </span>
+                                      {precoPendente && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleEditarPrato(item)}
+                                          className="text-[11px] font-bold text-amber-900 underline underline-offset-2 hover:text-amber-700"
+                                        >
+                                          Definir preço
+                                        </button>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
 
@@ -2772,6 +2800,7 @@ export function AdminDashboard({
                       type="number"
                       step="0.01"
                       min="0"
+                      inputMode="decimal"
                       placeholder="29.90"
                       value={itemEmEdicao.precoBase ?? ""}
                       onChange={(e) =>
