@@ -1,0 +1,148 @@
+/**
+ * Testes unitários do módulo Importador de Cardápio com IA (src/lib/menu-ai-importer.ts)
+ * e validações de segurança da rota POST /api/admin/menu/import-ai.
+ * Execução: node tests/menu-ai-importer.test.js
+ */
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const esbuild = require("esbuild");
+
+const tsSource = fs.readFileSync(
+  path.join(__dirname, "..", "src", "lib", "menu-ai-importer.ts"),
+  "utf8"
+);
+const compiled = esbuild.transformSync(tsSource, {
+  loader: "ts",
+  format: "cjs",
+  target: "node20",
+});
+
+const moduleObj = { exports: {} };
+new Function("exports", "module", "require", compiled.code)(
+  moduleObj.exports,
+  moduleObj,
+  require
+);
+
+const {
+  AI_MENU_MAX_BYTES,
+  validarArquivoCardapioIA,
+  normalizarRespostaMenuIA,
+  SYSTEM_PROMPT_IMPORTADOR_CARDAPIO,
+} = moduleObj.exports;
+
+let passed = 0;
+let failed = 0;
+
+function runTest(name, fn) {
+  try {
+    fn();
+    console.log(`[PASSOU] ${name}`);
+    passed += 1;
+  } catch (err) {
+    console.error(`[FALHOU] ${name}:`, err);
+    failed += 1;
+  }
+}
+
+runTest("Upload: aceita JPG, PNG, WEBP e PDF até 8 MB", () => {
+  assert.deepStrictEqual(validarArquivoCardapioIA("image/jpeg", 1024), { valido: true });
+  assert.deepStrictEqual(validarArquivoCardapioIA("image/png", 2048), { valido: true });
+  assert.deepStrictEqual(validarArquivoCardapioIA("image/webp", 4096), { valido: true });
+  assert.deepStrictEqual(
+    validarArquivoCardapioIA("application/pdf", AI_MENU_MAX_BYTES),
+    { valido: true }
+  );
+});
+
+runTest("Upload: rejeita arquivo acima de 8 MB, vazio ou formato inválido", () => {
+  const grande = validarArquivoCardapioIA("image/jpeg", AI_MENU_MAX_BYTES + 1);
+  assert.strictEqual(grande.valido, false);
+  assert.match(grande.erro, /8 MB/i);
+
+  const vazio = validarArquivoCardapioIA("application/pdf", 0);
+  assert.strictEqual(vazio.valido, false);
+
+  const tipoInvalido = validarArquivoCardapioIA("text/plain", 500);
+  assert.strictEqual(tipoInvalido.valido, false);
+  assert.match(tipoInvalido.erro, /Formato inválido/i);
+});
+
+runTest("Normalização IA: padroniza categorias PT-BR, limpa OCR e sinaliza price===0", () => {
+  const normalizado = normalizarRespostaMenuIA(
+    {
+      items: [
+        {
+          category: "pratos principais",
+          name: "Fettuccine\nAlfredo",
+          description: "Massa fresca\nao molho de parmesão.",
+          price: 44.9,
+          confidenceNote: null,
+        },
+        {
+          category: "entradas",
+          name: "Bruschetta da Casa",
+          description: "Pão italiano\ntostado",
+          price: 0,
+          confidenceNote: null,
+        },
+        {
+          category: "bebidas",
+          name: "   ",
+          description: "Item sem nome deve ser descartado",
+          price: 10,
+          confidenceNote: null,
+        },
+      ],
+      warnings: ["Página 2 parcialmente sombreada"],
+    },
+    9
+  );
+
+  assert.strictEqual(normalizado.items.length, 2);
+  assert.strictEqual(normalizado.items[0].category, "Pratos Principais");
+  assert.strictEqual(normalizado.items[0].name, "Fettuccine Alfredo");
+  assert.strictEqual(normalizado.items[0].description, "Massa fresca ao molho de parmesão.");
+  assert.strictEqual(normalizado.items[0].price, 44.9);
+  assert.strictEqual(normalizado.items[0].selected, true);
+  assert.strictEqual(normalizado.items[0].confidenceNote, undefined);
+
+  assert.strictEqual(normalizado.items[1].category, "Entradas");
+  assert.strictEqual(normalizado.items[1].price, 0);
+  assert.strictEqual(
+    normalizado.items[1].confidenceNote,
+    "Preço não identificado — revisar"
+  );
+
+  assert.deepStrictEqual(normalizado.detectedCategories, [
+    "Pratos Principais",
+    "Entradas",
+  ]);
+  assert.strictEqual(normalizado.remainingDailyQuota, 9);
+  assert.strictEqual(normalizado.warnings.length, 2);
+});
+
+runTest("Prompt e Rota API: garantem regras obrigatórias, auth 401/403 e limite 400", () => {
+  assert.match(SYSTEM_PROMPT_IMPORTADOR_CARDAPIO, /Nunca invente itens/i);
+  assert.match(SYSTEM_PROMPT_IMPORTADOR_CARDAPIO, /Preço não identificado — revisar/);
+
+  const routeSrc = fs.readFileSync(
+    path.join(__dirname, "..", "src", "app", "api", "admin", "menu", "import-ai", "route.ts"),
+    "utf8"
+  );
+  assert.match(routeSrc, /status:\s*401/);
+  assert.match(routeSrc, /status:\s*403/);
+  assert.match(routeSrc, /status:\s*400/);
+  assert.match(routeSrc, /status:\s*429/);
+  assert.match(routeSrc, /validarArquivoCardapioIA/);
+});
+
+console.log("\n=================================================");
+console.log(`Relatório Importador IA: ${passed} Passaram | ${failed} Falharam`);
+console.log("=================================================");
+
+if (failed > 0) {
+  process.exit(1);
+}
