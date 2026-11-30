@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Camera, CheckCircle2, AlertTriangle, Loader2, QrCode } from "lucide-react";
+import { AlertTriangle, Loader2, QrCode } from "lucide-react";
 
 export interface CrachaPayload {
   tipo?: string;

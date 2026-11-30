@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { TenantModulos } from "@/types";
+import { normalizarTextoSemAcentos } from "@/lib/text-utils";
 
 export interface ArtigoHelp {
   id: string;
@@ -84,9 +85,7 @@ const ARTIGOS_FALLBACK: ArtigoHelp[] = [
 let cacheArtigos: { dir: string; artigos: ArtigoHelp[] } | null = null;
 
 export function normalizarTextoBusca(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+  return normalizarTextoSemAcentos(texto)
     .toLowerCase()
     .replace(/[^a-z0-9/\s-]/g, " ")
     .replace(/\s+/g, " ")

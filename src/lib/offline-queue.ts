@@ -9,7 +9,6 @@
 
 import { functions, auth, ensureClienteAnonimo } from "@/lib/firebase";
 import { httpsCallable } from "firebase/functions";
-import type { MenuItem } from "@/types";
 
 export interface ItemPedidoOffline {
   menuItemId: string;

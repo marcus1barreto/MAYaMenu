@@ -33,8 +33,7 @@ const midiaCardapioRuntimeCaching: RuntimeCaching[] = [
         url.hostname === "storage.googleapis.com";
       const ehBibliotecaBase =
         url.origin === self.location.origin &&
-        (url.pathname.startsWith("/images/demo/") ||
-          url.pathname.startsWith("/images/biblioteca-base/"));
+        url.pathname.startsWith("/images/demo/");
       return (
         ehBibliotecaBase ||
         (ehStorageFirebase &&

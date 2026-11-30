@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { db, functions } from "@/lib/firebase";
-import { collection, onSnapshot, query, doc, updateDoc } from "firebase/firestore";
+import { collection, onSnapshot, query } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { QrAcessoSetoresCard } from "./qr-acesso-setores-card";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,6 @@ import {
   Trash2,
   ChefHat,
   UtensilsCrossed,
-  ShieldCheck,
   Loader2,
   CheckCircle2,
   AlertCircle,
@@ -29,8 +28,6 @@ import {
   Printer,
   Upload,
   User,
-  Sparkles,
-  Lock,
   KeyRound,
   Eye,
   EyeOff,

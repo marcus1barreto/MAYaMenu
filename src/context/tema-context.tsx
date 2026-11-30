@@ -1,7 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { type TemaId, obterClasseTema } from "@/lib/tema";
+import React, { createContext, useContext, useEffect } from "react";
+import { type TemaId } from "@/lib/tema";
 
 type AppScope = "cliente" | "admin" | "cozinha" | "garcom" | "superadmin";
 

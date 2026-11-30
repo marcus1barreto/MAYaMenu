@@ -1,5 +1,5 @@
 import { EscPosBuilder } from "@/lib/esc-pos";
-import { despacharParaImpressoraSerial, obterImpressoraSalva } from "@/lib/web-serial";
+import { despacharParaImpressoraSerial } from "@/lib/web-serial";
 import type { PedidoKDS } from "@/components/admin/kds-view";
 
 /**

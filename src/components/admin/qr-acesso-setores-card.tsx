@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -101,7 +101,7 @@ export function QrAcessoSetoresCard({
 
   const acessosSetores = restaurante?.acessosSetores || {};
   const salaoProLiberado = moduloAtivo("mod.garcom_salao");
-  const originAtual = typeof window !== "undefined" ? window.location.origin : "https://mayamenu.app";
+  const originAtual = typeof window !== "undefined" ? window.location.origin : "https://mayamenu.com.br";
 
   // Sincroniza tokens armazenados apenas na sessão atual quando a versão coincide com a do servidor.
   useEffect(() => {

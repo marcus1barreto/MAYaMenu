@@ -8,14 +8,11 @@ import {
   QrCode,
   Loader2,
   AlertCircle,
-  Sparkles,
   User,
   ArrowLeft,
   Check,
   Delete,
-  KeyRound,
   UtensilsCrossed,
-  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { auth, db, functions } from "@/lib/firebase";

@@ -12,7 +12,6 @@ import { PinLockGuard } from "@/components/salao/pin-lock-guard";
 import { EstabelecimentoSuspensoView } from "@/components/admin/estabelecimento-suspenso-view";
 import { TemaUsuarioProvider } from "@/context/tema-context";
 import { Button } from "@/components/ui/button";
-import { KeyRound, Shield } from "lucide-react";
 
 function GarcomPageContent() {
   const { user, restaurante, role, carregando } = useAuth();

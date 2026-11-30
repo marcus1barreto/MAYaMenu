@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { QrScannerModal } from "./qr-scanner-modal";
 import type { TicketPayload } from "@/lib/ticket";
@@ -9,14 +9,9 @@ import { Button } from "@/components/ui/button";
 import {
   Users,
   QrCode,
-  DollarSign,
   Receipt,
   CheckCircle2,
   Clock,
-  Sparkles,
-  Smartphone,
-  ChevronRight,
-  ExternalLink,
   Bell,
   ChefHat,
   Utensils,
@@ -28,7 +23,6 @@ import {
   Play,
   Pause,
   Square,
-  UserCheck,
   LogOut,
 } from "lucide-react";
 import {
@@ -47,12 +41,6 @@ import {
   getColaboradorSessionKey,
   limparSessaoPinSetor,
 } from "@/lib/qr-acesso-setor";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { MesaDetalheModal } from "@/components/salao/mesa-detalhe-modal";
 import { useSafeAuth } from "@/context/auth-context";
 import { db } from "@/lib/firebase";

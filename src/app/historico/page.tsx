@@ -1,16 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { obterHistoricoVisitas, type VisitaCliente } from "@/lib/historico-cliente";
 import {
   Receipt,
-  Calendar,
   Store,
   ArrowLeft,
-  CheckCircle2,
   ChevronRight,
-  Sparkles,
   ShoppingBag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";

@@ -70,6 +70,21 @@ const nextConfig: NextConfig = {
         destination: "/precos",
         permanent: true,
       },
+      {
+        source: "/ajuda",
+        destination: "/manual",
+        permanent: true,
+      },
+      {
+        source: "/help",
+        destination: "/manual",
+        permanent: true,
+      },
+      {
+        source: "/b2b",
+        destination: "/parceiros",
+        permanent: true,
+      },
     ];
   },
   async headers() {
@@ -121,15 +136,6 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/images/demo/:path*",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
-          },
-        ],
-      },
-      {
-        source: "/images/biblioteca-base/:path*",
         headers: [
           {
             key: "Cache-Control",

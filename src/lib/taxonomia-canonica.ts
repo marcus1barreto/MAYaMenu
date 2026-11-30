@@ -4,6 +4,7 @@
 // Regra de ouro: zero dependências de Mesa, Garçom ou Comanda.
 
 import type { TenantModulos } from "@/types";
+import { normalizarTextoBusca as normalizarParaBusca } from "@/lib/text-utils";
 
 export const CATEGORIAS_CANONICAS = [
   "entradas",
@@ -128,14 +129,6 @@ export function normalizarMunicipio(valor?: string | null): string | undefined {
       return lower.charAt(0).toUpperCase() + lower.slice(1);
     })
     .join(" ");
-}
-
-function normalizarParaBusca(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
 }
 
 export function normalizarCategoriaCanonica(

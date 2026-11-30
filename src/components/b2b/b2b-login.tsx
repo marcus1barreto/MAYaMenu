@@ -7,12 +7,7 @@ import {
   Building2,
   KeyRound,
   ArrowRight,
-  ShieldCheck,
-  Sparkles,
   AlertCircle,
-  Briefcase,
-  Store,
-  Layers,
 } from "lucide-react";
 import { buscarPatrocinadorPorChave } from "@/lib/b2b-service";
 import type { PatrocinadorB2B } from "@/types/b2b";

@@ -78,9 +78,9 @@ async function main() {
       else preservados++;
     }
     cursor = snap.docs[snap.docs.length - 1];
-    process.stdout.write(`Perfis processados: ${total} (gravados: ${gravados}; versão mais nova preservada: ${preservados})\\n`);
+    process.stdout.write(`Perfis processados: ${total} (gravados: ${gravados}; versão mais nova preservada: ${preservados})\n`);
   } while (cursor);
-  process.stdout.write(`Migração concluída: ${total} perfis verificados; ${gravados} gravados e ${preservados} preservados.\\n`);
+  process.stdout.write(`Migração concluída: ${total} perfis verificados; ${gravados} gravados e ${preservados} preservados.\n`);
 }
 
 main().catch((err) => {

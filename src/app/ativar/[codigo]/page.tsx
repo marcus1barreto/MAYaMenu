@@ -20,7 +20,6 @@ import {
   ArrowRight,
   Flame,
   Utensils,
-  ChefHat,
 } from "lucide-react";
 import Link from "next/link";
 

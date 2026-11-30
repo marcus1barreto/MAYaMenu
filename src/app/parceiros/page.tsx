@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { B2BLogin } from "@/components/b2b/b2b-login";
 import { B2BPortal } from "@/components/b2b/b2b-portal";
 import { validarSessaoPatrocinador, sairPortalB2B } from "@/lib/b2b-service";

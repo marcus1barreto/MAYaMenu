@@ -12,7 +12,7 @@ export const RESTAURANTE_DEMO: Restaurante = {
   configuracoes: {
     corPrimaria: "#E11D48", // Rose-600 vibrante e elegante
     tema: "light",
-    capaUrl: "/images/capa-padrao.webp",
+    capaUrl: "",
     modoOperacao: "hibrido",
   },
 };

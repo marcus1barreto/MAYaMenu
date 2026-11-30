@@ -1,7 +1,7 @@
 "use client";
 
 import { useNetworkStatus } from "@/hooks/use-network-status";
-import { WifiOff, AlertTriangle } from "lucide-react";
+import { WifiOff } from "lucide-react";
 
 export function OfflineBanner() {
   const { isOffline } = useNetworkStatus();

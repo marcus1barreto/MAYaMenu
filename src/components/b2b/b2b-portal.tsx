@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Building2,
@@ -8,10 +8,6 @@ import {
   UtensilsCrossed,
   Store,
   LogOut,
-  Sparkles,
-  Phone,
-  Mail,
-  ShieldCheck,
   TrendingUp,
 } from "lucide-react";
 import { escutarCatalogoMaster, escutarLotesLicencas, escutarMetricasSellout } from "@/lib/b2b-service";

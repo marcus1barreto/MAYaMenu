@@ -19,7 +19,8 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import type { Licenca, LicencaArquivada, PlanoTipo, LimitesPlano, Restaurante } from "@/types";
-import { millisOu } from "@/lib/datas";
+import { millisOu, parseDateToMillis } from "@/lib/datas";
+import { sanitizarCelulaCSV } from "@/lib/formatadores";
 import { httpsCallable } from "firebase/functions";
 
 export const LIMITES_POR_PLANO: Record<PlanoTipo, LimitesPlano> = {
@@ -188,14 +189,19 @@ export function gerarCSVLicencas(licencas: Licenca[], baseUrl?: string): string 
 
   const rows = licencas.map((lic) => {
     const link = `${origin}/ativar/${lic.id}`;
+    const expiracaoMs = parseDateToMillis(lic.expiracaoEm);
+    const validadeFormatada =
+      expiracaoMs !== null
+        ? new Date(expiracaoMs).toLocaleString("pt-BR")
+        : "Sem expiracao";
     return [
-      `"${lic.id}"`,
-      `"${lic.plano.toUpperCase()}"`,
-      `"${lic.status}"`,
-      `"${link}"`,
-      `"${(lic.responsavel || "").replace(/"/g, '""')}"`,
-      `"${(lic.notas || "").replace(/"/g, '""')}"`,
-      lic.expiracaoEm ? `"${new Date(lic.expiracaoEm).toLocaleString("pt-BR")}"` : `"Sem expiracao"`,
+      sanitizarCelulaCSV(lic.id),
+      sanitizarCelulaCSV(lic.plano.toUpperCase()),
+      sanitizarCelulaCSV(lic.status),
+      sanitizarCelulaCSV(link),
+      sanitizarCelulaCSV(lic.responsavel || ""),
+      sanitizarCelulaCSV(lic.notas || ""),
+      sanitizarCelulaCSV(validadeFormatada),
       lic.limites.maxPratos,
       lic.limites.maxMesas,
     ].join(",");
@@ -395,23 +401,6 @@ export function escutarArquivoMorto(
   } catch {
     return () => {};
   }
-}
-
-/**
- * Consome/Ativa a licença vinculando-a ao novo restaurante (compatibilidade legada)
- */
-export async function ativarLicencaNoRestaurante(params: {
-  codigo: string;
-  restauranteId: string;
-  restauranteNome: string;
-  slug: string;
-}): Promise<void> {
-  await ativarLicencaEInstanciaAtomica({
-    codigo: params.codigo,
-    ownerUid: params.restauranteId,
-    restauranteNome: params.restauranteNome,
-    slug: params.slug,
-  });
 }
 
 /**
@@ -655,70 +644,38 @@ export async function renovarValidadeLicenca(
 }
 
 /**
- * Revoga e exclui uma licença não utilizada (SuperAdmin)
+ * Helper transacional compartilhado para mover uma concessão elegível para `arquivo_morto_licencas`.
  */
-export async function revogarLicenca(codigo: string): Promise<void> {
-  const codigoFormatado = codigo.trim().toUpperCase();
+async function arquivarConcessaoTransacional(params: {
+  codigo: string;
+  motivo: "revogada_manual" | "expirada";
+  statusPermitidos: string[];
+  nomePadraoSemUso: string;
+  erroNaoEncontrada: string;
+  erroJaArquivada: string;
+  erroStatusInvalido: string;
+  formatarSnapshotPretty?: boolean;
+}): Promise<LicencaArquivada | null> {
+  const codigoFormatado = params.codigo.trim().toUpperCase();
   const licencaRef = doc(db, "concessoes", codigoFormatado);
   const arquivoRef = doc(db, "arquivo_morto_licencas", codigoFormatado);
 
-  await runTransaction(db, async (tx) => {
-    const [licSnap, arquivoSnap] = await Promise.all([tx.get(licencaRef), tx.get(arquivoRef)]);
-    if (!licSnap.exists()) {
-      if (arquivoSnap.exists()) return; // Revogação já arquivada: idempotente.
-      throw new Error("Concessão não encontrada para revogação.");
-    }
-    if (arquivoSnap.exists()) throw new Error("Já existe um registro imutável para esta concessão.");
-    const licenca = licSnap.data() as Licenca;
-    if (!["disponivel", "suspensa", "revogada"].includes(licenca.status)) {
-      throw new Error("Somente concessões disponíveis, suspensas ou já revogadas podem ser arquivadas.");
-    }
-    const dadosLicenca: Licenca = { ...licenca, status: "revogada" };
-    const arquivo: LicencaArquivada = {
-      id: codigoFormatado,
-      codigo: codigoFormatado,
-      arquivadoEm: serverTimestamp(),
-      motivo: "revogada_manual",
-      restauranteId: licenca.restauranteId || "nao_ativada",
-      restauranteNome: licenca.restauranteNome || licenca.responsavel || "Licença revogada sem uso",
-      slug: licenca.slug || "",
-      ownerId: licenca.ownerId || "",
-      snapshotJson: JSON.stringify(dadosLicenca),
-      dadosLicenca,
-    };
-    tx.set(arquivoRef, arquivo);
-    tx.delete(licencaRef);
-  });
-
-  // Remove do cache local somente após confirmação da transação no servidor.
-  removerLicencaLocal(codigoFormatado);
-}
-
-/**
- * Transfere uma licença vencida para o Arquivo Morto com motivo 'expirada'
- */
-export async function arquivarLicencaExpirada(licenca: Licenca): Promise<void> {
-  const codigoFormatado = licenca.id.trim().toUpperCase();
-  const arquivoMortoRef = doc(db, "arquivo_morto_licencas", codigoFormatado);
-  const licencaRef = doc(db, "concessoes", codigoFormatado);
   const arquivoFinal = await runTransaction(db, async (tx) => {
     const [licSnap, arquivoSnap] = await Promise.all([
       tx.get(licencaRef),
-      tx.get(arquivoMortoRef),
+      tx.get(arquivoRef),
     ]);
     if (!licSnap.exists()) {
-      if (arquivoSnap.exists()) return null; // repetição idempotente já arquivada
-      throw new Error("Concessão não encontrada; arquivo morto não foi criado.");
+      if (arquivoSnap.exists()) return null; // Operação idempotente já arquivada
+      throw new Error(params.erroNaoEncontrada);
     }
     if (arquivoSnap.exists()) {
-      throw new Error("Já existe arquivo morto para esta concessão; operação interrompida.");
+      throw new Error(params.erroJaArquivada);
     }
 
-    // O snapshot de auditoria é derivado exclusivamente do documento atual do servidor.
-    // O objeto recebido pelo navegador fornece apenas o identificador da concessão.
     const atual = licSnap.data() as Licenca;
-    if (!["disponivel", "suspensa"].includes(atual.status)) {
-      throw new Error("Somente concessões disponíveis ou suspensas podem ser arquivadas por expiração.");
+    if (!params.statusPermitidos.includes(atual.status)) {
+      throw new Error(params.erroStatusInvalido);
     }
 
     const dadosConsolidados: Licenca = { ...atual, status: "revogada" };
@@ -726,18 +683,54 @@ export async function arquivarLicencaExpirada(licenca: Licenca): Promise<void> {
       id: codigoFormatado,
       codigo: codigoFormatado,
       arquivadoEm: serverTimestamp(),
-      motivo: "expirada",
+      motivo: params.motivo,
       restauranteId: atual.restauranteId || "nao_ativada",
-      restauranteNome: atual.restauranteNome || atual.responsavel || "Licença Expirada sem Uso",
+      restauranteNome: atual.restauranteNome || atual.responsavel || params.nomePadraoSemUso,
       slug: atual.slug || "",
       ownerId: atual.ownerId || "",
-      snapshotJson: JSON.stringify(dadosConsolidados, null, 2),
+      snapshotJson: params.formatarSnapshotPretty
+        ? JSON.stringify(dadosConsolidados, null, 2)
+        : JSON.stringify(dadosConsolidados),
       dadosLicenca: dadosConsolidados,
     };
 
-    tx.set(arquivoMortoRef, arquivoCriado);
+    tx.set(arquivoRef, arquivoCriado);
     tx.delete(licencaRef);
     return arquivoCriado;
+  });
+
+  removerLicencaLocal(codigoFormatado);
+  return arquivoFinal;
+}
+
+/**
+ * Revoga e exclui uma licença não utilizada (SuperAdmin)
+ */
+export async function revogarLicenca(codigo: string): Promise<void> {
+  await arquivarConcessaoTransacional({
+    codigo,
+    motivo: "revogada_manual",
+    statusPermitidos: ["disponivel", "suspensa", "revogada"],
+    nomePadraoSemUso: "Licença revogada sem uso",
+    erroNaoEncontrada: "Concessão não encontrada para revogação.",
+    erroJaArquivada: "Já existe um registro imutável para esta concessão.",
+    erroStatusInvalido: "Somente concessões disponíveis, suspensas ou já revogadas podem ser arquivadas.",
+  });
+}
+
+/**
+ * Transfere uma licença vencida para o Arquivo Morto com motivo 'expirada'
+ */
+export async function arquivarLicencaExpirada(licenca: Licenca): Promise<void> {
+  const arquivoFinal = await arquivarConcessaoTransacional({
+    codigo: licenca.id,
+    motivo: "expirada",
+    statusPermitidos: ["disponivel", "suspensa"],
+    nomePadraoSemUso: "Licença Expirada sem Uso",
+    erroNaoEncontrada: "Concessão não encontrada; arquivo morto não foi criado.",
+    erroJaArquivada: "Já existe arquivo morto para esta concessão; operação interrompida.",
+    erroStatusInvalido: "Somente concessões disponíveis ou suspensas podem ser arquivadas por expiração.",
+    formatarSnapshotPretty: true,
   });
 
   if (arquivoFinal) {
@@ -746,7 +739,6 @@ export async function arquivarLicencaExpirada(licenca: Licenca): Promise<void> {
       arquivadoEm: new Date(),
     });
   }
-  removerLicencaLocal(codigoFormatado);
 }
 
 // Persistência local resiliente

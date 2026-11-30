@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import { useMemo } from "react";
 import { Store, ExternalLink, ShieldCheck } from "lucide-react";
 import type { LoteLicencasB2B, RestauranteVinculadoLote } from "@/types/b2b";
 

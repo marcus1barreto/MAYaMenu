@@ -11,26 +11,17 @@ import { MinhaComandaModal } from "./minha-comanda-modal";
 import {
   ShoppingBag,
   Sparkles,
-  MapPin,
   Search,
   Receipt,
   DollarSign,
   CheckCircle2,
   Bell,
-  Clock,
-  PartyPopper,
-  HeartHandshake,
   Utensils,
   QrCode,
   Menu as MenuIcon,
   X,
-  Sun,
-  Moon,
-  Coffee,
   Store,
   Share2,
-  ThumbsDown,
-  ThumbsUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -396,7 +387,6 @@ export function MenuView({
   }, [cooldownAtivo]);
 
   const corPrimaria = restaurante.configuracoes?.corPrimaria || "#E11D48";
-  const capaUrl = restaurante.configuracoes?.capaUrl || "/images/capa-padrao.webp";
   const modoOperacao = restaurante.configuracoes?.modoOperacao || "hibrido";
   const ehAutoatendimento = modoOperacao === "balcao";
 

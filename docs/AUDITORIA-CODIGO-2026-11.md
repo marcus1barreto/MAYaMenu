@@ -3,7 +3,7 @@
 - **Repositório:** `marcus1barreto/MAYaMenu` (HEAD `a7d2ceb`)
 - **Stack:** Next.js 16 App Router, React 19, TypeScript `strict: true`, Tailwind CSS, Firebase Blaze (`mayaranas-8ad9f` / Firestore `mayamenu-bd`), Azure DI / Microsoft Foundry (`gpt-4.1-mini`) / ACS Email
 - **Data da Auditoria:** 29 de novembro de 2026
-- **Modo:** `READ_AND_REPORT_FIRST` → **Ondas 1 e 2 concluídas em 29/11/2026** (UI/CSS/fontes preservados)
+- **Modo:** `READ_AND_REPORT_FIRST` → **Ondas 1, 2 e 3 concluídas em 29/11/2026** (design visual, CSS e fontes `P3-05` preservados)
 
 ---
 
@@ -48,6 +48,30 @@
 | **P1-20** | ✅ Resolvido | Removido `<ValorDinamicoMesa />` (fan-out por mesa) em `admin-dashboard.tsx`; escopados listeners de `AdminDashboard` por aba/modo (`analytics`, `cardapio`, `monitor`); corrigida guarda `montado`/`requisicaoSeq` + import estático `onSnapshot` em `auth-context.tsx`; `MenuView` repassa `pedidosExternos` e `taxaServicoAtivaExterna` ao `MinhaComandaModal` eliminando listeners duplicados. | Rollout App Hosting. |
 | **P1-21** | ✅ Resolvido | `SuperadminDiagnostico` migrado para 1 consulta `collectionGroup` + `getCountFromServer` + `writeBatch` em lotes; `alternarStatusLoteMesas` (`mesas-service.ts`) usa 1 `getDocs` + `writeBatch`; `executarLiberarMesa` paraleliza leituras com `Promise.all`; `executarProcessarSelloutOutbox` processa em lotes de concorrência `10` e limita `restaurantesContabilizados` a `1000` (com contador `totalRestaurantesContabilizados`). | Deploy `functions` + rollout App Hosting. |
 | **P1-22** | ✅ Resolvido | Extraídos módulos compartilhados `src/lib/azure-foundry-client.ts` (desduplicando Foundry entre Importador IA e Help IA) e `src/lib/salao-operacao.ts` (`construirMapaMesasSalao` entre Admin e Garçom); `useMemo` + agrupamento O(M) em `MenuView`, `AdminDashboard` (cardápio + analytics single-pass sem double-sort) e `GarcomView` (`mesasOfflineSet` O(1)); corrigido `setInterval` (`[cooldownAtivo]`) em `MenuView` e removidos efeitos colaterais de updaters de estado em `GarcomView`. | Rollout App Hosting. |
+
+---
+
+## Registro de Resoluções — Onda 3 (Aplicado em 29/11/2026)
+
+| ID | Status | Resumo do que foi aplicado | Observação / Deploy necessário |
+| :--- | :---: | :--- | :--- |
+| **P2-11** | ✅ Resolvido | Removida `public/images/capa-padrao.webp` (`1195×1600`, fora do teto 800×800 px), removida `capaUrl` não usada em `menu-view.tsx` e substituídos fallbacks por `""` em `admin-dashboard.tsx`, `restaurante-service.ts`, `mock-data.ts` e `functions/index.js`. | Rollout App Hosting + deploy `functions`. |
+| **P2-16** | ✅ Resolvido | Removidas as 3 rotas 410 legadas `src/app/api/pagamentos/mercadopago/*/route.ts` e o stub 410 `exports.pixWebhook` em `functions/index.js`. Preservada `criarLoteLicencasB2BSuperadminBackend` (coberta por testes em `tests/functions-emulator.test.js`). | Rollout App Hosting + deploy `functions --force` (para remover `pixWebhook`). |
+| **P2-17** | ✅ Resolvido | Removidos 10 arquivos órfãos sem referências (`black-freeday-bar.tsx`, `planos-catalogo.ts`, `useRealtime.ts`, `useTotalComanda.ts`, `seletor-tema-rapido.tsx`, `separator.tsx`, `tabs.tsx`, rota de quarentena `/admin/identidade-interna` e `seletor-de-temas.tsx`). | Rollout App Hosting. |
+| **P2-18** | ✅ Resolvido | Removidos exports mortos confirmados sem chamadores em `restaurante-service.ts`, `b2b-service.ts` (também priorizando `totalRestaurantesContabilizados`), `licenca-service.ts`, `financial-ledger.ts`, `historico-cliente.ts`, `modules.ts`, `mercadopago-service.ts` e `ticket.ts`. | Rollout App Hosting. |
+| **P2-19** | ✅ Resolvido | Removido workflow obsoleto `.github/workflows/refresh-functions-lock.yml` e parametrizado `test:e2e` em `package.json` via `${PYTHON_BIN:-python3}` (dependências mantidas estáveis para compatibilidade estrita com `npm ci`). | Ativo no próximo commit/push. |
+| **P2-20** | ✅ Resolvido | Rotas redundantes `/ajuda`, `/help` e `/b2b` migradas para `next.config.ts` `redirects()`; `/hq` e `/hq/ajuda` deduplicadas como re-exports de `/superadmin` (preservando `proxy.ts`); atualizados `MANUAL_PRE_LANCAMENTO.md` (`suporte@mayamenu.com.br`) e `qr-acesso-setores-card.tsx` (`https://mayamenu.com.br`). | Rollout App Hosting. |
+| **P2-21** | ✅ Resolvido | Adicionado `"docs"` em `tsconfig.json` `exclude`; removidos rascunhos/temporários (`docs/gemini-code-*`, `relatorio.{md,txt}`, `docs/manual_mayamenu.html`, `tests/e2e/tests/`). | Ativo no próximo commit/push. |
+| **P3-01** | ✅ Resolvido | `gerarCSVLicencas` (`licenca-service.ts`) agora usa `sanitizarCelulaCSV` (neutralizando fórmulas `[=+\-@\t\r]` com apóstrofo) e `parseDateToMillis(lic.expiracaoEm)` (eliminando `"Invalid Date"` em `Timestamp`). | Rollout App Hosting. |
+| **P3-03** | ✅ Resolvido | `src/app/serwist/[path]/route.ts` usa revisão determinística (`COMMIT_SHA` / `K_REVISION` / `git rev-parse HEAD`) e desativa `sourcemap` do SW em produção. | Rollout App Hosting. |
+| **P3-04** | ✅ Resolvido | Constantes de projeto/banco/região centralizadas em `src/lib/firebase-constants.ts` e consumidas por `src/lib/firebase.ts` e `src/lib/firebase-admin.ts`. | Rollout App Hosting. |
+| **P3-06** | ✅ Resolvido | Removida regra morta de `/images/biblioteca-base/` em `next.config.ts` e `src/app/sw.ts` (mantendo `/images/demo/`). | Rollout App Hosting. |
+| **P3-07** | ✅ Resolvido | Removidos 6 assets estáticos órfãos em `public/` (`file.svg`, `globe.svg`, `next.svg`, `vercel.svg`, `window.svg`, `chef-mayamenu.png`). | Rollout App Hosting. |
+| **P3-08** | ✅ Resolvido | Corrigido `\n` escapado literal em `functions/migrarPerfisPublicos.js`. | Ativo no próximo commit/push. |
+| **P3-09** | ✅ Resolvido | Limpeza determinística via TypeScript AST removeu **154** imports não utilizados em **51** arquivos de `src/`. | Rollout App Hosting. |
+| **P3-10** | ✅ Resolvido | Criados `src/lib/formatadores.ts` (`formatarMoedaBRL` singleton + `sanitizarCelulaCSV`, corrigindo ponto decimal em `botao-imprimir-caixa.tsx` e chamadas inline em `admin-dashboard.tsx`/`b2b-sellout-view.tsx`) e `src/lib/text-utils.ts` (reutilizado em `taxonomia-canonica.ts` e `help-knowledge.ts`); `b2b-sellout-view.tsx` migrado para `parseDateToMillis`. | Rollout App Hosting. |
+| **P3-11** | ✅ Resolvido | Extraído helper `arquivarConcessaoTransacional` em `src/lib/licenca-service.ts`, deduplicando `revogarLicenca` e `arquivarLicencaExpirada`. | Rollout App Hosting. |
+| **P3-05** | ⏸️ Preservado | `Playfair_Display` e `Geist` mantidas intocadas em `layout.tsx`/`globals.css` conforme diretriz de não alterar tipografia até a auditoria de UI/UX. | Aguardando auditoria de UI/UX. |
 
 ---
 
@@ -168,5 +192,5 @@
    - `P0-01`..`P0-06` (`permitirPagamentoAntecipado`, `transferirMesaCliente`, `storage.rules` bloqueando anônimos, IP confiável + anti-relay em `/api/help/*`, Session Cookie `HttpOnly` + proteção `SuperAdminHelpView`, UID sintético revogável para QR `admin`) e `P1-01`/`P1-02`/`P1-05`/`P1-06`/`P1-08`/`P1-10`/`P1-12`.
 2. **Onda 2 — Escala Firestore, Segurança Avançada e Resiliência (✅ Concluída em 29/11/2026):**
    - `P0-07`/`P0-08` (índices + filtros nos `collectionGroup` de `comandas_abertas` e `kds_tickets` pronto), `P1-03`, `P1-04`, `P1-07`, `P1-09`, `P1-11`, `P1-13`..`P1-22` (reabertura de comandas, ledger atômico no backend, Mercado Pago `review_required`, TOCTOU, SSRF/timeouts do importador IA, CSP/headers HTTP, leaks de `onSnapshot`, `useMemo` e desduplicação Foundry/Salão).
-3. **Onda 3 — Higienização Determinística (P2/P3 de baixo risco):**
-   - Remoção de arquivos/exports órfãos, rotas redundantes, `capa-padrao.webp`, `tsconfig.json` `exclude: ["docs"]`, imports não utilizados, `formatarMoedaBRL` e limpeza do `enviarContatoEspecialista` legado.
+3. **Onda 3 — Higienização Determinística (✅ Concluída em 29/11/2026):**
+   - Remoção de arquivos/exports órfãos (`P2-16`..`P2-18`, `P3-07`), rotas redundantes (`P2-20`), `capa-padrao.webp` (`P2-11`), `tsconfig.json` `exclude: ["docs"]` e artefatos temporários (`P2-19`, `P2-21`), imports não utilizados (`P3-09`), `formatarMoedaBRL` + CSV seguro + `text-utils` + `firebase-constants` + `arquivarConcessaoTransacional` (`P3-01`, `P3-03`, `P3-04`, `P3-06`, `P3-08`, `P3-10`, `P3-11`), mantendo tipografia `P3-05` intacta.

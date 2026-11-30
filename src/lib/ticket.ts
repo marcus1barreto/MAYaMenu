@@ -116,8 +116,3 @@ export function decodeTicket(raw: string): TicketPayload | null {
 
   return data as TicketPayload;
 }
-
-/** Converte os modificadores do ticket de volta ao formato da comanda. */
-export function ticketModsToComanda(m?: TicketModificador[]): ItemComanda["modificadores"] {
-  return m?.map(([grupo, opcao]) => ({ grupo, opcao }));
-}

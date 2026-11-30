@@ -445,6 +445,23 @@ async function main() {
     );
   });
 
+  await runTest("Onda 3 (P3-01, P3-10): formatarMoedaBRL, sanitizarCelulaCSV (anti-fórmula) e text-utils", () => {
+    const formatadores = carregarModuloTs("src/lib/formatadores.ts");
+    const textUtils = carregarModuloTs("src/lib/text-utils.ts");
+
+    assert.match(formatadores.formatarMoedaBRL(49.9), /49,90/);
+    assert.match(formatadores.formatarMoedaBRL(NaN), /0,00/);
+
+    // Neutraliza injeção de fórmulas em planilhas (=, +, -, @, tab, CR) e escapa aspas duplas
+    assert.strictEqual(formatadores.sanitizarCelulaCSV("=CMD|' /C calc'!A0"), `"'=CMD|' /C calc'!A0"`);
+    assert.strictEqual(formatadores.sanitizarCelulaCSV("+1+1"), `"'+1+1"`);
+    assert.strictEqual(formatadores.sanitizarCelulaCSV("@SUM(A1)"), `"'@SUM(A1)"`);
+    assert.strictEqual(formatadores.sanitizarCelulaCSV('Bistrô "Ouro"'), '"Bistrô ""Ouro"""');
+
+    assert.strictEqual(textUtils.normalizarTextoSemAcentos("Açaí & Café"), "Acai & Cafe");
+    assert.strictEqual(textUtils.slugifyTexto("Bistrô São João! 2026"), "bistro-sao-joao-2026");
+  });
+
   await runTest("Regra de ouro de desacoplamento: módulos Help e Taxonomia não importam Mesa, Garçom ou Comanda", () => {
     const arquivos = [
       "src/lib/taxonomia-canonica.ts",

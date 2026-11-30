@@ -94,25 +94,6 @@ export function obterUltimoNomeCliente(): string {
 }
 
 /**
- * Marca a visita como paga / concluída (quando o garçom fecha a comanda)
- */
-export function finalizarVisitaLocal(visitaId: string): void {
-  if (typeof window === "undefined") return;
-
-  try {
-    const historico = obterHistoricoVisitas();
-    const atualizado = historico.map((v) =>
-      v.id === visitaId ? { ...v, status: "concluido" as const } : v
-    );
-    const jsonAtualizado = JSON.stringify(atualizado);
-    localStorage.setItem(STORAGE_KEY_VISITAS, jsonAtualizado);
-    localStorage.setItem(STORAGE_KEY_HISTORICO_COMANDAS, jsonAtualizado);
-  } catch (e) {
-    console.warn("Falha ao finalizar visita no localStorage:", e);
-  }
-}
-
-/**
  * Atualiza o status da visita mais recente desta mesa para "concluido" / "pago"
  */
 export function marcarVisitaAtualComoPaga(slug: string, mesa: number | string): void {
@@ -134,20 +115,6 @@ export function marcarVisitaAtualComoPaga(slug: string, mesa: number | string): 
     }
   } catch (e) {
     console.warn("Falha ao marcar visita atual como paga:", e);
-  }
-}
-
-/**
- * Timeout de 4 horas para expiração de inatividade da sessão da mesa (Decisão Oficial)
- */
-export const SESSAO_MESA_TIMEOUT_MS = 4 * 60 * 60 * 1000; // 4 horas
-
-export function isSessaoExpirada(dataHoraIso: string): boolean {
-  try {
-    const tempoDecorrido = Date.now() - new Date(dataHoraIso).getTime();
-    return tempoDecorrido > SESSAO_MESA_TIMEOUT_MS;
-  } catch {
-    return false;
   }
 }
 

@@ -13,7 +13,7 @@
     "test": "node tests/rate-limiting.test.js && node tests/regressions.test.js && node tests/qr-acesso-setor.test.js && node tests/especialista-contato.test.js && node tests/superadmin-proxy.test.js && node tests/menu-ai-importer.test.js && node tests/sprint-3-1-help-midia-taxonomia.test.js && npx firebase emulators:exec --project mayamenu-bd --only firestore,storage \"node tests/firestore-rules.test.js && node tests/storage-rules.test.js && node tests/functions-emulator.test.js\"",
     "test:unit": "node tests/rate-limiting.test.js && node tests/regressions.test.js && node tests/qr-acesso-setor.test.js && node tests/especialista-contato.test.js && node tests/superadmin-proxy.test.js && node tests/menu-ai-importer.test.js && node tests/sprint-3-1-help-midia-taxonomia.test.js",
     "test:rules": "npx firebase emulators:exec --project mayamenu-bd --only firestore,storage \"node tests/firestore-rules.test.js && node tests/storage-rules.test.js && node tests/functions-emulator.test.js\"",
-    "test:e2e": "../agentes_teste_python/venv/bin/python tests/e2e/test_novidades_superadmin_caixa.py",
+    "test:e2e": "${PYTHON_BIN:-python3} tests/e2e/test_novidades_superadmin_caixa.py",
     "migrate:public-profiles": "node functions/migrarPerfisPublicos.js",
     "test:storage": "npx firebase emulators:exec --project mayamenu-bd --only storage \"node tests/storage-rules.test.js\""
   },

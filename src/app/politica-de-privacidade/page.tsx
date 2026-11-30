@@ -1,4 +1,3 @@
-import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
@@ -12,7 +11,6 @@ import {
   Eye,
   FileText,
   KeyRound,
-  ExternalLink,
 } from "lucide-react";
 
 export const metadata: Metadata = {

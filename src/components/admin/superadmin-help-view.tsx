@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   ShieldCheck,
@@ -8,11 +8,9 @@ import {
   Layers2,
   KeyRound,
   FileSpreadsheet,
-  Download,
   Lock,
   Archive,
   FileCode2,
-  CheckCircle2,
   HelpCircle,
   Search,
   ChevronDown,
@@ -24,7 +22,6 @@ import {
   RotateCcw,
   BookOpen,
   MessageCircle,
-  ExternalLink,
   Cpu,
   Printer,
   Receipt,

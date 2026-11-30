@@ -6,12 +6,9 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
   setDoc,
   updateDoc,
   deleteDoc,
-  query,
-  where,
   onSnapshot,
   serverTimestamp,
   increment,
@@ -89,67 +86,6 @@ export async function validarSessaoPatrocinador(): Promise<PatrocinadorB2B | nul
 
 export async function sairPortalB2B(): Promise<void> {
   if (b2bAuth.currentUser) await signOut(b2bAuth);
-}
-
-/**
- * Escuta em tempo real os dados de um patrocinador
- */
-export function escutarPatrocinador(
-  patrocinadorId: string,
-  onUpdate: (patrocinador: PatrocinadorB2B | null) => void
-): Unsubscribe {
-  const docRef = doc(db, "patrocinadores", patrocinadorId);
-  return onSnapshot(
-    docRef,
-    (snap) => {
-      if (snap.exists()) {
-        onUpdate({ id: snap.id, ...(snap.data() as any) } as PatrocinadorB2B);
-      } else {
-        onUpdate(null);
-      }
-    },
-    (err) => {
-      console.warn("Erro no listener do patrocinador:", err);
-      onUpdate(null);
-    }
-  );
-}
-
-/**
- * Cria ou atualiza o cadastro de um patrocinador
- */
-export async function salvarPatrocinador(
-  dados: Partial<PatrocinadorB2B> & { nomeFantasia: string; cnpj: string }
-): Promise<string> {
-  const slug = (dados.slug || dados.nomeFantasia)
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)+/g, "");
-
-  const id = dados.id || `spn-${slug}`;
-  const chaveAcesso =
-    dados.chaveAcessoB2B ||
-    gerarChaveAcessoB2BSegura();
-
-  const docRef = doc(db, "patrocinadores", id);
-  const payload = {
-    ...dados,
-    id,
-    slug,
-    chaveAcessoB2B: chaveAcesso,
-    ativo: dados.ativo ?? true,
-    authVersion: increment(1),
-    atualizadoEm: serverTimestamp(),
-  };
-
-  if (!dados.id) {
-    payload.criadoEm = serverTimestamp();
-  }
-
-  await setDoc(docRef, payload, { merge: true });
-  return id;
 }
 
 /**
@@ -242,31 +178,6 @@ export function escutarLotesLicencas(
       onUpdate([]);
     }
   );
-}
-
-/**
- * Cria um novo Lote de Licenças B2B
- */
-export async function criarLoteLicencas(
-  patrocinadorId: string,
-  dados: {
-    nome: string;
-    codigoCampanha: string;
-    totalLicencas: number;
-    validadeMeses: number;
-  }
-): Promise<string> {
-  const criarFn = httpsCallable(functions, "criarLoteLicencasB2BSuperadminBackend");
-  const resposta = await criarFn({
-    patrocinadorId,
-    nome: dados.nome,
-    codigoCampanha: dados.codigoCampanha.trim().toUpperCase(),
-    totalLicencas: dados.totalLicencas,
-    validadeMeses: dados.validadeMeses,
-  });
-  const resultado = resposta.data as { loteId?: string };
-  if (!resultado.loteId) throw new Error("O servidor não confirmou a criação do lote B2B.");
-  return resultado.loteId;
 }
 
 /**
@@ -391,9 +302,11 @@ export function escutarMetricasSellout(
           patrocinadorId,
           totalUnidadesVendidas: d.totalUnidadesVendidas || 0,
           faturamentoTotalEstimado: d.faturamentoTotalEstimado || 0,
-          restaurantesContabilizados: Array.isArray(d.restaurantesContabilizados)
-            ? d.restaurantesContabilizados.length
-            : (d.restaurantesContabilizados || 0),
+          restaurantesContabilizados: Number.isFinite(Number(d.totalRestaurantesContabilizados))
+            ? Number(d.totalRestaurantesContabilizados)
+            : Array.isArray(d.restaurantesContabilizados)
+              ? d.restaurantesContabilizados.length
+              : (d.restaurantesContabilizados || 0),
           ultimaVendaEm: d.ultimaVendaEm,
         });
       });

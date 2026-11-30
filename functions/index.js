@@ -4342,7 +4342,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
         termsVersion: String(payload?.termsVersion || '1.0.0'),
         configuracoes: {
           corPrimaria: '#E11D48', tema: 'light',
-          capaUrl: '/images/capa-padrao.webp', modoOperacao: modo,
+          capaUrl: '', modoOperacao: modo,
         },
         criadoEm: admin.firestore.FieldValue.serverTimestamp(),
         atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
@@ -4376,7 +4376,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
         termsVersion: String(payload?.termsVersion || '1.0.0'),
         configuracoes: {
           corPrimaria: '#E11D48', tema: 'light',
-          capaUrl: '/images/capa-padrao.webp', modoOperacao: modo,
+          capaUrl: '', modoOperacao: modo,
         },
         criadoEm: admin.firestore.FieldValue.serverTimestamp(),
         atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
@@ -4460,7 +4460,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
       termsVersion: String(payload?.termsVersion || '1.0.0'),
       configuracoes: {
         corPrimaria: '#E11D48', tema: 'light',
-        capaUrl: '/images/capa-padrao.webp', modoOperacao: modo,
+        capaUrl: '', modoOperacao: modo,
       },
       assinatura: {
         planoId: 'plan_b2b_patrocinado_v1',
@@ -5258,13 +5258,6 @@ exports.confirmarPagamentoProBackend = mercadoPagoCheckoutRuntime.https.onCall(a
 
 exports.mercadoPagoWebhook = mercadoPagoWebhookRuntime.https.onRequest(async (req, res) => {
   return executarMercadoPagoWebhook(getDb(), req, res);
-});
-
-exports.pixWebhook = functions.https.onRequest(async (req, res) => {
-  res.status(410).json({
-    erro: 'Endpoint legado descontinuado por motivos de conformidade e segurança.',
-    mensagem: 'Utilize o fluxo oficial de pagamento autenticado integrado ao PSP.',
-  });
 });
 
 /**

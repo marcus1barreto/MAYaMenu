@@ -13,13 +13,11 @@ import {
   Sparkles,
   ArrowRight,
   ShieldCheck,
-  CheckCircle2,
   BookOpen,
   Tag,
-  Gift,
 } from "lucide-react";
 import { CartaoConcessaoModal } from "./cartao-concessao-modal";
-import { validarVoucherPatrocinio, ativarPatrocinioNoRestaurante } from "@/lib/b2b-service";
+import { validarVoucherPatrocinio } from "@/lib/b2b-service";
 import { auth } from "@/lib/firebase";
 import { sendPasswordResetEmail } from "firebase/auth";
 import type { ModoOperacao } from "@/types";

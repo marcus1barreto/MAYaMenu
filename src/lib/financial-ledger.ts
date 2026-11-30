@@ -104,37 +104,3 @@ export async function registrarMovimentacaoFinanceira(
     movimentacaoId: input.idempotencyKey,
   };
 }
-
-/**
- * Calcula o resumo financeiro de uma sessão de mesa em centavos inteiros.
- */
-export function calcularResumoSessao(
-  totalConsumidoCentavos: number,
-  movimentacoes: Array<{ tipo: TipoMovimentacaoFinanceira; valorCentavos: number }>
-) {
-  let totalPagoCentavos = 0;
-  let totalEstornadoCentavos = 0;
-  let totalKillPerdaCentavos = 0;
-
-  for (const mov of movimentacoes) {
-    const val = Math.max(0, Math.round(mov.valorCentavos || 0));
-    if (mov.tipo === "pagamento_total" || mov.tipo === "pagamento_parcial") {
-      totalPagoCentavos += val;
-    } else if (mov.tipo === "estorno") {
-      totalEstornadoCentavos += val;
-    } else if (mov.tipo === "kill_perda") {
-      totalKillPerdaCentavos += val;
-    }
-  }
-
-  const pagoLiquidoCentavos = Math.max(0, totalPagoCentavos - totalEstornadoCentavos);
-  const saldoRestanteCentavos = Math.max(0, totalConsumidoCentavos - pagoLiquidoCentavos);
-
-  return {
-    totalConsumidoCentavos,
-    totalPagoCentavos: pagoLiquidoCentavos,
-    totalKillPerdaCentavos,
-    saldoRestanteCentavos,
-    quitada: totalConsumidoCentavos > 0 && saldoRestanteCentavos === 0,
-  };
-}

@@ -1,29 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   HelpCircle,
   ShieldCheck,
   Zap,
-  Smartphone,
   ChefHat,
   QrCode,
-  ArrowRight,
-  ExternalLink,
   Lock,
-  Layers,
   Sparkles,
   Search,
   Printer,
-  ShieldAlert,
   Cpu,
   Receipt,
-  RotateCcw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 

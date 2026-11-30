@@ -1,4 +1,3 @@
-import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
@@ -7,12 +6,10 @@ import {
   ArrowLeft,
   Building,
   Mail,
-  Scale,
   Sparkles,
   CheckCircle2,
   AlertTriangle,
   Lock,
-  ExternalLink,
 } from "lucide-react";
 
 export const metadata: Metadata = {

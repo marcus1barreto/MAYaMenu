@@ -9,17 +9,11 @@ import {
   Check,
   Search,
   ExternalLink,
-  ShieldAlert,
   ShieldCheck,
   AlertTriangle,
-  Phone,
   Mail,
   User,
-  Layers,
-  Sparkles,
   Store,
-  Calendar,
-  X,
   TrendingUp,
   Tag,
   CheckCircle2,
@@ -53,7 +47,6 @@ import {
   reemitirChavePatrocinador,
   isChaveB2BValidaFormato,
   vincularRestauranteManualSuperadmin,
-  escutarLotesLicencas,
 } from "@/lib/b2b-service";
 import { db } from "@/lib/firebase";
 import { collection, getDocs } from "firebase/firestore";

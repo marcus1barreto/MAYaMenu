@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -10,11 +10,6 @@ import {
   Check,
   Calendar,
   Store,
-  Users,
-  CheckCircle2,
-  AlertCircle,
-  ExternalLink,
-  QrCode,
   Sparkles,
 } from "lucide-react";
 import type { LoteLicencasB2B } from "@/types/b2b";

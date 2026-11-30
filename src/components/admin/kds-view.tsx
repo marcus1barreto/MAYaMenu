@@ -3,9 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import type { ComandaCliente, FichaTecnicaItem, MenuItem } from "@/types";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Clock, CheckCircle, ChefHat, Sparkles, AlertTriangle, ArrowRight, Printer, Check, Volume2, VolumeX, BookOpen } from "lucide-react";
+import { Clock, CheckCircle, ChefHat, AlertTriangle, Printer, Volume2, VolumeX, BookOpen } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { collectionGroup, query, where, onSnapshot, type QuerySnapshot, type DocumentData } from "firebase/firestore";
 import { escutarCardapio, escutarPedidosKds, atualizarStatusPedido, atenderGarcomFirestore } from "@/lib/restaurante-service";

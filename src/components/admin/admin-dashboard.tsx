@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { moduloAtivo } from "@/lib/modules";
 import { useAuth } from "@/context/auth-context";
-import { CARDAPIO_DEMO } from "@/lib/mock-data";
 import type { MenuItem, ComandaCliente, HistoricoSessaoMesa, TipoChavePix, FichaTecnicaItem } from "@/types";
 import { getLimitesLicenca, getPlanoRestaurante } from "@/lib/licenca-limites";
 import { db } from "@/lib/firebase";
@@ -24,6 +23,7 @@ import {
   fixarItemNoTopo,
 } from "@/lib/restaurante-service";
 import { construirMapaMesasSalao } from "@/lib/salao-operacao";
+import { formatarMoedaBRL } from "@/lib/formatadores";
 import { GuidedEmptyCardapio } from "./guided-empty-cardapio";
 import { ImportarCardapioModal } from "./importar-cardapio-modal";
 import { ImportarCardapioIAModal } from "./importar-cardapio-ia-modal";
@@ -36,7 +36,7 @@ import { EspecialistaAssistenteModal } from "@/components/suporte/especialista-a
 import { FichaTecnicaEditorModal } from "@/components/cozinha/ficha-tecnica-modal";
 import { escutarFichasTecnicas } from "@/lib/fichas-tecnicas-service";
 import { MAYA_MEDIA_LIBRARY } from "@/lib/maya-media-library";
-import { validarVoucherPatrocinio, ativarPatrocinioNoRestaurante } from "@/lib/b2b-service";
+import { ativarPatrocinioNoRestaurante } from "@/lib/b2b-service";
 import {
   criarPreferenciaMercadoPago,
   confirmarPagamentoProBackend,
@@ -61,7 +61,6 @@ import {
   LogOut,
   Plus,
   QrCode,
-  DollarSign,
   Check,
   Users,
   Clock,
@@ -70,9 +69,7 @@ import {
   Camera,
   Trash2,
   Loader2,
-  ImageIcon,
   Lock,
-  TrendingUp,
   Sparkles,
   BarChart3,
   ArrowUpRight,
@@ -85,7 +82,6 @@ import {
   Zap,
   Percent,
   BookOpen,
-  CreditCard,
   ShieldCheck,
   Globe,
   CheckCircle2,
@@ -1076,7 +1072,7 @@ export function AdminDashboard({
         configuracoes: {
           tema: restaurante?.configuracoes?.tema || "white-label",
           corPrimaria: restaurante?.configuracoes?.corPrimaria || "#EA1D2C",
-          capaUrl: restaurante?.configuracoes?.capaUrl || "/images/capa-padrao.webp",
+          capaUrl: restaurante?.configuracoes?.capaUrl || "",
           modoOperacao,
           modoFilaKds,
           taxaServico: Number(taxaServicoConfig) || 0,
@@ -2222,7 +2218,7 @@ export function AdminDashboard({
                                   <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black">Real</Badge>
                                 </div>
                                 <div className="text-3xl font-black text-neutral-950">
-                                  {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(totalFaturado)}
+                                  {formatarMoedaBRL(totalFaturado)}
                                 </div>
                                 <p className="text-[11px] text-neutral-500 font-medium">{totalSessoes} comandas encerradas no total</p>
                               </div>
@@ -2234,7 +2230,7 @@ export function AdminDashboard({
                                   <Badge className="bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-black">Média</Badge>
                                 </div>
                                 <div className="text-3xl font-black text-rose-600">
-                                  {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(ticketMedio)}
+                                  {formatarMoedaBRL(ticketMedio)}
                                 </div>
                                 <p className="text-[11px] text-neutral-500 font-medium">{totalClientes} pagantes registrados</p>
                               </div>
@@ -2269,7 +2265,7 @@ export function AdminDashboard({
                                   Mesa {maisOcupada?.numero || 1} • {maisOcupada?.vezesOcupada || 0} rotações
                                 </div>
                                 <p className="text-[11px] text-neutral-600 leading-relaxed">
-                                  Esta mesa atrai o maior fluxo de clientes do salão, faturando {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(maisOcupada?.faturamento || 0)}.
+                                  Esta mesa atrai o maior fluxo de clientes do salão, faturando {formatarMoedaBRL(maisOcupada?.faturamento || 0)}.
                                 </p>
                               </div>
 

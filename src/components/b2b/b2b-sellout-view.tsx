@@ -1,17 +1,15 @@
 "use client";
 
-import React from "react";
 import {
   TrendingUp,
-  BarChart3,
   DollarSign,
   Store,
-  Calendar,
-  Sparkles,
   ShoppingBag,
   Clock,
 } from "lucide-react";
 import type { MetricasSelloutItem, ItemCatalogoPatrocinador } from "@/types/b2b";
+import { parseDateToMillis } from "@/lib/datas";
+import { formatarMoedaBRL } from "@/lib/formatadores";
 
 interface B2BSelloutViewProps {
   metricas: MetricasSelloutItem[];
@@ -161,17 +159,25 @@ export function B2BSelloutView({ metricas, itensMaster }: B2BSelloutViewProps) {
                     <div>
                       <span className="text-neutral-400 block text-[10px] uppercase font-bold">Faturamento PDV</span>
                       <span className="font-black text-emerald-600 text-base">
-                        {m.faturamentoTotalEstimado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                        {formatarMoedaBRL(m.faturamentoTotalEstimado)}
                       </span>
                     </div>
                   </div>
 
-                  {m.ultimaVendaEm && (
-                    <div className="text-[10px] text-neutral-400 flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-neutral-400" />
-                      <span>Última saída: {new Date(m.ultimaVendaEm).toLocaleDateString("pt-BR")} às {new Date(m.ultimaVendaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
-                    </div>
-                  )}
+                  {(() => {
+                    const ultimaMs = parseDateToMillis(m.ultimaVendaEm);
+                    if (ultimaMs === null) return null;
+                    const dt = new Date(ultimaMs);
+                    return (
+                      <div className="text-[10px] text-neutral-400 flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-neutral-400" />
+                        <span>
+                          Última saída: {dt.toLocaleDateString("pt-BR")} às{" "}
+                          {dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}

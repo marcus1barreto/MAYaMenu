@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { AlertTriangle, LogOut, PhoneCall } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";

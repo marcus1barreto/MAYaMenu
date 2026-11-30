@@ -3,7 +3,7 @@
 // Resiliente a build estático mesmo sem as credenciais reais no .env.local
 
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, signInAnonymously, type Auth, type User } from "firebase/auth";
+import { getAuth, signInAnonymously, type Auth } from "firebase/auth";
 import {
   getFirestore,
   initializeFirestore,
@@ -13,6 +13,10 @@ import {
 } from "firebase/firestore";
 import { getStorage, type FirebaseStorage } from "firebase/storage";
 import { getFunctions, type Functions } from "firebase/functions";
+import {
+  DEFAULT_FIRESTORE_DATABASE_ID,
+  DEFAULT_FUNCTIONS_REGION,
+} from "@/lib/firebase-constants";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyDummyKeyForStaticBuildEvaluationOnly123",
@@ -28,7 +32,8 @@ const isBrowser = typeof window !== "undefined";
 
 export const app: FirebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-const FIRESTORE_DATABASE_ID = process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || "mayamenu-bd";
+const FIRESTORE_DATABASE_ID =
+  process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || DEFAULT_FIRESTORE_DATABASE_ID;
 
 /**
  * Firestore:
@@ -56,7 +61,7 @@ function createFirestore(): Firestore {
 export const db: Firestore = createFirestore();
 export const auth: Auth = getAuth(app);
 export const storage: FirebaseStorage = getStorage(app);
-export const functions: Functions = getFunctions(app, "us-central1");
+export const functions: Functions = getFunctions(app, DEFAULT_FUNCTIONS_REGION);
 
 // O portal B2B usa uma sessão Firebase separada para não substituir a autenticação
 // do restaurante quando um patrocinador acessa o painel corporativo.

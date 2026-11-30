@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { QRCodeSVG } from "qrcode.react";
 import { Badge } from "@/components/ui/badge";
@@ -23,18 +23,12 @@ import { desativarMesaFirestore } from "@/lib/restaurante-service";
 import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, where, deleteField } from "firebase/firestore";
 import {
-  Settings2,
   CalendarClock,
   UserCheck,
   CheckCircle2,
   XCircle,
   Lock,
   Unlock,
-  Users,
-  AlertCircle,
-  Plus,
-  Trash2,
-  Sparkles,
   ToggleLeft,
   ToggleRight,
 } from "lucide-react";

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { EspecialistaAssistenteModal } from "./especialista-assistente-modal";
 
 export function BannerLancamentoContato() {

@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { moduloAtivo } from "@/lib/modules";
 import type { MesaOperacional, ComandaGarcom, ItemComandaGarcom } from "@/components/garcom/garcom-view";
 import type { MenuItem, PedidoComRef } from "@/types";
 import { CARDAPIO_DEMO } from "@/lib/mock-data";
 import { escutarPedidosMesa, atualizarStatusPedido, definirTaxaServicoMesa, liberarMesaFirestore } from "@/lib/restaurante-service";
 import { calcularTotais } from "@/lib/calculo-conta";
-import { useTotalComanda } from "@/hooks/useTotalComanda";
 import {
   Dialog,
   DialogContent,
@@ -27,11 +26,8 @@ import {
   Clock,
   FileText,
   CheckCircle2,
-  AlertCircle,
   Coffee,
-  X,
   CreditCard,
-  Percent,
   Bell,
   Loader2,
   Check,

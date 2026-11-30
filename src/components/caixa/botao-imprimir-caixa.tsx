@@ -1,14 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { EscPosBuilder } from "@/lib/esc-pos";
-import {
-  despacharParaImpressoraSerial,
-  obterImpressoraSalva,
-  esquecerImpressoraUSB,
-} from "@/lib/web-serial";
+import { despacharParaImpressoraSerial } from "@/lib/web-serial";
 import { Button } from "@/components/ui/button";
 import { Printer, Loader2, Check, RefreshCw } from "lucide-react";
+import { formatarMoedaBRL } from "@/lib/formatadores";
 import type { ComandaGarcom, ItemComandaGarcom, MesaOperacional } from "@/components/garcom/garcom-view";
 
 export interface BotaoImprimirCaixaProps {
@@ -122,9 +119,9 @@ export function BotaoImprimirCaixa({
         builder.textLine("Nenhum item discriminado");
       } else {
         itensParaImprimir.forEach((it) => {
-          const valorLinha = (it.precoFinal * (it.quantidade || 1)).toFixed(2);
+          const valorLinha = formatarMoedaBRL(it.precoFinal * (it.quantidade || 1));
           const descItem = `${it.quantidade}x ${it.nome}`;
-          builder.line(descItem, `R$ ${valorLinha}`, larguraColunas);
+          builder.line(descItem, valorLinha, larguraColunas);
 
           // Modificadores / Opcionais do item
           if (it.modificadores && it.modificadores.length > 0) {
@@ -139,12 +136,12 @@ export function BotaoImprimirCaixa({
 
       // Totais e Taxa de Serviço
       if (taxaCalculada > 0) {
-        builder.line("Subtotal:", `R$ ${subtotalCalculado.toFixed(2)}`, larguraColunas);
-        builder.line("Taxa de Servico:", `R$ ${taxaCalculada.toFixed(2)}`, larguraColunas);
+        builder.line("Subtotal:", formatarMoedaBRL(subtotalCalculado), larguraColunas);
+        builder.line("Taxa de Servico:", formatarMoedaBRL(taxaCalculada), larguraColunas);
       }
 
       builder.bold(true).size("double-height");
-      builder.line("TOTAL:", `R$ ${totalCalculado.toFixed(2)}`, larguraColunas);
+      builder.line("TOTAL:", formatarMoedaBRL(totalCalculado), larguraColunas);
       builder.size("normal").bold(false);
 
       // Bloco Informativo de Pix com QR Code Nativo ESC/POS

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import type { MenuItem } from "@/types";
 
 import { obterUltimoNomeCliente } from "@/lib/historico-cliente";
 import cartStorage from "@/lib/cart-storage.cjs";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Sparkles, Utensils, Camera, ArrowRight, ArrowLeft, Check, Upload, Store, PartyPopper, Loader2 } from "lucide-react";
+import { Sparkles, ArrowRight, ArrowLeft, Check, Upload, PartyPopper, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAYA_MEDIA_LIBRARY } from "@/lib/maya-media-library";

@@ -19,7 +19,6 @@ import {
   onSnapshot,
   limit,
   serverTimestamp,
-  increment,
   type Unsubscribe,
   type QuerySnapshot,
   type DocumentData,
@@ -85,7 +84,7 @@ function mapearRestaurantePublico(
       corPrimaria: cfg.corPrimaria || "#E11D48",
       tema: cfg.tema || "light",
       logoUrl: cfg.logoUrl,
-      capaUrl: cfg.capaUrl || "/images/capa-padrao.webp",
+      capaUrl: cfg.capaUrl || "",
       modoOperacao: cfg.modoOperacao || "hibrido",
       modoFilaKds: cfg.modoFilaKds || "sequencial",
       taxaServico: typeof cfg.taxaServico === "number" ? cfg.taxaServico : 10,
@@ -164,20 +163,6 @@ export function escutarRestaurante(
       }
     }
   );
-}
-
-/**
- * Busca restaurante pelo `slug` no Firestore.
- * Se não encontrar ou ocorrer falha/offline, retorna RESTAURANTE_DEMO ajustando o slug.
- */
-export async function obterRestaurantePorSlug(slug: string): Promise<Restaurante> {
-  const restaurante = await obterRestaurantePorSlugValido(slug);
-  if (restaurante) return restaurante;
-
-  return {
-    ...RESTAURANTE_DEMO,
-    slug: slug.trim().toLowerCase(),
-  };
 }
 
 /**
@@ -325,24 +310,6 @@ export async function excluirItemCardapio(
 }
 
 /**
- * Atualiza em batch a ordem de múltiplos pratos no Firestore.
- */
-export async function atualizarOrdemItensBatch(
-  restauranteId: string,
-  atualizacoes: { id: string; ordem: number }[]
-): Promise<void> {
-  if (!restauranteId || atualizacoes.length === 0) return;
-  const batch = writeBatch(db);
-
-  for (const item of atualizacoes) {
-    const ref = doc(db, "restaurantes", restauranteId, "cardapio", item.id);
-    batch.update(ref, { ordem: item.ordem });
-  }
-
-  await batch.commit();
-}
-
-/**
  * Realiza a troca (swap) direta da posição de 'ordem' entre dois itens adjacentes.
  */
 export async function trocarOrdemItens(
@@ -385,25 +352,6 @@ export async function fixarItemNoTopo(
   }
 
   await batch.commit();
-}
-
-/**
- * Inicializa os itens demo no Firestore do restaurante caso ainda esteja vazio.
- */
-export async function popularCardapioInicialSeVazio(restauranteId: string): Promise<void> {
-  try {
-    const colRef = collection(db, "restaurantes", restauranteId, "cardapio");
-    const snap = await getDocs(colRef);
-    if (snap.empty) {
-      let idx = 0;
-      for (const item of CARDAPIO_DEMO) {
-        const { id, ...resto } = item;
-        await setDoc(doc(colRef, id), { ...resto, ordem: idx++ });
-      }
-    }
-  } catch (err) {
-    console.warn("Falha ao semear cardápio inicial:", err);
-  }
 }
 
 /**
@@ -1045,56 +993,6 @@ export function escutarPedidosCliente(
       console.error(`Erro ao escutar pedidos do cliente ${clienteId} na mesa ${mesaNumero}:`, err);
     }
   );
-}
-
-/**
- * Função Estática para Fechar a Conta e Gerar Recibo:
- * Realiza leitura atômica da subcoleção de pedidos e calcula o total exato sem listeners contínuos.
- */
-export async function calcularTotalComandaFechamento(
-  restauranteId: string,
-  mesa: string | number,
-  clienteId: string
-): Promise<number> {
-  const pedidosRef = collection(
-    db,
-    "restaurantes",
-    restauranteId,
-    "mesas",
-    String(mesa),
-    "comandas_abertas",
-    clienteId,
-    "pedidos"
-  );
-
-  const snap = await getDocs(pedidosRef);
-
-  let totalExato = 0;
-  snap.forEach((d) => {
-    const data = d.data();
-    if (data.status !== "cancelado" && data.status !== "estornado") {
-      totalExato += data.subtotal || 0;
-    }
-  });
-
-  return totalExato;
-}
-
-/**
- * Fecha a conta de uma mesa de forma atômica (Batch).
- * Marca todos os pedidos como "pago" e arquiva a comanda pai, liberando a mesa.
- */
-export async function fecharContaMesa(
-  restauranteId: string,
-  mesa: string | number,
-  clienteId: string
-): Promise<void> {
-  const fecharComandaFn = httpsCallable(functions, "fecharComandaBackend");
-  await fecharComandaFn({
-    restauranteId,
-    mesa,
-    clienteId,
-  });
 }
 
 /**
