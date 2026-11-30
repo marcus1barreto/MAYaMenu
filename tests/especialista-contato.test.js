@@ -1,67 +1,33 @@
 /**
- * Testes Unitários - Contato "Falar com Especialista" (Honeypot, Validação, Rate Limit, Fail-Soft)
+ * Testes Unitários - Funil Oficial de Suporte /api/help/ticket & Desativação do Legado (P1-03)
  * Execução: node tests/especialista-contato.test.js
  */
 
 const assert = require("assert");
-const { _internal } = require("../functions/index.js");
+const fs = require("fs");
+const path = require("path");
+const esbuild = require("esbuild");
+const functionsModule = require("../functions/index.js");
 
-const { executarEnviarContatoEspecialista } = _internal;
-
-function createFakeDb() {
-  const store = new Map();
-  let lock = Promise.resolve();
-
-  function makeRef(docPath) {
-    return {
-      path: docPath,
-      id: docPath.split("/").pop(),
-      async get() {
-        const val = store.get(docPath);
-        return {
-          exists: val !== undefined,
-          id: docPath.split("/").pop(),
-          ref: makeRef(docPath),
-          data: () => (val ? JSON.parse(JSON.stringify(val)) : undefined),
-        };
-      },
-    };
-  }
-
-  return {
-    _store: store,
-    collection(col) {
-      return {
-        doc(id) {
-          return makeRef(`${col}/${id}`);
-        },
-      };
+function loadTsModule(relPath) {
+  const built = esbuild.buildSync({
+    entryPoints: [path.join(__dirname, "..", relPath)],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    target: "node20",
+    write: false,
+    alias: {
+      "@": path.join(__dirname, "..", "src"),
     },
-    runTransaction(fn) {
-      const exec = lock.then(async () => {
-        const writes = [];
-        const tx = {
-          async get(ref) {
-            return ref.get();
-          },
-          set(ref, data, opts = {}) {
-            writes.push({ path: ref.path, data, merge: Boolean(opts.merge) });
-          },
-        };
-        const res = await fn(tx);
-        for (const w of writes) {
-          if (w.merge && store.has(w.path)) {
-            store.set(w.path, { ...store.get(w.path), ...w.data });
-          } else {
-            store.set(w.path, { ...w.data });
-          }
-        }
-        return res;
-      });
-      lock = exec.catch(() => {});
-      return exec;
-    },
-  };
+  });
+  const mod = { exports: {} };
+  new Function("exports", "module", "require", built.outputFiles[0].text)(
+    mod.exports,
+    mod,
+    require
+  );
+  return mod.exports;
 }
 
 async function runTests() {
@@ -80,144 +46,85 @@ async function runTests() {
     }
   }
 
-  await test("Validação: rejeita nome curto, e-mail inválido e mensagem vazia", async () => {
-    const db = createFakeDb();
-    const req = { headers: { "x-forwarded-for": "187.10.20.1" } };
+  await test("P1-03: callable legada enviarContatoEspecialista foi removida de functions/index.js", async () => {
+    assert.strictEqual(typeof functionsModule.enviarContatoEspecialista, "undefined");
+    assert.strictEqual(
+      typeof functionsModule._internal?.executarEnviarContatoEspecialista,
+      "undefined"
+    );
 
-    await assert.rejects(
-      () => executarEnviarContatoEspecialista(db, { nome: "A", email: "a@b.com", mensagem: "1234567890" }, req),
-      /nome/i
-    );
-    await assert.rejects(
-      () => executarEnviarContatoEspecialista(db, { nome: "Maria", email: "invalido", mensagem: "1234567890" }, req),
-      /e-mail/i
-    );
-    await assert.rejects(
-      () => executarEnviarContatoEspecialista(db, { nome: "Maria", email: "maria@loja.com", mensagem: "oi" }, req),
-      /mínimo 10 caracteres/i
-    );
+    const envPath = path.join(__dirname, "..", "functions", ".env.mayaranas-8ad9f");
+    if (fs.existsSync(envPath)) {
+      const envSrc = fs.readFileSync(envPath, "utf8");
+      assert.strictEqual(envSrc.includes("NTFY_CONTATO_URL"), false);
+    }
   });
 
-  await test("Honeypot anti-bot: ignora silenciosamente sem gravar no banco", async () => {
-    const db = createFakeDb();
-    const req = { headers: { "x-forwarded-for": "187.10.20.2" } };
-
-    const res = await executarEnviarContatoEspecialista(
-      db,
-      {
-        nome: "Bot Spam",
-        email: "bot@spam.com",
-        mensagem: "Compre seguidores agora mesmo!",
-        website: "https://spam.example.com",
-      },
-      req
-    );
-    assert.strictEqual(res.sucesso, true);
-    assert.strictEqual(res.ignorado, true);
-    assert.strictEqual(db._store.size, 0);
+  await test("P1-03: firestore.rules bloqueia escrita client-side em chamados_suporte e rate-limits", async () => {
+    const rulesSrc = fs.readFileSync(path.join(__dirname, "..", "firestore.rules"), "utf8");
+    assert.match(rulesSrc, /match \/chamados_suporte\/\{chamadoId\}[\s\S]*allow create: if false;/);
+    assert.match(rulesSrc, /match \/_contato_rate_limits\/\{docId\}[\s\S]*allow read, write: if false;/);
+    assert.match(rulesSrc, /match \/_contato_email_confirm_limits\/\{docId\}[\s\S]*allow read, write: if false;/);
   });
 
-  await test("Grava chamado válido e não quebra se webhook externo de notificação falhar", async () => {
-    const db = createFakeDb();
-    const req = { headers: { "x-forwarded-for": "187.10.20.3" } };
-    process.env.NTFY_CONTATO_URL = "https://ntfy.sh/mayamenu-teste-falha";
+  await test("/api/help/ticket: rota oficial implementa honeypot, validação, SHA-256 rate-limit e trava de confirmação", async () => {
+    const routeSrc = fs.readFileSync(
+      path.join(__dirname, "..", "src", "app", "api", "help", "ticket", "route.ts"),
+      "utf8"
+    );
+    assert.match(routeSrc, /website/);
+    assert.match(routeSrc, /extrairIpClienteConfiavel/);
+    assert.match(routeSrc, /gerarChaveIpHash/);
+    assert.match(routeSrc, /_contato_rate_limits/);
+    assert.match(routeSrc, /_contato_email_confirm_limits/);
+    assert.match(routeSrc, /dispararEmailsTicketSuporte/);
+  });
 
-    const failingFetch = async () => {
-      throw new Error("timeout simulado");
+  await test("ACS Email: sanitiza CRLF no assunto/displayName e captura assinatura inválida sem lançar exceção", async () => {
+    const acsMod = loadTsModule("src/modules/help/acs-email-service.ts");
+    const envAnt = {
+      conn: process.env.AZURE_COMMUNICATION_CONNECTION_STRING,
+      sender: process.env.AZURE_COMMUNICATION_SENDER_ADDRESS,
     };
-
-    const res = await executarEnviarContatoEspecialista(
-      db,
-      {
-        nome: "Carlos Restaurante",
-        email: "Carlos@Bistro.com.br",
-        assunto: "comercial_pro",
-        mensagem: "Gostaria de entender como funciona a contratação de 15 mesas extras.",
-        restauranteNome: "Bistrô do Carlos",
-        origem: "/admin/gerencial",
-      },
-      req,
-      "uid_carlos",
-      failingFetch
-    );
-    delete process.env.NTFY_CONTATO_URL;
-
-    assert.strictEqual(res.sucesso, true);
-    assert.ok(res.chamadoId.startsWith("sup-"));
-    const saved = db._store.get(`chamados_suporte/${res.chamadoId}`);
-    assert.strictEqual(saved.email, "carlos@bistro.com.br");
-    assert.strictEqual(saved.status, "pendente");
-    assert.strictEqual(saved.authUid, "uid_carlos");
-  });
-
-  await test("Notificação ntfy sanitiza Title ASCII para emojis/acentos e inclui link Click", async () => {
-    const db = createFakeDb();
-    const req = { headers: { "x-forwarded-for": "187.10.20.4" } };
-    process.env.NTFY_CONTATO_URL = "https://ntfy.sh/mayamenu-teste-ok";
-    process.env.MAYAMENU_APP_URL = "https://mayamenu.com.br/";
-
-    let capturedUrl = null;
-    let capturedOpts = null;
-    const okFetch = async (url, opts) => {
-      capturedUrl = url;
-      capturedOpts = opts;
-      return { ok: true };
-    };
-
     try {
-      const res = await executarEnviarContatoEspecialista(
-        db,
+      process.env.AZURE_COMMUNICATION_CONNECTION_STRING =
+        "endpoint=https://acs-teste.brazil.communication.azure.com/;accesskey=dGVzdGUtYWNzLWtleQ==";
+      process.env.AZURE_COMMUNICATION_SENDER_ADDRESS =
+        "DoNotReply@teste.azurecomm.net";
+
+      const chamadas = [];
+      const mockFetch = async (_url, opts) => {
+        chamadas.push(JSON.parse(opts.body));
+        return {
+          ok: true,
+          status: 202,
+          json: async () => ({ id: "msg-ok-1" }),
+        };
+      };
+
+      const res = await acsMod.dispararEmailsTicketSuporte(
         {
-          nome: "João Café 😀",
-          email: "joao@cafe.com.br",
-          assunto: "duvida_planos",
-          mensagem: "Quero saber como liberar mais mesas no sistema.",
-          restauranteNome: "Café Central",
+          chamadoId: "sup-teste-crlf",
+          nome: "João\r\nBcc: vitima@externo.com",
+          email: "joao@loja.com.br",
+          assunto: "suporte_tecnico",
+          mensagem: "Preciso de apoio técnico no painel.",
+          rotaAtual: "/admin/setup",
         },
-        req,
-        null,
-        okFetch
+        {
+          fetchFn: mockFetch,
+          enviarConfirmacaoSolicitante: false,
+        }
       );
-      assert.strictEqual(res.sucesso, true);
-      assert.strictEqual(capturedUrl, "https://ntfy.sh/mayamenu-teste-ok");
-      assert.strictEqual(capturedOpts.headers.Click, "https://mayamenu.com.br/superadmin");
-      assert.ok(/^[\x20-\x7E]+$/.test(capturedOpts.headers.Title));
-      assert.ok(capturedOpts.headers.Title.includes("Joao Cafe"));
+      assert.strictEqual(res.status, "enviado");
+      assert.strictEqual(chamadas.length, 1);
+      assert.strictEqual(/[\r\n]/.test(chamadas[0].content.subject), false);
     } finally {
-      delete process.env.NTFY_CONTATO_URL;
-      delete process.env.MAYAMENU_APP_URL;
+      if (envAnt.conn === undefined) delete process.env.AZURE_COMMUNICATION_CONNECTION_STRING;
+      else process.env.AZURE_COMMUNICATION_CONNECTION_STRING = envAnt.conn;
+      if (envAnt.sender === undefined) delete process.env.AZURE_COMMUNICATION_SENDER_ADDRESS;
+      else process.env.AZURE_COMMUNICATION_SENDER_ADDRESS = envAnt.sender;
     }
-  });
-
-  await test("Rate limiting: bloqueia após 4 envios seguidos do mesmo IP", async () => {
-    const db = createFakeDb();
-    const req = { headers: { "x-forwarded-for": "187.10.20.99" } };
-
-    for (let i = 0; i < 4; i++) {
-      await executarEnviarContatoEspecialista(
-        db,
-        {
-          nome: "Visitante",
-          email: "visitante@teste.com",
-          mensagem: "Dúvida válida número " + (i + 1) + " sobre o funcionamento.",
-        },
-        req
-      );
-    }
-
-    await assert.rejects(
-      () =>
-        executarEnviarContatoEspecialista(
-          db,
-          {
-            nome: "Visitante",
-            email: "visitante@teste.com",
-            mensagem: "Tentativa 5 bloqueada contra spam.",
-          },
-          req
-        ),
-      /Limite de envios/i
-    );
   });
 
   console.log("\n=================================================");

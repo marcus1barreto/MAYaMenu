@@ -1,14 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { moduloAtivo } from "@/lib/modules";
 import { useAuth } from "@/context/auth-context";
 import { CARDAPIO_DEMO } from "@/lib/mock-data";
 import type { MenuItem, ComandaCliente, HistoricoSessaoMesa, TipoChavePix, FichaTecnicaItem } from "@/types";
 import { getLimitesLicenca, getPlanoRestaurante } from "@/lib/licenca-limites";
-import { parseDateToMillis } from "@/lib/datas";
 import { db } from "@/lib/firebase";
-import { collection, collectionGroup, query, where, onSnapshot } from "firebase/firestore";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { simularImpressaoTermicaPDF } from "@/lib/thermal-pdf-simulator";
 import {
   escutarCardapio,
@@ -24,11 +23,7 @@ import {
   trocarOrdemItens,
   fixarItemNoTopo,
 } from "@/lib/restaurante-service";
-import {
-  registrarMovimentacaoFinanceira,
-  paraCentavos,
-  gerarIdempotencyKey,
-} from "@/lib/financial-ledger";
+import { construirMapaMesasSalao } from "@/lib/salao-operacao";
 import { GuidedEmptyCardapio } from "./guided-empty-cardapio";
 import { ImportarCardapioModal } from "./importar-cardapio-modal";
 import { ImportarCardapioIAModal } from "./importar-cardapio-ia-modal";
@@ -110,46 +105,8 @@ import {
   normalizarUf,
 } from "@/lib/taxonomia-canonica";
 import { MesaDetalheModal } from "@/components/salao/mesa-detalhe-modal";
-import { MESAS_INICIAIS, type MesaOperacional, type ComandaGarcom, TEMPO_TOLERANCIA_MINUTOS } from "@/components/garcom/garcom-view";
-import { useTotalComanda } from "@/hooks/useTotalComanda";
+import { type MesaOperacional, type ComandaGarcom } from "@/components/garcom/garcom-view";
 import { useCacheMidiaOperacional } from "@/hooks/useCacheMidiaOperacional";
-
-function ValorDinamicoMesa({
-  restauranteId,
-  mesaSelecionada,
-  comandaId,
-  taxaServicoPercentual,
-}: {
-  restauranteId?: string;
-  mesaSelecionada: string | number;
-  comandaId?: string;
-  taxaServicoPercentual: number;
-}) {
-  const { totalCalculado, carregando } = useTotalComanda(
-    restauranteId,
-    mesaSelecionada,
-    comandaId
-  );
-  const totalComTaxa =
-    totalCalculado + totalCalculado * (taxaServicoPercentual / 100);
-
-  if (carregando) {
-    return (
-      <span className="text-xs text-rose-400/50 block leading-none">
-        Calculando...
-      </span>
-    );
-  }
-
-  return (
-    <span className="text-sm font-black text-rose-400 block leading-none">
-      {totalComTaxa.toLocaleString("pt-BR", {
-        style: "currency",
-        currency: "BRL",
-      })}
-    </span>
-  );
-}
 
 export type ModoPainelAdmin = "operacao" | "gerencial" | "setup";
 
@@ -400,9 +357,9 @@ export function AdminDashboard({
     }
   };
 
-  // Escuta o histórico de sessões encerradas e métricas agregadas econômicas
+  // Escuta o histórico de sessões encerradas e métricas agregadas apenas na aba de Analytics
   useEffect(() => {
-    if (!restaurante?.id) return;
+    if (!restaurante?.id || abaAtiva !== "analytics") return;
     const unsub = escutarHistoricoSessoesMesas(restaurante.id, (dados) => {
       setSessoesHistorico(dados);
     });
@@ -413,35 +370,43 @@ export function AdminDashboard({
       unsub();
       unsubMetricas();
     };
-  }, [restaurante?.id]);
+  }, [restaurante?.id, abaAtiva]);
 
-  // Sincroniza cardápio e fichas técnicas do Chef em tempo real com o Firestore
+  // Sincroniza cardápio apenas quando necessário (Cardápio, Salão ao Vivo ou modo Gerencial)
+  const precisaCardapio =
+    abaAtiva === "cardapio" || abaAtiva === "monitor" || modo === "gerencial";
   useEffect(() => {
-    if (!restaurante?.id) return;
+    if (!restaurante?.id || !precisaCardapio) return;
 
     setCarregandoCardapio(true);
     const unsub = escutarCardapio(restaurante.id, (novosItens) => {
       setItensCardapio(novosItens);
       setCarregandoCardapio(false);
     });
-    const unsubFichas = escutarFichasTecnicas(restaurante.id, setFichasPorItem);
 
     return () => {
       unsub();
+    };
+  }, [restaurante?.id, precisaCardapio]);
+
+  // Sincroniza fichas técnicas do Chef apenas na aba de Cardápio
+  useEffect(() => {
+    if (!restaurante?.id || abaAtiva !== "cardapio") return;
+    const unsubFichas = escutarFichasTecnicas(restaurante.id, setFichasPorItem);
+    return () => {
       unsubFichas();
     };
-  }, [restaurante?.id]);
+  }, [restaurante?.id, abaAtiva]);
 
   // Pré-cache operacional leve das fotos otimizadas do cardápio ativo (/admin)
   useCacheMidiaOperacional(
     restaurante?.id,
     [
       restaurante?.configuracoes?.logoUrl,
-      restaurante?.configuracoes?.capaUrl,
       ...itensCardapio.map((i) => i.fotoUrl),
       ...Object.values(fichasPorItem).map((f) => f.fotoReferenciaUrl),
     ],
-    Boolean(restaurante?.id)
+    Boolean(restaurante?.id && precisaCardapio)
   );
 
   // Controle de Mesas do Salão (sincronizadas com Firestore conforme o limite do plano)
@@ -449,7 +414,10 @@ export function AdminDashboard({
   const [mesasKdsAtivas, setMesasKdsAtivas] = useState<number[]>([]);
 
   useEffect(() => {
-    if (!restaurante?.id) return;
+    if (!restaurante?.id || abaAtiva !== "monitor") {
+      setMesasKdsAtivas([]);
+      return;
+    }
     const qKds = query(
       collection(db, "restaurantes", restaurante.id, "kds_tickets"),
       where("status", "in", ["a_fazer", "em_preparo", "pronto"])
@@ -472,7 +440,7 @@ export function AdminDashboard({
       }
     );
     return () => unsub();
-  }, [restaurante?.id]);
+  }, [restaurante?.id, abaAtiva]);
 
   const [mesas, setMesas] = useState<MesaOperacional[]>(() => {
     const mapaLimpo: MesaOperacional[] = [];
@@ -485,110 +453,124 @@ export function AdminDashboard({
   const [mesaSelecionada, setMesaSelecionada] = useState<MesaOperacional | null>(null);
   const [modalMesaAberto, setModalMesaAberto] = useState(false);
 
-  // Escuta comandas reais do restaurante no Firestore para o Salão do Admin com tratamento de remoção em tempo real
+  // Escuta comandas ativas (arquivada == false) apenas quando o Monitor do Salão está ativo
   useEffect(() => {
-    const idBusca = restaurante?.id || restaurante?.slug;
-    if (!idBusca) return;
+    if (!restaurante?.id || abaAtiva !== "monitor") return;
 
-    const idsParaBuscar = Array.from(
-      new Set([restaurante?.id, restaurante?.slug].filter(Boolean) as string[])
-    );
-
-    const q = query(
-      collectionGroup(db, "comandas_abertas"),
-      where("restauranteId", "==", restaurante.id)
-    );
-
-    const unsub = onSnapshot(
-      q,
-      (snapshot) => {
-        const lista: Array<ComandaCliente & { refPath: string }> = [];
-        snapshot.docs.forEach((docSnap) => {
-          const data = docSnap.data() as ComandaCliente;
-          if ((data as any).arquivada === true) return;
-          lista.push({
-            ...data,
-            id: docSnap.id,
-            refPath: docSnap.ref.path,
-          });
-        });
-
-        setComandas(lista);
-
-        // Reconstrói as mesas com base nas comandas ativas e no limite do plano
-        const mapa = new Map<number, MesaOperacional>();
-        for (let i = 1; i <= maxMesas; i++) {
-          mapa.set(i, { numero: i, status: "livre", comandas: [] });
-        }
-
-        for (const c of lista) {
-          if ((c as any).arquivada === true) continue;
-          const numMesa = Number(c.mesa) || 1;
-          const mesaAtual = mapa.get(numMesa) || { numero: numMesa, status: "livre", comandas: [] };
-          const garcomChamadoAtivo = Boolean(c.chamadoGarcom?.ativo);
-
-          mesaAtual.comandas.push({
-            id: c.id,
-            nomeCliente: c.nomeCliente,
-            subtotal: c.subtotal || 0,
-            status: c.status,
-            metodoPagamento: c.metodoPagamento,
-            itens: [],
-            chamadoGarcom: c.chamadoGarcom,
-          });
-
-          if (garcomChamadoAtivo) {
-            mesaAtual.chamandoGarcom = true;
-          }
-
-          if (c.status === "conta_pedida") {
-            mesaAtual.status = "conta_pedida";
-          } else if (c.status === "pago") {
-            const todasPagas = mesaAtual.comandas.every((cmd) => cmd.status === "pago");
-            if (todasPagas && mesaAtual.status !== "conta_pedida") {
-              mesaAtual.status = "paga_ocupada";
-
-              // Registra o momento em que a conta foi paga a partir de atualizadoEm
-              const millisPago = parseDateToMillis(c.atualizadoEm);
-
-              if (millisPago) {
-                if (!mesaAtual.pagoEm || millisPago > mesaAtual.pagoEm) {
-                  mesaAtual.pagoEm = millisPago;
-                }
-              }
-
-              // Alerta Proativo de Upsell: verifica se já ultrapassou o tempo de tolerância
-              if (mesaAtual.pagoEm) {
-                const minutosPassados = (Date.now() - mesaAtual.pagoEm) / (1000 * 60);
-                if (minutosPassados >= TEMPO_TOLERANCIA_MINUTOS) {
-                  mesaAtual.alertaUpsell = true;
-                }
-              }
-            }
-          } else if (mesaAtual.status !== "conta_pedida" && mesaAtual.status !== "paga_ocupada") {
-            mesaAtual.status = "ocupada";
-          }
-
-          mapa.set(numMesa, mesaAtual);
-        }
-
-        const novasMesas = Array.from(mapa.values());
-        setMesas(novasMesas);
-
-        // Sincroniza a mesa selecionada se estiver aberta no modal
-        setMesaSelecionada((prevSelecionada) => {
-          if (!prevSelecionada) return null;
-          const mesaAtualizada = mapa.get(prevSelecionada.numero);
-          return mesaAtualizada || { numero: prevSelecionada.numero, status: "livre", comandas: [] };
-        });
-      },
-      (err) => {
-        console.warn("Listener de comandas do salão no Admin indisponível:", err);
-      }
-    );
+    const unsub = escutarComandasSalão(restaurante.id, (lista) => {
+      setComandas(lista);
+      const mapa = construirMapaMesasSalao(lista, maxMesas);
+      setMesas(Array.from(mapa.values()));
+      setMesaSelecionada((prevSelecionada) => {
+        if (!prevSelecionada) return null;
+        return mapa.get(prevSelecionada.numero) || {
+          numero: prevSelecionada.numero,
+          status: "livre",
+          comandas: [],
+        };
+      });
+    });
 
     return () => unsub();
-  }, [restaurante?.id, restaurante?.slug, maxMesas]);
+  }, [restaurante?.id, maxMesas, abaAtiva]);
+
+  // Agrupamento O(M) memoizado do cardápio por categoria (priorizando patrocinadas no topo)
+  const categoriasCardapioOrdenadas = useMemo(() => {
+    const porCategoria = new Map<string, MenuItem[]>();
+    const catsPatrocinadas = new Set<string>();
+
+    for (const item of itensCardapio) {
+      const cat = item.categoria || "Geral";
+      const lista = porCategoria.get(cat);
+      if (lista) lista.push(item);
+      else porCategoria.set(cat, [item]);
+
+      if (
+        item.origemPatrocinadorId ||
+        item.seloPatrocinador ||
+        (item as { posicaoFixaTopo?: boolean }).posicaoFixaTopo
+      ) {
+        catsPatrocinadas.add(cat);
+      }
+    }
+
+    const nomesOrdenados = [
+      ...Array.from(porCategoria.keys()).filter((c) => catsPatrocinadas.has(c)),
+      ...Array.from(porCategoria.keys()).filter((c) => !catsPatrocinadas.has(c)),
+    ];
+
+    return nomesOrdenados.map((catNome) => {
+      const itensOrdenados = (porCategoria.get(catNome) || []).slice().sort((a, b) => {
+        const aPat = Boolean(
+          a.origemPatrocinadorId ||
+            a.seloPatrocinador ||
+            (a as { posicaoFixaTopo?: boolean }).posicaoFixaTopo
+        );
+        const bPat = Boolean(
+          b.origemPatrocinadorId ||
+            b.seloPatrocinador ||
+            (b as { posicaoFixaTopo?: boolean }).posicaoFixaTopo
+        );
+        if (aPat && !bPat) return -1;
+        if (!aPat && bPat) return 1;
+        return (a.ordem ?? 0) - (b.ordem ?? 0);
+      });
+      return {
+        catNome,
+        itensDaCat: itensOrdenados,
+        temPatrocinadoNestaCat: catsPatrocinadas.has(catNome),
+      };
+    });
+  }, [itensCardapio]);
+
+  // Métricas memoizadas do Analytics (single-pass O(S + M) sem múltiplos sorts)
+  const analyticsResumo = useMemo(() => {
+    let totalFaturado = 0;
+    let totalClientes = 0;
+    const mapaMesas = new Map<number, { faturamento: number; vezesOcupada: number }>();
+    for (let i = 1; i <= maxMesas; i += 1) {
+      mapaMesas.set(i, { faturamento: 0, vezesOcupada: 0 });
+    }
+
+    for (const s of sessoesHistorico) {
+      const sub = Number(s.subtotalTotal) || 0;
+      totalFaturado += sub;
+      totalClientes += Number(s.quantidadePagantes) || 1;
+      const num = Number(s.mesa);
+      if (num && mapaMesas.has(num)) {
+        const atual = mapaMesas.get(num)!;
+        atual.faturamento += sub;
+        atual.vezesOcupada += 1;
+      }
+    }
+
+    const totalSessoes = sessoesHistorico.length;
+    const ticketMedio = totalSessoes > 0 ? totalFaturado / totalSessoes : 0;
+
+    const arrayMesas: Array<{ numero: number; faturamento: number; vezesOcupada: number }> = [];
+    let maxFaturamento = 1;
+    let maisOcupada: { numero: number; faturamento: number; vezesOcupada: number } | undefined;
+    let menosOcupada: { numero: number; faturamento: number; vezesOcupada: number } | undefined;
+
+    for (const [numero, dados] of mapaMesas.entries()) {
+      const item = { numero, faturamento: dados.faturamento, vezesOcupada: dados.vezesOcupada };
+      arrayMesas.push(item);
+      if (item.faturamento > maxFaturamento) maxFaturamento = item.faturamento;
+      if (!maisOcupada || item.vezesOcupada > maisOcupada.vezesOcupada) maisOcupada = item;
+      if (!menosOcupada || item.vezesOcupada < menosOcupada.vezesOcupada) menosOcupada = item;
+    }
+
+    return {
+      totalFaturado,
+      totalSessoes,
+      ticketMedio,
+      totalClientes,
+      arrayMesas,
+      maxFaturamento,
+      maisOcupada,
+      menosOcupada,
+    };
+  }, [sessoesHistorico, maxMesas]);
 
   const handleAbrirMesa = (num: number) => {
     const mesaEncontrada = mesas.find((m) => m.numero === num) || {
@@ -603,20 +585,9 @@ export function AdminDashboard({
   const handleMarcarComoPago = async (mesaNumero: number, clienteId: string): Promise<boolean> => {
     if (!restaurante?.id) return false;
     try {
-      // O estado visual só muda depois da confirmação transacional do backend.
+      // O backend (fecharComandaBackend) quita a comanda e registra atomicamente
+      // o lançamento imutável em movimentacoes_caixa na mesma transação.
       await marcarComandaPagaFirestore(restaurante.id, mesaNumero, clienteId);
-      const mesaAlvo = mesas.find((m) => m.numero === mesaNumero);
-      const comandaAlvo = mesaAlvo?.comandas.find((c) => c.id === clienteId);
-      const valorCentavos = paraCentavos(comandaAlvo?.subtotal || 0);
-      await registrarMovimentacaoFinanceira({
-        restauranteId: restaurante.id,
-        idempotencyKey: gerarIdempotencyKey(`pag_${mesaNumero}_${clienteId}`),
-        sessaoMesaId: clienteId,
-        mesa: mesaNumero,
-        tipo: "pagamento_total",
-        valorCentavos,
-        operadorUid: user?.uid || "admin",
-      }).catch((e) => console.warn("Aviso ledger:", e));
     } catch (err) {
       console.error("Falha ao confirmar pagamento da comanda:", err);
       alert(err instanceof Error ? err.message : "Não foi possível confirmar o pagamento.");
@@ -1743,33 +1714,7 @@ export function AdminDashboard({
                 </div>
 
                 {/* AGRUPAMENTO POR CATEGORIAS COM ORDENAÇÃO TÁTIL (Patrocinadas em 1º lugar) */}
-                {(() => {
-                  const todasCats = Array.from(new Set(itensCardapio.map((i) => i.categoria || "Geral")));
-                  const catsComPatrocinio = todasCats.filter((cat) =>
-                    itensCardapio.some(
-                      (i) =>
-                        (i.categoria || "Geral") === cat &&
-                        Boolean(i.origemPatrocinadorId || i.seloPatrocinador || (i as any).posicaoFixaTopo)
-                    )
-                  );
-                  const outrasCats = todasCats.filter((cat) => !catsComPatrocinio.includes(cat));
-                  const categoriasOrdenadas = [...catsComPatrocinio, ...outrasCats];
-
-                  return categoriasOrdenadas.map((catNome) => {
-                    const itensDaCat = itensCardapio
-                      .filter((i) => (i.categoria || "Geral") === catNome)
-                      .sort((a, b) => {
-                        const aPat = Boolean(a.origemPatrocinadorId || a.seloPatrocinador || (a as any).posicaoFixaTopo);
-                        const bPat = Boolean(b.origemPatrocinadorId || b.seloPatrocinador || (b as any).posicaoFixaTopo);
-                        if (aPat && !bPat) return -1;
-                        if (!aPat && bPat) return 1;
-                        return (a.ordem ?? 0) - (b.ordem ?? 0);
-                      });
-
-                    const temPatrocinadoNestaCat = itensDaCat.some(
-                      (i) => Boolean(i.origemPatrocinadorId || i.seloPatrocinador || (i as any).posicaoFixaTopo)
-                    );
-
+                {categoriasCardapioOrdenadas.map(({ catNome, itensDaCat, temPatrocinadoNestaCat }) => {
                     return (
                       <div key={catNome} className="space-y-2.5">
                         <div className="flex items-center gap-2 px-1">
@@ -1951,8 +1896,7 @@ export function AdminDashboard({
                         </div>
                       </div>
                     );
-                  });
-                })()}
+                  })}
               </div>
             )}
           </div>
@@ -2125,25 +2069,16 @@ export function AdminDashboard({
                           <span className="text-xs font-black text-neutral-950 block">Mesa {num}</span>
                           {mesa.status !== "livre" ? (
                             <div className="mt-1">
-                              {mesa.comandas.length === 1 ? (
-                                <ValorDinamicoMesa
-                                  restauranteId={restaurante?.id}
-                                  mesaSelecionada={num}
-                                  comandaId={mesa.comandas[0].id}
-                                  taxaServicoPercentual={restaurante?.configuracoes?.taxaServico ?? 10}
-                                />
-                              ) : (
-                                <span className="text-sm font-black text-rose-600 block leading-none">
-                                  {(() => {
-                                    const subTotal = mesa.comandas.reduce((acc, c) => acc + (c.subtotal || 0), 0);
-                                    const taxaPct = restaurante?.configuracoes?.taxaServico ?? 10;
-                                    return (subTotal + subTotal * (taxaPct / 100)).toLocaleString("pt-BR", {
-                                      style: "currency",
-                                      currency: "BRL",
-                                    });
-                                  })()}
-                                </span>
-                              )}
+                              <span className="text-sm font-black text-rose-600 block leading-none">
+                                {(() => {
+                                  const subTotal = mesa.comandas.reduce((acc, c) => acc + (c.subtotal || 0), 0);
+                                  const taxaPct = restaurante?.configuracoes?.taxaServico ?? 10;
+                                  return (subTotal + subTotal * (taxaPct / 100)).toLocaleString("pt-BR", {
+                                    style: "currency",
+                                    currency: "BRL",
+                                  });
+                                })()}
+                              </span>
                               <span className="text-[10px] text-neutral-500 flex items-center gap-1 mt-1 font-semibold">
                                 <Users className="w-3 h-3 text-neutral-500" />
                                 {qtdClientes} {qtdClientes === 1 ? "pessoa" : "pessoas"}
@@ -2275,10 +2210,7 @@ export function AdminDashboard({
                     ) : subAbaAnalytics === "geral" ? (
                       /* SUB-ABA 1: VISÃO GERAL BASEADA EM DADOS REAIS */
                       (() => {
-                        const totalFaturado = sessoesHistorico.reduce((acc, s) => acc + (Number(s.subtotalTotal) || 0), 0);
-                        const totalSessoes = sessoesHistorico.length;
-                        const ticketMedio = totalSessoes > 0 ? totalFaturado / totalSessoes : 0;
-                        const totalClientes = sessoesHistorico.reduce((acc, s) => acc + (Number(s.quantidadePagantes) || 1), 0);
+                        const { totalFaturado, totalSessoes, ticketMedio, totalClientes } = analyticsResumo;
 
                         return (
                           <div className="space-y-6">
@@ -2323,30 +2255,7 @@ export function AdminDashboard({
                     ) : (
                       /* SUB-ABA 2: LABORATÓRIO DE SALÃO (MAPA DE CALOR E DIAGNÓSTICO ESPACIAL) */
                       (() => {
-                        // Agrupa faturamento e frequência por mesa
-                        const mapaMesas = new Map<number, { faturamento: number; vezesOcupada: number }>();
-                        for (let i = 1; i <= maxMesas; i++) {
-                          mapaMesas.set(i, { faturamento: 0, vezesOcupada: 0 });
-                        }
-
-                        sessoesHistorico.forEach((s) => {
-                          const num = Number(s.mesa);
-                          if (num && mapaMesas.has(num)) {
-                            const atual = mapaMesas.get(num)!;
-                            atual.faturamento += Number(s.subtotalTotal) || 0;
-                            atual.vezesOcupada += 1;
-                          }
-                        });
-
-                        const arrayMesas = Array.from(mapaMesas.entries()).map(([numero, dados]) => ({
-                          numero,
-                          faturamento: dados.faturamento,
-                          vezesOcupada: dados.vezesOcupada,
-                        }));
-
-                        const maxFaturamento = Math.max(...arrayMesas.map((m) => m.faturamento), 1);
-                        const maisOcupada = [...arrayMesas].sort((a, b) => b.vezesOcupada - a.vezesOcupada)[0];
-                        const menosOcupada = [...arrayMesas].sort((a, b) => a.vezesOcupada - b.vezesOcupada)[0];
+                        const { arrayMesas, maxFaturamento, maisOcupada, menosOcupada } = analyticsResumo;
 
                         return (
                           <div className="space-y-4">

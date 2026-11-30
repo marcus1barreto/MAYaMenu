@@ -220,10 +220,10 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
   const handleConcluirConcessao = async (ajustes: { modoOperacao: ModoOperacao; slug: string }) => {
     try {
       if (restaurante) {
+        // Envia somente configuracoes.modoOperacao (slug é imutável no client pela regra do Firestore
+        // e atualizarRestaurante aplica dot-notation sem sobrescrever outras chaves de configuracoes).
         await atualizarRestaurante({
-          slug: ajustes.slug,
           configuracoes: {
-            ...restaurante.configuracoes,
             modoOperacao: ajustes.modoOperacao,
           },
         });

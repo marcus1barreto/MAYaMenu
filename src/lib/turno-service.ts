@@ -1,5 +1,6 @@
-import { db } from "@/lib/firebase";
-import { doc, updateDoc, onSnapshot, collection, query, where, serverTimestamp } from "firebase/firestore";
+import { db, functions } from "@/lib/firebase";
+import { doc, updateDoc, onSnapshot, serverTimestamp } from "firebase/firestore";
+import { httpsCallable } from "firebase/functions";
 
 export type StatusTurno = "fora_de_turno" | "em_servico" | "pausa";
 
@@ -82,34 +83,57 @@ export function escutarStatusTurno(
 }
 
 /**
- * Escuta todos os garçons atualmente em serviço ativo no restaurante
+ * Consulta os garçons atualmente em serviço ativo via Cloud Function segura (listarEquipePublica),
+ * mantendo a coleção privada `equipe` fechada contra leitura direta de PINs/crachás por outros garçons.
  */
 export function escutarGarconsEmServico(
   restauranteId: string,
   onUpdate: (garcons: Array<{ uid: string; nome: string; fotoUrl?: string }>) => void
 ): () => void {
   if (!restauranteId) return () => {};
-  const equipeCol = collection(db, "restaurantes", restauranteId, "equipe");
-  const q = query(equipeCol, where("role", "==", "garcom"), where("statusTurno", "==", "em_servico"));
+  let ativo = true;
 
-  return onSnapshot(
-    q,
-    (snap) => {
-      const lista: Array<{ uid: string; nome: string; fotoUrl?: string }> = [];
-      snap.forEach((d) => {
-        const item = d.data();
-        lista.push({
-          uid: d.id,
-          nome: item.nome || "Garçom",
-          fotoUrl: item.fotoUrl,
-        });
-      });
+  const listarEquipeFn = httpsCallable<
+    { restauranteId: string; role: "garcom" },
+    {
+      membros?: Array<{
+        uid?: string;
+        id?: string;
+        nome?: string;
+        fotoUrl?: string | null;
+        statusTurno?: StatusTurno;
+      }>;
+    }
+  >(functions, "listarEquipePublica");
+
+  const carregar = async () => {
+    try {
+      const res = await listarEquipeFn({ restauranteId, role: "garcom" });
+      if (!ativo) return;
+      const lista = (res.data?.membros || [])
+        .filter((m) => m.statusTurno === "em_servico")
+        .map((m) => ({
+          uid: String(m.uid || m.id || ""),
+          nome: m.nome || "Garçom",
+          fotoUrl: m.fotoUrl || undefined,
+        }))
+        .filter((m) => Boolean(m.uid));
       onUpdate(lista);
-    },
-    (err) => {
-      console.warn("Aviso ao escutar garçons em serviço:", err);
+    } catch (err) {
+      if (!ativo) return;
+      console.warn("Aviso ao consultar garçons em serviço:", err);
       onUpdate([]);
     }
-  );
+  };
+
+  void carregar();
+  const intervalo = setInterval(() => {
+    void carregar();
+  }, 30000);
+
+  return () => {
+    ativo = false;
+    clearInterval(intervalo);
+  };
 }
 

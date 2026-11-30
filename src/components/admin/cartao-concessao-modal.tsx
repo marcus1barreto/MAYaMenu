@@ -252,8 +252,9 @@ export function CartaoConcessaoModal({
                     <Input
                       type="text"
                       value={slug}
-                      onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                      className="bg-white border-neutral-300 text-neutral-900 rounded-xl h-9 text-xs"
+                      readOnly
+                      aria-readonly="true"
+                      className="bg-neutral-100 border-neutral-300 text-neutral-600 rounded-xl h-9 text-xs cursor-not-allowed"
                     />
                   </div>
                 </div>

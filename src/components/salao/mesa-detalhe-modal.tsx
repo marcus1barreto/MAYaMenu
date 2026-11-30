@@ -710,7 +710,7 @@ export function MesaDetalheModal({
                                       <Check className="w-3 h-3" />
                                       Entregue
                                     </span>
-                                  ) : (
+                                  ) : it.statusPedido === "pronto" ? (
                                     <Button
                                       type="button"
                                       size="sm"
@@ -724,6 +724,11 @@ export function MesaDetalheModal({
                                         "Entregue"
                                       )}
                                     </Button>
+                                  ) : (
+                                    <span className="text-[10px] text-amber-500 font-bold flex items-center gap-1">
+                                      <Clock className="w-3 h-3" />
+                                      Na cozinha
+                                    </span>
                                   )
                                 )}
                               </div>

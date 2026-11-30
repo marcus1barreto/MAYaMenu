@@ -46,6 +46,8 @@ interface MinhaComandaModalProps {
   pedindoConta?: boolean;
   contaPedidaSucesso?: boolean;
   taxaServicoPercentual?: number;
+  taxaServicoAtivaExterna?: boolean;
+  pedidosExternos?: PedidoRodada[];
   pixConfig?: PixConfig;
   restauranteNome?: string;
 }
@@ -62,12 +64,14 @@ export function MinhaComandaModal({
   pedindoConta = false,
   contaPedidaSucesso = false,
   taxaServicoPercentual,
+  taxaServicoAtivaExterna,
+  pedidosExternos,
   pixConfig,
   restauranteNome,
 }: MinhaComandaModalProps) {
-  const [pedidos, setPedidos] = useState<PedidoRodada[]>([]);
+  const [pedidosInternos, setPedidosInternos] = useState<PedidoRodada[]>([]);
   const [totalOutrasComandas, setTotalOutrasComandas] = useState<number>(0);
-  const [taxaServicoAtiva, setTaxaServicoAtiva] = useState<boolean>(true);
+  const [taxaServicoAtivaInterna, setTaxaServicoAtivaInterna] = useState<boolean>(true);
   const [carregando, setCarregando] = useState(true);
   const [pedindoMesaToda, setPedindoMesaToda] = useState(false);
   const [mesaTodaPedidaSucesso, setMesaTodaPedidaSucesso] = useState(false);
@@ -76,8 +80,21 @@ export function MinhaComandaModal({
   const [abaPagamento, setAbaPagamento] = useState<"extrato" | "pix">("extrato");
   const [copiadoPix, setCopiadoPix] = useState(false);
 
+  const usarPedidosExternos = pedidosExternos !== undefined;
+  const pedidos = usarPedidosExternos ? pedidosExternos : pedidosInternos;
+  const taxaServicoAtiva =
+    typeof taxaServicoAtivaExterna === "boolean"
+      ? taxaServicoAtivaExterna
+      : taxaServicoAtivaInterna;
+
   useEffect(() => {
     if (!isOpen || !restauranteId) return;
+
+    if (usarPedidosExternos) {
+      if (clienteUidProp) setClienteUid(clienteUidProp);
+      setCarregando(false);
+      return;
+    }
 
     let cancelado = false;
     let unsub: (() => void) | null = null;
@@ -86,7 +103,7 @@ export function MinhaComandaModal({
     const obterUid = async () => {
       if (clienteUidProp) return clienteUidProp;
       const user = await ensureClienteAnonimo();
-      return (user as any)?.uid || String(user);
+      return (user as { uid?: string })?.uid || String(user);
     };
 
     obterUid()
@@ -95,7 +112,7 @@ export function MinhaComandaModal({
         setClienteUid(uid);
         unsub = escutarPedidosCliente(restauranteId, mesaNumero, uid, (lista) => {
           if (cancelado) return;
-          setPedidos(lista);
+          setPedidosInternos(lista);
           setCarregando(false);
         });
       })
@@ -109,12 +126,13 @@ export function MinhaComandaModal({
       cancelado = true;
       if (unsub) unsub();
     };
-  }, [isOpen, restauranteId, mesaNumero, clienteUidProp]);
+  }, [isOpen, restauranteId, mesaNumero, clienteUidProp, usarPedidosExternos]);
 
   // Escuta apenas o documento da própria comanda do cliente (alinhado com firestore.rules)
-  // para refletir imediatamente a flag taxaServicoAtiva no extrato e no QR Code Pix.
+  // quando o componente pai ainda não fornecer taxaServicoAtivaExterna.
   useEffect(() => {
     if (!isOpen || !restauranteId || !clienteUid) return;
+    if (typeof taxaServicoAtivaExterna === "boolean") return;
 
     try {
       const comandaRef = doc(
@@ -132,7 +150,7 @@ export function MinhaComandaModal({
         (snap) => {
           const data = snap.exists() ? snap.data() : null;
           setTotalOutrasComandas(0);
-          setTaxaServicoAtiva(data?.taxaServicoAtiva !== false);
+          setTaxaServicoAtivaInterna(data?.taxaServicoAtiva !== false);
         },
         (err) => {
           console.warn("Aviso ao escutar status da comanda do cliente:", err);
@@ -143,7 +161,7 @@ export function MinhaComandaModal({
     } catch (e) {
       console.warn("Falha ao inicializar listener da comanda do cliente:", e);
     }
-  }, [isOpen, restauranteId, mesaNumero, clienteUid]);
+  }, [isOpen, restauranteId, mesaNumero, clienteUid, taxaServicoAtivaExterna]);
 
   // Cálculos consolidados via helper central
   const totalConfirmado = somarPedidosAtivos(pedidos);

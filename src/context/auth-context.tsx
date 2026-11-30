@@ -10,7 +10,7 @@ import {
   onIdTokenChanged,
   type User,
 } from "firebase/auth";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, updateDoc } from "firebase/firestore";
 import type { Restaurante } from "@/types";
 import { RESTAURANTE_DEMO } from "@/lib/mock-data";
 import { sincronizarCookieSessao } from "@/lib/superadmin-auth";
@@ -31,6 +31,10 @@ function extrairRoleDasClaims(claims: Record<string, unknown>): RoleUsuario {
   return claims.superadmin === true ? "superadmin" : null;
 }
 
+type AtualizacaoRestaurante = Omit<Partial<Restaurante>, "configuracoes"> & {
+  configuracoes?: Partial<Restaurante["configuracoes"]>;
+};
+
 interface AuthContextType {
   user: User | null;
   restaurante: Restaurante | null;
@@ -50,7 +54,7 @@ interface AuthContextType {
     }
   ) => Promise<void>;
   logout: () => Promise<void>;
-  atualizarRestaurante: (dados: Partial<Restaurante>) => Promise<void>;
+  atualizarRestaurante: (dados: AtualizacaoRestaurante) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -63,12 +67,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Monitora estado do Auth e escuta o documento do restaurante em tempo real
   useEffect(() => {
+    let montado = true;
+    let requisicaoSeq = 0;
     let unsubRestaurante: (() => void) | null = null;
+
+    const desconectarRestaurante = () => {
+      if (unsubRestaurante) {
+        unsubRestaurante();
+        unsubRestaurante = null;
+      }
+    };
 
     // Sincroniza apenas contas autenticadas não-anônimas com o cookie HttpOnly '__session' via /api/auth/session
     const unsubIdToken = onIdTokenChanged(auth, async (currentUser) => {
+      if (!montado) return;
       if (currentUser && !currentUser.isAnonymous) {
         const tokenResult = await currentUser.getIdTokenResult();
+        if (!montado) return;
         setRole(extrairRoleDasClaims(tokenResult.claims));
         void sincronizarCookieSessao(tokenResult.token);
       } else {
@@ -77,34 +92,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
+      const seqAtual = ++requisicaoSeq;
+      if (!montado) return;
       setUser(currentUser);
-
-      if (unsubRestaurante) {
-        unsubRestaurante();
-        unsubRestaurante = null;
-      }
+      desconectarRestaurante();
 
       if (currentUser && !currentUser.isAnonymous) {
         try {
-          const { onSnapshot } = await import("firebase/firestore");
-          
           // Inspeciona claims do token (role e restauranteId para colaboradores da equipe)
           let targetRestId = currentUser.uid;
           try {
             const tokenResult = await currentUser.getIdTokenResult();
+            if (!montado || seqAtual !== requisicaoSeq) return;
             setRole(extrairRoleDasClaims(tokenResult.claims));
             if (tokenResult.claims.restauranteId) {
               targetRestId = tokenResult.claims.restauranteId as string;
             }
           } catch (e) {
+            if (!montado || seqAtual !== requisicaoSeq) return;
             console.warn("Não foi possível inspecionar claims do token:", e);
           }
 
+          if (!montado || seqAtual !== requisicaoSeq) return;
           const restRef = doc(db, "restaurantes", targetRestId);
 
           unsubRestaurante = onSnapshot(
             restRef,
-            async (snap) => {
+            (snap) => {
+              if (!montado || seqAtual !== requisicaoSeq) return;
               if (snap.exists()) {
                 setRestaurante({ id: snap.id, ...snap.data() } as Restaurante);
                 setCarregando(false);
@@ -118,6 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
             },
             (err) => {
+              if (!montado || seqAtual !== requisicaoSeq) return;
               console.warn("Falha no listener do restaurante (usando cache local):", err);
               const restLocalSalvo = localStorage.getItem(`mayamenu_rest_${currentUser.uid}`);
               setRestaurante(restLocalSalvo ? JSON.parse(restLocalSalvo) : null);
@@ -125,6 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
           );
         } catch {
+          if (!montado || seqAtual !== requisicaoSeq) return;
           const restLocalSalvo = localStorage.getItem(`mayamenu_rest_${currentUser.uid}`);
           setRestaurante(restLocalSalvo ? JSON.parse(restLocalSalvo) : null);
           setCarregando(false);
@@ -150,9 +167,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => {
+      montado = false;
+      requisicaoSeq += 1;
       unsubIdToken();
       unsubAuth();
-      if (unsubRestaurante) unsubRestaurante();
+      desconectarRestaurante();
     };
   }, []);
 
@@ -316,7 +335,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setRestaurante(null);
   };
 
-  const atualizarRestaurante = async (dados: Partial<Restaurante>) => {
+  const atualizarRestaurante = async (dados: AtualizacaoRestaurante) => {
     if (!restaurante) throw new Error("Restaurante não carregado; alteração não enviada.");
     const restRef = doc(db, "restaurantes", restaurante.id);
     const patch: Record<string, unknown> = { ...dados };

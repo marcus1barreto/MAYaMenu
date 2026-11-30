@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Clock, CheckCircle, ChefHat, Sparkles, AlertTriangle, ArrowRight, Printer, Check, Volume2, VolumeX, BookOpen } from "lucide-react";
 import { db } from "@/lib/firebase";
-import { collectionGroup, query, where, onSnapshot } from "firebase/firestore";
+import { collectionGroup, query, where, onSnapshot, type QuerySnapshot, type DocumentData } from "firebase/firestore";
 import { escutarCardapio, escutarPedidosKds, atualizarStatusPedido, atenderGarcomFirestore } from "@/lib/restaurante-service";
 import { escutarFichasTecnicas } from "@/lib/fichas-tecnicas-service";
 import { FichaTecnicaConsultaModal } from "@/components/cozinha/ficha-tecnica-modal";
@@ -204,28 +204,47 @@ export function KdsView({
 
   useEffect(() => {
     if (!restauranteId || isSandbox) return;
-    const q = query(
+    let ativo = true;
+    let unsubAtual: (() => void) | null = null;
+
+    const aplicarSnapshot = (snap: QuerySnapshot<DocumentData>) => {
+      if (!ativo) return;
+      const ativos = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Partial<ComandaCliente> & { arquivada?: boolean }) }))
+        .filter((c) => c.arquivada !== true && c.chamadoGarcom?.ativo === true)
+        .map((c) => ({
+          id: c.id,
+          mesa: c.mesa ?? "?",
+          nomeCliente: c.nomeCliente?.trim() || undefined,
+        }));
+      setChamadosAtendimento(ativos);
+    };
+
+    const qFiltrada = query(
       collectionGroup(db, "comandas_abertas"),
-      where("restauranteId", "==", restauranteId)
+      where("restauranteId", "==", restauranteId),
+      where("chamadoGarcom.ativo", "==", true)
     );
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const ativos = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Partial<ComandaCliente>) }))
-          .filter((c) => c.chamadoGarcom?.ativo === true)
-          .map((c) => ({
-            id: c.id,
-            mesa: c.mesa ?? "?",
-            nomeCliente: c.nomeCliente?.trim() || undefined,
-          }));
-        setChamadosAtendimento(ativos);
-      },
-      () => {
-        // Silencia erro de listener caso sessão ainda esteja autenticando
+
+    unsubAtual = onSnapshot(qFiltrada, aplicarSnapshot, (err) => {
+      if ((err as { code?: string })?.code === "failed-precondition" && ativo) {
+        const qFallback = query(
+          collectionGroup(db, "comandas_abertas"),
+          where("restauranteId", "==", restauranteId)
+        );
+        unsubAtual = onSnapshot(qFallback, aplicarSnapshot, () => {
+          // Silencia erro caso sessão ainda esteja autenticando
+        });
       }
-    );
-    return () => unsub();
+    });
+
+    return () => {
+      ativo = false;
+      if (unsubAtual) {
+        unsubAtual();
+        unsubAtual = null;
+      }
+    };
   }, [restauranteId, isSandbox]);
 
   // Ação essencial da cozinha: "MARCHAR" (Muda de A Fazer -> Pronto)

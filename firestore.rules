@@ -78,12 +78,13 @@ service cloud.firestore {
     }
 
     // Transições operacionais válidas para Pedidos e Tickets KDS
-    // 'entregue' e 'cancelado' são estados finais na regra do cliente/equipe.
+    // Cancelamentos devem ocorrer exclusivamente via cancelarPedidoBackend (Admin SDK)
+    // para sincronizar KDS e recalcular o subtotal da comanda atomicamente.
     function isValidOperationalTransition(antes, depois) {
       return depois == antes
-        || (antes == 'a_fazer' && depois in ['em_preparo', 'pronto', 'cancelado'])
-        || (antes == 'em_preparo' && depois in ['pronto', 'cancelado'])
-        || (antes == 'pronto' && depois in ['entregue', 'cancelado']);
+        || (antes == 'a_fazer' && depois in ['em_preparo', 'pronto'])
+        || (antes == 'em_preparo' && depois == 'pronto')
+        || (antes == 'pronto' && depois == 'entregue');
     }
 
     // ─────────────────────────── Coleções Raiz de Controle ───────────────────────────
@@ -314,14 +315,10 @@ service cloud.firestore {
 
       // Mesas e Salão: Leitura restrita à equipe operacional ou SuperAdmin (elimina leitura pública desnecessária)
       // Campos de credencial QR (qrCredencialHash, qrVersao, qrCredencial) são protegidos contra escrita direta
-      // Livro-razão financeiro imutável (append-only)
+      // Livro-razão financeiro imutável (append-only): gravação exclusiva do backend (fecharComandaBackend)
       match /movimentacoes_caixa/{movId} {
         allow read: if isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin();
-        allow create: if (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin())
-          && request.resource.data.valorCentavos is int
-          && request.resource.data.valorCentavos >= 0
-          && request.resource.data.idempotencyKey == movId;
-        allow update, delete: if false;
+        allow create, update, delete: if false;
       }
 
       match /mesas/{numeroMesa} {
@@ -519,10 +516,14 @@ service cloud.firestore {
     // Chamados assíncronos do Assistente / Falar com Especialista
     match /chamados_suporte/{chamadoId} {
       allow read, update, delete: if isSuperAdmin();
-      allow create: if false; // Criação exclusiva via Cloud Function enviarContatoEspecialista
+      allow create: if false; // Criação exclusiva via /api/help/ticket (Admin SDK)
     }
 
     match /_contato_rate_limits/{docId} {
+      allow read, write: if false;
+    }
+
+    match /_contato_email_confirm_limits/{docId} {
       allow read, write: if false;
     }
 

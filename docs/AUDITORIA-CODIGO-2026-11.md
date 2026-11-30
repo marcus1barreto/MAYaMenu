@@ -3,7 +3,7 @@
 - **Repositório:** `marcus1barreto/MAYaMenu` (HEAD `a7d2ceb`)
 - **Stack:** Next.js 16 App Router, React 19, TypeScript `strict: true`, Tailwind CSS, Firebase Blaze (`mayaranas-8ad9f` / Firestore `mayamenu-bd`), Azure DI / Microsoft Foundry (`gpt-4.1-mini`) / ACS Email
 - **Data da Auditoria:** 29 de novembro de 2026
-- **Modo:** `READ_AND_REPORT_FIRST` → **Onda 1 completa (baixo + alto risco) aplicada em 29/11/2026** (UI/CSS e `apphosting.yaml` preservados)
+- **Modo:** `READ_AND_REPORT_FIRST` → **Ondas 1 e 2 concluídas em 29/11/2026** (UI/CSS/fontes preservados)
 
 ---
 
@@ -24,6 +24,30 @@
 | **P1-08** | ✅ Resolvido | `firestore.rules` permite a `isCozinha` atualizar apenas `['chamadoGarcom', 'atualizadoEm']` com `chamadoGarcom.ativo == false`; botão "Atender" em `kds-view.tsx` protegido com `try/catch`. | Deploy `firestore:rules` + rollout App Hosting. |
 | **P1-10** | ✅ Resolvido | Helpers compartilhados `getPinUnlockedKey`, `getColaboradorSessionKey` e `limparSessaoPinSetor` em `src/lib/qr-acesso-setor.ts`, unificados em `PinLockGuard` e `GarcomView` (corrigindo "Bloquear Terminal"). | Rollout App Hosting. |
 | **P1-12** | ✅ Resolvido | `setup-mesas.tsx` usa `deleteField()`, `mesas-service.ts` aceita `WithFieldValue<Partial<ConfigMesa>>` e filtra `undefined`, e `licenca-service.ts` omite `expiracaoEm` quando indefinida. | Rollout App Hosting. |
+
+---
+
+## Registro de Resoluções — Onda 2 (Aplicado em 29/11/2026)
+
+| ID | Status | Resumo do que foi aplicado | Observação / Deploy necessário |
+| :--- | :---: | :--- | :--- |
+| **P0-07** | ✅ Resolvido | `GarcomView` migrado de `collectionGroup("pedidos")` sem filtro para `collection(db, "restaurantes", idBusca, "kds_tickets")` com `where("status", "==", "pronto")` (eliminando varredura histórica e sincronizando `kds_tickets` + `pedidos` na entrega). | Rollout App Hosting. |
+| **P0-08** | ✅ Resolvido | `arquivada: false` gravado em todas as criações/reaberturas/atualizações de `comandas_abertas` (`criarPedidoCliente`, `lancarPedidoGarcom`, `chamarGarcomBackend`, `transferirMesaCliente`). `escutarComandasSalão` filtra por `where("arquivada", "==", false)` e `KdsView` filtra por `where("chamadoGarcom.ativo", "==", true)` (ambos com fallback seguro durante criação de índice). Índices compostos adicionados em `firestore.indexes.json`. | Deploy `firestore:indexes` + `functions` + rollout App Hosting. |
+| **P1-03** | ✅ Resolvido | Removida callable legada `enviarContatoEspecialista` de `functions/index.js` e `NTFY_CONTATO_URL` de `functions/.env.mayaranas-8ad9f`; `firestore.rules` atualizado (`chamados_suporte` + `_contato_email_confirm_limits`) e `tests/especialista-contato.test.js` migrado para validar o funil oficial `/api/help/ticket` + ACS Email. | Deploy `firestore:rules` + `functions` (com remoção da função legada). |
+| **P1-04** | ✅ Resolvido | Removidos bindings ociosos `MERCADO_PAGO_ACCESS_TOKEN` e `NEXT_PUBLIC_MERCADO_PAGO_PUBLIC_KEY` de `apphosting.yaml`, `.env.example` e `.github/workflows/security-validation.yml` (mantidos exclusivamente no Secret Manager das Cloud Functions). | Rollout App Hosting. |
+| **P1-07** | ✅ Resolvido | `handleConcluirConcessao` (`admin-login-form.tsx`) envia apenas `{ configuracoes: { modoOperacao } }` (sem `slug` nem spread indevido); campo `/r/` em `cartao-concessao-modal.tsx` travado como `readOnly`. | Rollout App Hosting. |
+| **P1-09** | ✅ Resolvido | `MesaDetalheModal` exibe botão `"Entregue"` somente quando `statusPedido === "pronto"`; `atualizarStatusPedido` sincroniza `pedidos/{id}` + `kds_tickets/{id}` atomicamente em `writeBatch`; `'cancelado'` removido de `isValidOperationalTransition` em `firestore.rules` e movido para nova callable transacional `cancelarPedidoBackend` (`executarCancelarPedido`) que atualiza KDS e recalcula `comanda.subtotal`. | Deploy `firestore:rules` + `functions` + rollout App Hosting. |
+| **P1-11** | ✅ Resolvido | `listarEquipePublica` (`functions/index.js`) agora inclui `statusTurno` minimizado (`em_servico`/`pausa`/`fora_de_turno`), e `escutarGarconsEmServico` (`turno-service.ts`) consulta a callable em vez de abrir `onSnapshot` negado na coleção privada `equipe`. | Deploy `functions` + rollout App Hosting. |
+| **P1-13** | ✅ Resolvido | Removido o `useEffect` client-side de varredura global em `restaurantes` e `updateDoc` em `lotes_licencas` de `b2b-restaurantes-view.tsx`; status tipado sem `(rest as any)`. | Rollout App Hosting. |
+| **P1-14** | ✅ Resolvido | Reabertura de comanda encerrada/arquivada em `executarCriacaoPedidoCliente` e `executarLancamentoPedidoGarcom` zera `subtotalAtualCentavos = 0`, grava `arquivada: false` e remove `pedidos` residuais da visita anterior dentro da mesma transação. | Deploy `functions`. |
+| **P1-15** | ✅ Resolvido | `executarFecharComanda` grava atomicamente o lançamento imutável em `movimentacoes_caixa/{movId}` (subtotal autoritativo + taxa de serviço em centavos); removida gravação paralela no cliente em `admin-dashboard.tsx` e travado `allow create, update, delete: if false` em `firestore.rules`. | Deploy `firestore:rules` + `functions` + rollout App Hosting. |
+| **P1-16** | ✅ Resolvido | Adicionado rate-limit por UID (`limitarConfirmacaoPagamentoPro`) em `executarConfirmarPagamentoProBackend` e impedido envenenamento de `attempt.status` para `'review_required'` quando o cliente envia `paymentId` com `external_reference !== attemptId`. | Deploy `functions`. |
+| **P1-17** | ✅ Resolvido | `hashPin`/`verifyPin` migrados para `crypto.scrypt` assíncrono (`util.promisify`); removida deleção de `ipRateLimitRef` em caso de sucesso (`loginComPin`, `loginComQrSetor`, `autenticarPatrocinador`); fechada janela TOCTOU em `executarValidarCodigoAtivacaoComRateLimit` com revalidação atômica de bloqueio na transação 2. | Deploy `functions`. |
+| **P1-18** | ✅ Resolvido | Em `menu-ai-importer.ts` e `/api/admin/menu/import-ai/route.ts`: validada origem HTTPS de `operationLocation === analyzeUrl.origin` (anti-SSRF), adicionados timeouts (`AbortSignal.timeout` 15s/30s), teto de `60.000` chars em `markdownOcr`, validação de magic bytes (JPG/PNG/WEBP/PDF), bloqueio para tenant `suspenso` ou `modulos.importadorIa === false`, e erros upstream sanitizados (`ErroImportacaoMenuIA`, 422 para OCR ilegível). | Rollout App Hosting. |
+| **P1-19** | ✅ Resolvido | Adicionados headers globais de segurança em `next.config.ts` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Strict-Transport-Security`, `Permissions-Policy` com `camera=(self)` para leitores QR, e `Content-Security-Policy` homologada para Firebase/Serwist/Next.js). | Rollout App Hosting. |
+| **P1-20** | ✅ Resolvido | Removido `<ValorDinamicoMesa />` (fan-out por mesa) em `admin-dashboard.tsx`; escopados listeners de `AdminDashboard` por aba/modo (`analytics`, `cardapio`, `monitor`); corrigida guarda `montado`/`requisicaoSeq` + import estático `onSnapshot` em `auth-context.tsx`; `MenuView` repassa `pedidosExternos` e `taxaServicoAtivaExterna` ao `MinhaComandaModal` eliminando listeners duplicados. | Rollout App Hosting. |
+| **P1-21** | ✅ Resolvido | `SuperadminDiagnostico` migrado para 1 consulta `collectionGroup` + `getCountFromServer` + `writeBatch` em lotes; `alternarStatusLoteMesas` (`mesas-service.ts`) usa 1 `getDocs` + `writeBatch`; `executarLiberarMesa` paraleliza leituras com `Promise.all`; `executarProcessarSelloutOutbox` processa em lotes de concorrência `10` e limita `restaurantesContabilizados` a `1000` (com contador `totalRestaurantesContabilizados`). | Deploy `functions` + rollout App Hosting. |
+| **P1-22** | ✅ Resolvido | Extraídos módulos compartilhados `src/lib/azure-foundry-client.ts` (desduplicando Foundry entre Importador IA e Help IA) e `src/lib/salao-operacao.ts` (`construirMapaMesasSalao` entre Admin e Garçom); `useMemo` + agrupamento O(M) em `MenuView`, `AdminDashboard` (cardápio + analytics single-pass sem double-sort) e `GarcomView` (`mesasOfflineSet` O(1)); corrigido `setInterval` (`[cooldownAtivo]`) em `MenuView` e removidos efeitos colaterais de updaters de estado em `GarcomView`. | Rollout App Hosting. |
 
 ---
 
@@ -142,7 +166,7 @@
 
 1. **Onda 1 — Correções Críticas de Produção & Segurança (✅ Concluída em 29/11/2026):**
    - `P0-01`..`P0-06` (`permitirPagamentoAntecipado`, `transferirMesaCliente`, `storage.rules` bloqueando anônimos, IP confiável + anti-relay em `/api/help/*`, Session Cookie `HttpOnly` + proteção `SuperAdminHelpView`, UID sintético revogável para QR `admin`) e `P1-01`/`P1-02`/`P1-05`/`P1-06`/`P1-08`/`P1-10`/`P1-12`.
-2. **Onda 2 — Escala Firestore, Segurança Avançada e Resiliência (P0-07..08 + P1 restantes):**
-   - `P0-07`/`P0-08` (índices + filtros nos `collectionGroup` de `pedidos`/`comandas_abertas`), `P1-03`, `P1-04`, `P1-07`, `P1-09`, `P1-11`, `P1-13`..`P1-22` (reabertura de comandas, ledger atômico no backend, Mercado Pago `review_required`, TOCTOU, SSRF/timeouts do importador IA, leaks de `onSnapshot`, `useMemo` e desduplicação Foundry/Salão).
+2. **Onda 2 — Escala Firestore, Segurança Avançada e Resiliência (✅ Concluída em 29/11/2026):**
+   - `P0-07`/`P0-08` (índices + filtros nos `collectionGroup` de `comandas_abertas` e `kds_tickets` pronto), `P1-03`, `P1-04`, `P1-07`, `P1-09`, `P1-11`, `P1-13`..`P1-22` (reabertura de comandas, ledger atômico no backend, Mercado Pago `review_required`, TOCTOU, SSRF/timeouts do importador IA, CSP/headers HTTP, leaks de `onSnapshot`, `useMemo` e desduplicação Foundry/Salão).
 3. **Onda 3 — Higienização Determinística (P2/P3 de baixo risco):**
    - Remoção de arquivos/exports órfãos, rotas redundantes, `capa-padrao.webp`, `tsconfig.json` `exclude: ["docs"]`, imports não utilizados, `formatarMoedaBRL` e limpeza do `enviarContatoEspecialista` legado.

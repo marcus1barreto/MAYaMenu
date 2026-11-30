@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import type { MenuItem, Restaurante, ComandaCliente } from "@/types";
+import type { MenuItem, Restaurante, ComandaCliente, PedidoRodada } from "@/types";
 import { useCart } from "@/context/cart-context";
 import { ItemModal } from "./item-modal";
 import { CartDrawer } from "./cart-drawer";
@@ -125,6 +125,7 @@ export function MenuView({
   const [sessaoFinalizada, setSessaoFinalizada] = useState(false);
   const [subtotalComandaBanco, setSubtotalComandaBanco] = useState(0);
   const [subtotalComprovante, setSubtotalComprovante] = useState(0);
+  const [pedidosCliente, setPedidosCliente] = useState<PedidoRodada[]>([]);
   const [taxaComandaAtiva, setTaxaComandaAtiva] = useState(true);
   const [busca, setBusca] = useState("");
   const [pedindoConta, setPedindoConta] = useState(false);
@@ -141,22 +142,25 @@ export function MenuView({
     }
   }, []);
 
-  // Categorias únicas disponíveis no cardápio, com prioridade para categorias que possuem itens patrocinados
-  const todasCategoriasUnicas = Array.from(new Set(cardapio.map((i) => i.categoria || "Geral")));
-  const categoriasComPatrocinio = todasCategoriasUnicas.filter((cat) =>
-    cardapio.some(
-      (i) =>
-        (i.categoria || "Geral") === cat &&
-        Boolean(i.origemPatrocinadorId || i.seloPatrocinador || (i as any).posicaoFixaTopo)
-    )
-  );
-  const outrasCategorias = todasCategoriasUnicas.filter((cat) => !categoriasComPatrocinio.includes(cat));
-
-  const categorias = [
-    "Todas",
-    ...categoriasComPatrocinio,
-    ...outrasCategorias,
-  ];
+  // Categorias únicas disponíveis no cardápio em O(M), priorizando categorias com itens patrocinados
+  const categorias = useMemo(() => {
+    const todasCats = new Set<string>();
+    const catsPatrocinadas = new Set<string>();
+    for (const item of cardapio) {
+      const cat = item.categoria || "Geral";
+      todasCats.add(cat);
+      if (item.origemPatrocinadorId || item.seloPatrocinador || (item as { posicaoFixaTopo?: boolean }).posicaoFixaTopo) {
+        catsPatrocinadas.add(cat);
+      }
+    }
+    const comPatrocinio: string[] = [];
+    const semPatrocinio: string[] = [];
+    for (const cat of todasCats) {
+      if (catsPatrocinadas.has(cat)) comPatrocinio.push(cat);
+      else semPatrocinio.push(cat);
+    }
+    return ["Todas", ...comPatrocinio, ...semPatrocinio];
+  }, [cardapio]);
 
   const versaoCardapioRef = useRef<string | null>(restauranteInicial?.cardapioAtualizadoEm ?? null);
 
@@ -342,12 +346,13 @@ export function MenuView({
       }
     );
 
-    // 2. Escuta pedidos reais para subtotal exato e dinâmico na barra flutuante e comprovante
+    // 2. Escuta pedidos reais para subtotal exato e dinâmico na barra flutuante, extrato e comprovante
     unsubPedidos = escutarPedidosCliente(
       restaurante.id,
       numeroMesa,
       uid,
       (lista) => {
+        setPedidosCliente(lista);
         let totalAtivo = 0;
         let totalSessao = 0;
         lista.forEach((p) => {
@@ -374,13 +379,13 @@ export function MenuView({
 
 
 
-  // Monitora o cooldown anti-flooding de 120s
+  // Monitora o cooldown anti-flooding de 120s sem recriar o interval a cada segundo
+  const cooldownAtivo = segundosCooldown > 0;
   useEffect(() => {
-    if (segundosCooldown <= 0) return;
+    if (!cooldownAtivo) return;
     const timer = setInterval(() => {
       setSegundosCooldown((prev) => {
         if (prev <= 1) {
-          clearInterval(timer);
           setGarcomChamadoSucesso(false);
           return 0;
         }
@@ -388,7 +393,7 @@ export function MenuView({
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [segundosCooldown]);
+  }, [cooldownAtivo]);
 
   const corPrimaria = restaurante.configuracoes?.corPrimaria || "#E11D48";
   const capaUrl = restaurante.configuracoes?.capaUrl || "/images/capa-padrao.webp";
@@ -490,31 +495,33 @@ export function MenuView({
     }
   };
 
-  const itensFiltrados = cardapio
-    .filter((item) => {
-      if (!item.ativo) return false;
-      if (categoriaAtiva !== "Todas" && (item.categoria || "Geral") !== categoriaAtiva) return false;
-      if (!busca.trim()) return true;
-      const b = busca.toLowerCase();
-      return (
-        item.nome.toLowerCase().includes(b) ||
-        item.descricao.toLowerCase().includes(b)
-      );
-    })
-    .sort((a, b) => {
-      // Prioridade máxima: itens patrocinados sempre no topo geral e no topo de suas categorias
-      const aPat = Boolean(a.origemPatrocinadorId || a.seloPatrocinador || (a as any).posicaoFixaTopo);
-      const bPat = Boolean(b.origemPatrocinadorId || b.seloPatrocinador || (b as any).posicaoFixaTopo);
+  const itensFiltrados = useMemo(() => {
+    const buscaNorm = busca.trim().toLowerCase();
+    return cardapio
+      .filter((item) => {
+        if (!item.ativo) return false;
+        if (categoriaAtiva !== "Todas" && (item.categoria || "Geral") !== categoriaAtiva) return false;
+        if (!buscaNorm) return true;
+        return (
+          item.nome.toLowerCase().includes(buscaNorm) ||
+          item.descricao.toLowerCase().includes(buscaNorm)
+        );
+      })
+      .sort((a, b) => {
+        // Prioridade máxima: itens patrocinados sempre no topo geral e no topo de suas categorias
+        const aPat = Boolean(a.origemPatrocinadorId || a.seloPatrocinador || (a as { posicaoFixaTopo?: boolean }).posicaoFixaTopo);
+        const bPat = Boolean(b.origemPatrocinadorId || b.seloPatrocinador || (b as { posicaoFixaTopo?: boolean }).posicaoFixaTopo);
 
-      if (aPat && !bPat) return -1;
-      if (!aPat && bPat) return 1;
+        if (aPat && !bPat) return -1;
+        if (!aPat && bPat) return 1;
 
-      const ordemA = a.ordem !== undefined ? a.ordem : 9999;
-      const ordemB = b.ordem !== undefined ? b.ordem : 9999;
-      if (ordemA !== ordemB) return ordemA - ordemB;
+        const ordemA = a.ordem !== undefined ? a.ordem : 9999;
+        const ordemB = b.ordem !== undefined ? b.ordem : 9999;
+        if (ordemA !== ordemB) return ordemA - ordemB;
 
-      return a.nome.localeCompare(b.nome);
-    });
+        return a.nome.localeCompare(b.nome);
+      });
+  }, [cardapio, categoriaAtiva, busca]);
 
   if (restaurante.suspenso || restaurante.configuracoes?.suspenso) {
     return (
@@ -1119,6 +1126,8 @@ export function MenuView({
         pedindoConta={pedindoConta}
         contaPedidaSucesso={contaPedidaSucesso}
         taxaServicoPercentual={restaurante.configuracoes?.taxaServico}
+        taxaServicoAtivaExterna={taxaComandaAtiva}
+        pedidosExternos={pedidosCliente}
         pixConfig={restaurante.configuracoes?.pixConfig}
         restauranteNome={restaurante.nome}
       />

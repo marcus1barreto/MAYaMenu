@@ -31,7 +31,11 @@ const {
   executarLancamentoPedidoGarcom,
   executarDefinirTaxaServicoMesa,
   executarFecharComanda,
+  executarCancelarPedido,
   executarLiberarMesa,
+  executarProcessarSelloutOutbox,
+  executarConfirmarPagamentoProBackend,
+  executarLoginComQrSetor,
   executarSincronizarPerfilPublicoRestaurante,
   executarSincronizarVersaoCardapioPublico,
   executarAutenticarPatrocinador,
@@ -74,6 +78,10 @@ function createFakeFirestore(seed = {}) {
           ref: makeRef(docPath),
           data: () => (val ? JSON.parse(JSON.stringify(val)) : undefined),
         };
+      },
+      async update(data) {
+        const prev = store.get(docPath) || {};
+        store.set(docPath, { ...prev, ...data });
       },
     };
   }
@@ -142,6 +150,12 @@ function createFakeFirestore(seed = {}) {
           },
           set(ref, data, opts = {}) {
             writes.push({ path: ref.path, data, merge: Boolean(opts.merge) });
+          },
+          create(ref, data) {
+            if (store.has(ref.path)) {
+              throw new Error(`Documento já existe em ${ref.path}`);
+            }
+            writes.push({ path: ref.path, data, merge: false });
           },
           update(ref, data) {
             writes.push({ path: ref.path, data, merge: true });
@@ -980,6 +994,227 @@ async function main() {
       }),
       "enterprise"
     );
+  });
+
+  await runTest("Onda 2 (P1-09, P1-14, P1-15): reabertura limpa pedidos legados, cancelamento recalcula subtotal e fechamento grava ledger atômico", async () => {
+    const db = createFakeFirestore();
+    db._store.set("restaurantes/rest_w2", {
+      nome: "Bistrô Onda 2",
+      slug: "bistro-w2",
+      ownerId: "owner_w2",
+      maxMesas: 10,
+      configuracoes: { taxaServico: 10 },
+    });
+    db._store.set("restaurantes/rest_w2/equipe/garcom_w2", {
+      uid: "garcom_w2",
+      role: "garcom",
+      ativo: true,
+    });
+    db._store.set("restaurantes/rest_w2/mesas/2", {
+      numero: 2,
+      ativa: true,
+      statusEstrutural: "livre",
+    });
+    db._store.set("restaurantes/rest_w2/cardapio/prato-1", {
+      nome: "Risoto",
+      precoBase: 50,
+      ativo: true,
+    });
+    db._store.set("restaurantes/rest_w2/cardapio/bebida-1", {
+      nome: "Água",
+      precoBase: 10,
+      ativo: true,
+    });
+
+    // Comanda arquivada de visita anterior com subtotal legado e pedido antigo residual
+    const comandaPath = "restaurantes/rest_w2/mesas/2/comandas_abertas/cli_w2";
+    const pedidoAntigoPath = `${comandaPath}/pedidos/ped-visita-anterior`;
+    db._store.set(comandaPath, {
+      id: "cli_w2",
+      restauranteId: "rest_w2",
+      status: "arquivada",
+      arquivada: true,
+      subtotal: 999,
+    });
+    db._store.set(pedidoAntigoPath, {
+      id: "ped-visita-anterior",
+      subtotal: 999,
+      status: "pago",
+    });
+
+    // P1-14: Reabertura via garçom deve zerar subtotal legado, gravar arquivada: false e limpar pedido antigo
+    await executarLancamentoPedidoGarcom(db, "garcom_w2", {}, {
+      restauranteId: "rest_w2",
+      mesa: 2,
+      pedidoId: "ped-novo-001",
+      clienteId: "cli_w2",
+      nomeCliente: "Ana",
+      itens: [{ menuItemId: "prato-1", quantidade: 1 }],
+    });
+    assert.strictEqual(db._store.has(pedidoAntigoPath), false);
+    assert.strictEqual(db._store.get(comandaPath).subtotal, 50);
+    assert.strictEqual(db._store.get(comandaPath).arquivada, false);
+
+    // Segundo pedido na mesma visita
+    await executarLancamentoPedidoGarcom(db, "garcom_w2", {}, {
+      restauranteId: "rest_w2",
+      mesa: 2,
+      pedidoId: "ped-novo-002",
+      clienteId: "cli_w2",
+      nomeCliente: "Ana",
+      itens: [{ menuItemId: "bebida-1", quantidade: 1 }],
+    });
+    assert.strictEqual(db._store.get(comandaPath).subtotal, 60);
+
+    // P1-09: Cancelar ped-novo-002 via backend marca pedido+KDS como cancelado e recalcula subtotal para R$ 50
+    const cancelRes = await executarCancelarPedido(db, "garcom_w2", {}, {
+      restauranteId: "rest_w2",
+      mesa: 2,
+      clienteId: "cli_w2",
+      pedidoId: "ped-novo-002",
+      motivo: "Cliente desistiu",
+    });
+    assert.strictEqual(cancelRes.sucesso, true);
+    assert.strictEqual(cancelRes.subtotalAtualizado, 50);
+    assert.strictEqual(db._store.get(`${comandaPath}/pedidos/ped-novo-002`).status, "cancelado");
+    assert.strictEqual(db._store.get("restaurantes/rest_w2/kds_tickets/ped-novo-002").status, "cancelado");
+    assert.strictEqual(db._store.get(comandaPath).subtotal, 50);
+
+    // P1-15: Fechar comanda grava movimentacoes_caixa atomicamente com subtotal (5000) + taxa 10% (500) = 5500 centavos
+    const fechaRes = await executarFecharComanda(db, "garcom_w2", {}, {
+      restauranteId: "rest_w2",
+      mesa: 2,
+      clienteId: "cli_w2",
+    });
+    assert.strictEqual(fechaRes.sucesso, true);
+    assert.strictEqual(fechaRes.valorCentavos, 5500);
+    const movDoc = db._store.get(`restaurantes/rest_w2/movimentacoes_caixa/${fechaRes.movimentacaoId}`);
+    assert.ok(movDoc);
+    assert.strictEqual(movDoc.valorCentavos, 5500);
+    assert.strictEqual(movDoc.subtotalCentavos, 5000);
+    assert.strictEqual(movDoc.taxaServicoCentavos, 500);
+    assert.strictEqual(movDoc.entraNoFaturamento, true);
+  });
+
+  await runTest("Onda 2 (P1-16, P1-21): confirmarPagamentoPro rejeita paymentId divergente sem envenenar attempt e sellout respeita teto", async () => {
+    const db = createFakeFirestore();
+    const attemptId = "11111111-2222-4333-8444-555555555555";
+    db._store.set(`pagamentos_pro/${attemptId}`, {
+      ownerUid: "owner_mp",
+      restauranteId: "rest_mp",
+      status: "pending",
+      valorCentavos: 9900,
+    });
+
+    const oldFetch = global.fetch;
+    const oldToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+    try {
+      process.env.MERCADO_PAGO_ACCESS_TOKEN = "TEST-token-onda2";
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          id: 987654321,
+          status: "approved",
+          external_reference: "99999999-9999-4999-8999-999999999999",
+          transaction_amount: 99,
+          currency_id: "BRL",
+        }),
+      });
+
+      await assert.rejects(
+        () =>
+          executarConfirmarPagamentoProBackend(
+            db,
+            { uid: "owner_mp", token: { firebase: { sign_in_provider: "password" } } },
+            { attemptId, paymentId: "987654321" }
+          ),
+        /não corresponde a esta tentativa/i
+      );
+
+      // Attempt permanece 'pending' (nunca envenenado para 'review_required')
+      assert.strictEqual(db._store.get(`pagamentos_pro/${attemptId}`).status, "pending");
+    } finally {
+      global.fetch = oldFetch;
+      if (oldToken === undefined) delete process.env.MERCADO_PAGO_ACCESS_TOKEN;
+      else process.env.MERCADO_PAGO_ACCESS_TOKEN = oldToken;
+    }
+
+    // P1-21: Outbox de sellout respeita o teto de 1000 itens no array restaurantesContabilizados
+    const listaCheia = Array.from({ length: 1000 }, (_, i) => `rest_old_${i}`);
+    db._store.set("patrocinadores/spn_cap/metricas_sellout/prod_cap", {
+      itemId: "prod_cap",
+      patrocinadorId: "spn_cap",
+      totalUnidadesVendidas: 1000,
+      faturamentoTotalEstimado: 10000,
+      restaurantesContabilizados: listaCheia,
+      totalRestaurantesContabilizados: 1000,
+    });
+    db._store.set("restaurantes/rest_novo_1001/_sellout_outbox/evt_cap_1", {
+      processado: false,
+      itens: [
+        {
+          patrocinadorId: "spn_cap",
+          itemId: "prod_cap",
+          itemNome: "Chopp Cap",
+          quantidade: 2,
+          valorTotalCentavos: 4400,
+        },
+      ],
+    });
+    const outboxRes = await executarProcessarSelloutOutbox(db, "rest_novo_1001", "evt_cap_1");
+    assert.strictEqual(outboxRes.sucesso, true);
+    const metricAtual = db._store.get("patrocinadores/spn_cap/metricas_sellout/prod_cap");
+    assert.strictEqual(metricAtual.restaurantesContabilizados.length, 1000);
+    assert.strictEqual(metricAtual.totalRestaurantesContabilizados, 1001);
+    assert.strictEqual(metricAtual.totalUnidadesVendidas, 1002);
+  });
+
+  await runTest("Onda 2 (P1-17): loginComQrSetor preserva contador por IP após sucesso (impede reset de força bruta)", async () => {
+    const db = createFakeFirestore();
+    const tokenValido = "qr-token-super-seguro-para-teste-p1-17-ok";
+    const hashToken = crypto.createHash("sha256").update(tokenValido).digest("hex");
+    db._store.set("restaurantes/rest_rl", {
+      nome: "Rest RL",
+      slug: "rest-rl",
+      ownerId: "owner_rl",
+      acessosSetores: {
+        cozinha: { ativo: true, hash: hashToken, versao: 1 },
+      },
+    });
+    db._store.set("restaurantes/rest_rl/equipe/qr_setor_cozinha_rest_rl", {
+      uid: "qr_setor_cozinha_rest_rl",
+      role: "cozinha",
+      tipo: "qr_setor",
+      ativo: true,
+    });
+
+    const req = { headers: { "x-forwarded-for": "187.55.44.33" } };
+    // 2 falhas consecutivas acumulam tentativas no IP
+    for (let i = 0; i < 2; i += 1) {
+      await assert.rejects(
+        () =>
+          executarLoginComQrSetor(
+            db,
+            { restauranteId: "rest_rl", setor: "cozinha", token: "token-errado-1234567890" },
+            req,
+            { createCustomToken: async () => "fake-jwt" }
+          ),
+        /inválido/i
+      );
+    }
+    const ipDocPath = "restaurantes/rest_rl/_pin_rate_limits/ip_qr_187_55_44_33";
+    assert.strictEqual(db._store.get(ipDocPath).tentativas, 2);
+
+    // Login válido no setor limpa o contador do setor, mas PRESERVA o contador por IP
+    const ok = await executarLoginComQrSetor(
+      db,
+      { restauranteId: "rest_rl", setor: "cozinha", token: tokenValido },
+      req,
+      { createCustomToken: async () => "fake-jwt" }
+    );
+    assert.strictEqual(ok.sucesso, true);
+    assert.strictEqual(db._store.get(ipDocPath).tentativas, 2);
   });
 
   console.log("\n=================================================");

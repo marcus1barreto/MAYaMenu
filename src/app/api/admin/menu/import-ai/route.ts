@@ -3,10 +3,12 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "@/lib/firebase-admin";
 import {
   AI_MENU_DAILY_QUOTA,
+  ErroImportacaoMenuIA,
   estruturarCardapioComFoundry,
   extrairMarkdownComDocumentIntelligence,
   normalizarEndpointAzure,
   validarArquivoCardapioIA,
+  validarMagicBytesArquivoCardapioIA,
 } from "@/lib/menu-ai-importer";
 
 function obterDataHojeFortaleza(): string {
@@ -22,25 +24,42 @@ async function verificarPermissaoGestaoRestaurante(
   restauranteId: string,
   uid: string,
   claims: Record<string, unknown>
-): Promise<{ existe: boolean; autorizado: boolean }> {
+): Promise<{
+  existe: boolean;
+  autorizado: boolean;
+  suspenso: boolean;
+  moduloDesabilitado: boolean;
+}> {
   const restRef = adminDb.collection("restaurantes").doc(restauranteId);
   const restSnap = await restRef.get();
   if (!restSnap.exists) {
-    return { existe: false, autorizado: false };
-  }
-
-  if (claims.superadmin === true) {
-    return { existe: true, autorizado: true };
+    return { existe: false, autorizado: false, suspenso: false, moduloDesabilitado: false };
   }
 
   const restData = restSnap.data() || {};
+  const suspenso =
+    restData.suspenso === true ||
+    (restData.configuracoes &&
+      typeof restData.configuracoes === "object" &&
+      (restData.configuracoes as Record<string, unknown>).suspenso === true);
+  const moduloDesabilitado =
+    Boolean(
+      restData.modulos &&
+        typeof restData.modulos === "object" &&
+        (restData.modulos as Record<string, unknown>).importadorIa === false
+    );
+
+  if (claims.superadmin === true) {
+    return { existe: true, autorizado: true, suspenso: false, moduloDesabilitado: false };
+  }
+
   if (restData.ownerId === uid) {
-    return { existe: true, autorizado: true };
+    return { existe: true, autorizado: true, suspenso, moduloDesabilitado };
   }
 
   const equipeSnap = await restRef.collection("equipe").doc(uid).get();
   if (!equipeSnap.exists) {
-    return { existe: true, autorizado: false };
+    return { existe: true, autorizado: false, suspenso, moduloDesabilitado };
   }
 
   const membro = equipeSnap.data() || {};
@@ -49,6 +68,8 @@ async function verificarPermissaoGestaoRestaurante(
   return {
     existe: true,
     autorizado: ativo && (role === "owner" || role === "admin"),
+    suspenso,
+    moduloDesabilitado,
   };
 }
 
@@ -123,7 +144,16 @@ export async function POST(request: Request) {
     );
   }
 
-  // 3. Autorização no restaurante alvo (owner ou admin)
+  const buffer = await fileEntry.arrayBuffer();
+  const validacaoMagic = validarMagicBytesArquivoCardapioIA(buffer, fileEntry.type);
+  if (!validacaoMagic.valido) {
+    return NextResponse.json(
+      { error: validacaoMagic.erro },
+      { status: 400 }
+    );
+  }
+
+  // 3. Autorização no restaurante alvo (owner ou admin), bloqueando suspenso e módulo desabilitado
   const permissao = await verificarPermissaoGestaoRestaurante(
     tenantId,
     uid,
@@ -138,6 +168,18 @@ export async function POST(request: Request) {
   if (!permissao.autorizado) {
     return NextResponse.json(
       { error: "Você não tem permissão para importar cardápio neste estabelecimento." },
+      { status: 403 }
+    );
+  }
+  if (permissao.suspenso) {
+    return NextResponse.json(
+      { error: "Estabelecimento suspenso. Importação por IA temporariamente indisponível." },
+      { status: 403 }
+    );
+  }
+  if (permissao.moduloDesabilitado) {
+    return NextResponse.json(
+      { error: "O módulo de importação por IA não está habilitado para este estabelecimento." },
       { status: 403 }
     );
   }
@@ -224,7 +266,6 @@ export async function POST(request: Request) {
 
   // 6. Pipeline Azure Document Intelligence (OCR) -> Microsoft Foundry (JSON estrito)
   try {
-    const buffer = await fileEntry.arrayBuffer();
     const markdownOcr = await extrairMarkdownComDocumentIntelligence(
       buffer,
       fileEntry.type
@@ -237,13 +278,14 @@ export async function POST(request: Request) {
     return NextResponse.json(resultado, { status: 200 });
   } catch (err) {
     console.error("Erro no importador de cardápio IA:", err);
+    if (err instanceof ErroImportacaoMenuIA) {
+      return NextResponse.json(
+        { error: err.message },
+        { status: err.statusHttp }
+      );
+    }
     return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Erro interno ao processar o cardápio com IA.",
-      },
+      { error: "Erro interno ao processar o cardápio com IA. Tente novamente." },
       { status: 502 }
     );
   }

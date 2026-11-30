@@ -21,6 +21,8 @@ import {
   serverTimestamp,
   increment,
   type Unsubscribe,
+  type QuerySnapshot,
+  type DocumentData,
 } from "firebase/firestore";
 import type { Restaurante, MenuItem, PedidoRodada, PedidoComRef, StatusPedido, ComandaCliente } from "@/types";
 import { RESTAURANTE_DEMO, CARDAPIO_DEMO } from "@/lib/mock-data";
@@ -453,20 +455,42 @@ export function escutarPedidosKds(
 
 /**
  * Atualiza o status de preparo do pedido no Firestore ('a_fazer' -> 'pronto' -> 'entregue').
- * Atualiza o ticket no KDS e, opcionalmente, sincroniza na comanda pai da mesa.
+ * Mantém ticket no KDS e pedido na comanda pai da mesa sincronizados atomicamente.
  */
 export async function atualizarStatusPedido(
   refPath: string,
   novoStatus: StatusPedido,
-  options?: { pedidoRefPath?: string }
+  options?: { pedidoRefPath?: string; kdsRefPath?: string }
 ): Promise<void> {
+  if (novoStatus === "cancelado") {
+    throw new Error("Cancelamento de pedido deve ser executado via cancelarPedidoFirestore.");
+  }
+
   const batch = writeBatch(db);
-  const pedidoRef = doc(db, refPath);
-  batch.update(pedidoRef, { status: novoStatus, atualizadoEm: serverTimestamp() });
+  const alvoRef = doc(db, refPath);
+  batch.update(alvoRef, { status: novoStatus, atualizadoEm: serverTimestamp() });
 
   if (options?.pedidoRefPath) {
     const pedidoOriginalRef = doc(db, options.pedidoRefPath);
     batch.update(pedidoOriginalRef, { status: novoStatus, atualizadoEm: serverTimestamp() });
+  } else {
+    // Quando a atualização parte de /restaurantes/{restId}/mesas/{mesa}/comandas_abertas/{clienteId}/pedidos/{pedidoId},
+    // sincroniza também o ticket correspondente em /restaurantes/{restId}/kds_tickets/{pedidoId} caso exista.
+    const matchPedido = refPath.match(
+      /^restaurantes\/([^/]+)\/mesas\/[^/]+\/comandas_abertas\/[^/]+\/pedidos\/([^/]+)$/
+    );
+    const kdsPath = options?.kdsRefPath || (matchPedido ? `restaurantes/${matchPedido[1]}/kds_tickets/${matchPedido[2]}` : null);
+    if (kdsPath && kdsPath !== refPath) {
+      const kdsRef = doc(db, kdsPath);
+      try {
+        const kdsSnap = await getDoc(kdsRef);
+        if (kdsSnap.exists()) {
+          batch.update(kdsRef, { status: novoStatus, atualizadoEm: serverTimestamp() });
+        }
+      } catch {
+        // Se não puder ler o KDS, segue com atualização do pedido principal
+      }
+    }
   }
 
   // Ticket KDS e pedido original mudam juntos ou não mudam.
@@ -474,37 +498,82 @@ export async function atualizarStatusPedido(
 }
 
 /**
- * Escuta as comandas abertas de todas as mesas de um restaurante via collectionGroup.
+ * Cancela um pedido via transação segura no backend, sincronizando KDS e recalculando o subtotal da comanda.
+ */
+export async function cancelarPedidoFirestore(
+  restauranteId: string,
+  mesa: number | string,
+  clienteId: string,
+  pedidoId: string,
+  motivo?: string
+): Promise<{ sucesso: boolean; idempotente?: boolean; subtotalAtualizado?: number }> {
+  const cancelarFn = httpsCallable<
+    { restauranteId: string; mesa: number | string; clienteId: string; pedidoId: string; motivo?: string },
+    { sucesso: boolean; idempotente?: boolean; subtotalAtualizado?: number }
+  >(functions, "cancelarPedidoBackend");
+  const res = await cancelarFn({ restauranteId, mesa, clienteId, pedidoId, motivo });
+  return res.data;
+}
+
+/**
+ * Escuta as comandas abertas ativas (arquivada == false) de um restaurante via collectionGroup.
+ * Possui fallback automático caso o índice composto ainda esteja em criação no Firestore.
  */
 export function escutarComandasSalão(
   restauranteIdOuSlug: string,
   onAtualizacao: (comandas: (ComandaCliente & { refPath: string })[]) => void,
-  slugAlternativo?: string
+  _slugAlternativo?: string
 ): Unsubscribe {
-  const q = query(
+  let ativo = true;
+  let unsubAtual: Unsubscribe | null = null;
+
+  const processarSnapshot = (snapshot: QuerySnapshot<DocumentData>) => {
+    if (!ativo) return;
+    const lista: (ComandaCliente & { refPath: string })[] = [];
+    snapshot.docs.forEach((d) => {
+      const data = d.data() as ComandaCliente & { arquivada?: boolean };
+      if (data.arquivada === true) return;
+      lista.push({
+        ...data,
+        id: d.id,
+        refPath: d.ref.path,
+      });
+    });
+    onAtualizacao(lista);
+  };
+
+  const iniciarFallback = () => {
+    if (!ativo) return;
+    const qFallback = query(
+      collectionGroup(db, "comandas_abertas"),
+      where("restauranteId", "==", restauranteIdOuSlug)
+    );
+    unsubAtual = onSnapshot(qFallback, processarSnapshot, (err) => {
+      console.warn("Listener de comandas do salão indisponível:", err);
+    });
+  };
+
+  const qPrimaria = query(
     collectionGroup(db, "comandas_abertas"),
-    where("restauranteId", "==", restauranteIdOuSlug)
+    where("restauranteId", "==", restauranteIdOuSlug),
+    where("arquivada", "==", false)
   );
 
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const lista: (ComandaCliente & { refPath: string })[] = [];
-      snapshot.forEach((d) => {
-        const data = d.data() as ComandaCliente;
-        if ((data as any).arquivada === true) return;
-        lista.push({
-          ...data,
-          id: d.id,
-          refPath: d.ref.path,
-        });
-      });
-      onAtualizacao(lista);
-    },
-    (err) => {
-      console.warn("Listener de comandas do salão indisponível:", err);
+  unsubAtual = onSnapshot(qPrimaria, processarSnapshot, (err) => {
+    if ((err as { code?: string })?.code === "failed-precondition") {
+      iniciarFallback();
+      return;
     }
-  );
+    console.warn("Listener de comandas do salão indisponível:", err);
+  });
+
+  return () => {
+    ativo = false;
+    if (unsubAtual) {
+      unsubAtual();
+      unsubAtual = null;
+    }
+  };
 }
 
 /**

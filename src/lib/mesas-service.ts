@@ -5,6 +5,8 @@ import {
   onSnapshot,
   collection,
   getDoc,
+  getDocs,
+  writeBatch,
   type WithFieldValue,
 } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
@@ -116,23 +118,55 @@ export async function alternarStatusLoteMesas(
   ativa: boolean
 ): Promise<void> {
   if (!restauranteId || numerosMesas.length === 0) return;
-  const snapshots = await Promise.all(numerosMesas.map(async (num) => {
-    const mesaRef = doc(db, "restaurantes", restauranteId, "mesas", String(num));
-    return { num, snap: await getDoc(mesaRef) };
-  }));
-  const permanentementeInativas = snapshots.filter(
-    ({ snap }) => snap.exists() && snap.data().statusEstrutural === "inativa"
-  );
+
+  const mesasCol = collection(db, "restaurantes", restauranteId, "mesas");
+  const snapExistentes = await getDocs(mesasCol);
+  const existentesMap = new Map<number, Record<string, unknown>>();
+  snapExistentes.forEach((d) => {
+    const num = Number(d.id);
+    if (!Number.isNaN(num)) {
+      existentesMap.set(num, d.data() || {});
+    }
+  });
+
+  const permanentementeInativas = numerosMesas.filter((num) => {
+    const data = existentesMap.get(num);
+    return data && data.statusEstrutural === "inativa";
+  });
   if (ativa && permanentementeInativas.length > 0) {
-    throw new Error("Uma ou mais mesas foram desativadas permanentemente. Reative-as individualmente pelo fluxo seguro de reemissão do QR Code.");
+    throw new Error(
+      "Uma ou mais mesas foram desativadas permanentemente. Reative-as individualmente pelo fluxo seguro de reemissão do QR Code."
+    );
   }
-  const atualizaveis = snapshots.filter(({ snap }) =>
-    !(snap.exists() && snap.data().statusEstrutural === "inativa") &&
-    (ativa || snap.exists())
-  );
-  await Promise.all(atualizaveis.map(({ num }) =>
-    salvarConfigMesa(restauranteId, num, { ativa })
-  ));
+
+  const atualizaveis = numerosMesas.filter((num) => {
+    const data = existentesMap.get(num);
+    if (data && data.statusEstrutural === "inativa") return false;
+    return ativa || Boolean(data);
+  });
+
+  const agoraIso = new Date().toISOString();
+  const TAMANHO_LOTE = 400;
+  for (let i = 0; i < atualizaveis.length; i += TAMANHO_LOTE) {
+    const fatia = atualizaveis.slice(i, i + TAMANHO_LOTE);
+    const batch = writeBatch(db);
+    for (const num of fatia) {
+      const mesaRef = doc(db, "restaurantes", restauranteId, "mesas", String(num));
+      const jaExiste = existentesMap.has(num);
+      const defaults = jaExiste ? {} : { statusEstrutural: "livre" as const };
+      batch.set(
+        mesaRef,
+        {
+          numero: num,
+          ...defaults,
+          ativa,
+          atualizadoEm: agoraIso,
+        },
+        { merge: true }
+      );
+    }
+    await batch.commit();
+  }
 }
 
 /**

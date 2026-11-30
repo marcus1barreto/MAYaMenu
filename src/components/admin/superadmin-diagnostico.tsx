@@ -4,12 +4,14 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   collection,
+  collectionGroup,
   doc,
+  getCountFromServer,
   getDocs,
   query,
   serverTimestamp,
-  updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
@@ -54,41 +56,59 @@ export function SuperadminDiagnostico() {
     setMesas(null);
 
     try {
-      const mesasSnap = await getDocs(
-        collection(db, "restaurantes", idLimpo, "mesas")
-      );
-      const resultado: MesaDiagnostico[] = [];
+      const [mesasSnap, comandasPorMesa, ledgerCountSnap] = await Promise.all([
+        getDocs(collection(db, "restaurantes", idLimpo, "mesas")),
+        (async () => {
+          const contagem = new Map<string, number>();
+          try {
+            const snap = await getDocs(
+              query(
+                collectionGroup(db, "comandas_abertas"),
+                where("restauranteId", "==", idLimpo),
+                where("arquivada", "==", false)
+              )
+            );
+            snap.forEach((cDoc) => {
+              const mesaKey = String(cDoc.data()?.mesa ?? cDoc.ref.parent.parent?.id ?? "");
+              if (mesaKey) contagem.set(mesaKey, (contagem.get(mesaKey) || 0) + 1);
+            });
+            return contagem;
+          } catch {
+            // Fallback seguro caso o índice composto ainda esteja em criação
+            const snapFallback = await getDocs(
+              query(
+                collectionGroup(db, "comandas_abertas"),
+                where("restauranteId", "==", idLimpo)
+              )
+            );
+            snapFallback.forEach((cDoc) => {
+              const data = cDoc.data() || {};
+              if (data.arquivada === true) return;
+              const mesaKey = String(data.mesa ?? cDoc.ref.parent.parent?.id ?? "");
+              if (mesaKey) contagem.set(mesaKey, (contagem.get(mesaKey) || 0) + 1);
+            });
+            return contagem;
+          }
+        })(),
+        getCountFromServer(
+          collection(db, "restaurantes", idLimpo, "movimentacoes_caixa")
+        ),
+      ]);
 
-      for (const mesaDoc of mesasSnap.docs) {
+      const resultado: MesaDiagnostico[] = mesasSnap.docs.map((mesaDoc) => {
         const m = mesaDoc.data();
-        const comandasSnap = await getDocs(
-          query(
-            collection(
-              db,
-              "restaurantes",
-              idLimpo,
-              "mesas",
-              mesaDoc.id,
-              "comandas_abertas"
-            ),
-            where("arquivada", "==", false)
-          )
-        );
+        const qtdComandas = comandasPorMesa.get(mesaDoc.id) || 0;
         const status = String(m.statusEstrutural || "livre");
-        const inconsistente = status === "ocupada" && comandasSnap.empty;
-        resultado.push({
+        return {
           numero: mesaDoc.id,
           statusEstrutural: status,
-          comandasAbertas: comandasSnap.size,
-          inconsistente,
-        });
-      }
+          comandasAbertas: qtdComandas,
+          inconsistente: status === "ocupada" && qtdComandas === 0,
+        };
+      });
 
       resultado.sort((a, b) => Number(a.numero) - Number(b.numero));
-      const movSnap = await getDocs(
-        collection(db, "restaurantes", idLimpo, "movimentacoes_caixa")
-      );
-      setTotalLedger(movSnap.size);
+      setTotalLedger(ledgerCountSnap.data().count);
       setMesas(resultado);
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Erro ao diagnosticar banco.");
@@ -105,11 +125,16 @@ export function SuperadminDiagnostico() {
 
     setCorrigindo(true);
     try {
-      for (const m of travadas) {
-        await updateDoc(doc(db, "restaurantes", idLimpo, "mesas", m.numero), {
-          statusEstrutural: "livre",
-          atualizadoEm: serverTimestamp(),
-        });
+      const TAMANHO_LOTE = 400;
+      for (let i = 0; i < travadas.length; i += TAMANHO_LOTE) {
+        const batch = writeBatch(db);
+        for (const m of travadas.slice(i, i + TAMANHO_LOTE)) {
+          batch.update(doc(db, "restaurantes", idLimpo, "mesas", m.numero), {
+            statusEstrutural: "livre",
+            atualizadoEm: serverTimestamp(),
+          });
+        }
+        await batch.commit();
       }
       await diagnosticar();
     } catch (e) {

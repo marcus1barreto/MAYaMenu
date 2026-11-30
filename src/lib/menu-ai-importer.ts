@@ -4,6 +4,20 @@ import {
   inferirCategoriaCanonica,
   normalizarCategoriaCanonica,
 } from "@/lib/taxonomia-canonica";
+import {
+  DEFAULT_AZURE_OPENAI_DEPLOYMENT,
+  criarAbortSignalTimeout,
+  extrairTextoRespostaFoundry,
+  montarConfigRequisicaoFoundry,
+  montarPayloadFoundryJsonSchema,
+  normalizarEndpointAzure,
+} from "@/lib/azure-foundry-client";
+
+export {
+  DEFAULT_AZURE_OPENAI_DEPLOYMENT,
+  montarConfigRequisicaoFoundry,
+  normalizarEndpointAzure,
+};
 
 export interface ImportedMenuItem {
   tempId: string;
@@ -24,6 +38,7 @@ export interface ImportedMenuResponse {
 }
 
 export const AI_MENU_MAX_BYTES = 8 * 1024 * 1024; // 8 MB
+export const AI_MENU_MAX_OCR_CHARS = 60000;
 export const AI_MENU_ALLOWED_MIME_TYPES = [
   "image/jpeg",
   "image/png",
@@ -32,35 +47,15 @@ export const AI_MENU_ALLOWED_MIME_TYPES = [
 ] as const;
 
 export const AI_MENU_DAILY_QUOTA = 10;
-export const DEFAULT_AZURE_OPENAI_DEPLOYMENT = "gpt-4.1-mini";
 
-export function normalizarEndpointAzure(
-  valor: string | undefined,
-  nomeVariavel: string
-): string {
-  const limpo = (valor ?? "").trim().replace(/\/+$/, "");
-  const ehDocumentIntelligence = nomeVariavel
-    .toUpperCase()
-    .includes("DOCUMENT_INTELLIGENCE");
+export class ErroImportacaoMenuIA extends Error {
+  readonly statusHttp: number;
 
-  const mensagemErro = ehDocumentIntelligence
-    ? "Configuração inválida do serviço de leitura de documentos. Verifique o endpoint configurado no servidor."
-    : "Configuração inválida do serviço de IA. Verifique o endpoint configurado no servidor.";
-
-  if (!limpo || !/^https?:\/\/[^/\s]+/i.test(limpo)) {
-    throw new Error(mensagemErro);
+  constructor(message: string, statusHttp = 502) {
+    super(message);
+    this.name = "ErroImportacaoMenuIA";
+    this.statusHttp = statusHttp;
   }
-
-  try {
-    const parsed = new URL(limpo);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      throw new Error(mensagemErro);
-    }
-  } catch {
-    throw new Error(mensagemErro);
-  }
-
-  return limpo;
 }
 
 export function montarUrlDocumentIntelligence(
@@ -73,48 +68,113 @@ export function montarUrlDocumentIntelligence(
   return `${base}/documentintelligence/documentModels/prebuilt-layout:analyze?api-version=2024-11-30&outputContentFormat=markdown`;
 }
 
-export function montarConfigRequisicaoFoundry(
-  endpointRaw: string | undefined,
-  deploymentRaw?: string,
-  apiVersionRaw?: string
-): { url: string; usarResponsesApi: boolean; deployment: string } {
-  const endpointSemBarra = normalizarEndpointAzure(
-    endpointRaw,
-    "AZURE_OPENAI_ENDPOINT"
-  );
-  const deployment =
-    deploymentRaw?.trim() || DEFAULT_AZURE_OPENAI_DEPLOYMENT;
-  const apiVersion = apiVersionRaw?.trim() || "2024-10-21";
+/**
+ * Valida que Operation-Location retornado pelo Azure Document Intelligence permanece em HTTPS
+ * e exatamente na mesma origem do endpoint configurado (proteção SSRF / vazamento de chave).
+ */
+export function validarOperationLocationAzure(
+  operationLocation: string | null | undefined,
+  analyzeUrl: string
+): string {
+  const bruto = (operationLocation || "").trim();
+  if (!bruto) {
+    throw new ErroImportacaoMenuIA(
+      "O serviço de OCR não retornou um endereço válido para consulta do resultado.",
+      502
+    );
+  }
+  let opUrl: URL;
+  let baseUrl: URL;
+  try {
+    opUrl = new URL(bruto);
+    baseUrl = new URL(analyzeUrl);
+  } catch {
+    throw new ErroImportacaoMenuIA(
+      "Endereço de acompanhamento retornado pelo OCR é inválido.",
+      502
+    );
+  }
+  if (opUrl.protocol !== "https:" || opUrl.origin !== baseUrl.origin) {
+    throw new ErroImportacaoMenuIA(
+      "Origem do endereço de acompanhamento do OCR rejeitada por segurança.",
+      502
+    );
+  }
+  return opUrl.toString();
+}
 
-  if (endpointSemBarra.endsWith("/responses")) {
+/**
+ * Verifica a assinatura binária (magic bytes) do arquivo enviado contra o MIME declarado.
+ */
+export function validarMagicBytesArquivoCardapioIA(
+  buffer: ArrayBuffer | Uint8Array,
+  mimeType: string
+): { valido: true } | { valido: false; erro: string } {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const mime = mimeType.trim().toLowerCase();
+
+  if (bytes.length < 4) {
     return {
-      url: endpointSemBarra,
-      usarResponsesApi: true,
-      deployment,
+      valido: false,
+      erro: "O arquivo enviado está vazio ou corrompido.",
     };
   }
 
-  if (endpointSemBarra.endsWith("/openai/v1")) {
-    return {
-      url: `${endpointSemBarra}/responses`,
-      usarResponsesApi: true,
-      deployment,
-    };
+  if (mime === "image/jpeg") {
+    const ok = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    return ok
+      ? { valido: true }
+      : { valido: false, erro: "Assinatura do arquivo não corresponde a uma imagem JPG válida." };
   }
 
-  if (endpointSemBarra.includes("/chat/completions")) {
-    return {
-      url: endpointSemBarra,
-      usarResponsesApi: false,
-      deployment,
-    };
+  if (mime === "image/png") {
+    const ok =
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a;
+    return ok
+      ? { valido: true }
+      : { valido: false, erro: "Assinatura do arquivo não corresponde a uma imagem PNG válida." };
   }
 
-  const baseSemOpenai = endpointSemBarra.replace(/\/openai$/i, "");
+  if (mime === "image/webp") {
+    const ok =
+      bytes.length >= 12 &&
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50;
+    return ok
+      ? { valido: true }
+      : { valido: false, erro: "Assinatura do arquivo não corresponde a uma imagem WEBP válida." };
+  }
+
+  if (mime === "application/pdf") {
+    const ok =
+      bytes.length >= 5 &&
+      bytes[0] === 0x25 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x44 &&
+      bytes[3] === 0x46 &&
+      bytes[4] === 0x2d;
+    return ok
+      ? { valido: true }
+      : { valido: false, erro: "Assinatura do arquivo não corresponde a um documento PDF válido." };
+  }
+
   return {
-    url: `${baseSemOpenai}/openai/deployments/${encodeURIComponent(deployment)}/chat/completions?api-version=${encodeURIComponent(apiVersion)}`,
-    usarResponsesApi: false,
-    deployment,
+    valido: false,
+    erro: "Formato inválido. Envie uma imagem JPG, PNG, WEBP ou arquivo PDF.",
   };
 }
 
@@ -357,6 +417,7 @@ export async function extrairMarkdownComDocumentIntelligence(
     process.env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT
   );
 
+  const submitSignal = criarAbortSignalTimeout(15000);
   const submitRes = await fetch(analyzeUrl, {
     method: "POST",
     headers: {
@@ -364,19 +425,25 @@ export async function extrairMarkdownComDocumentIntelligence(
       "Content-Type": mimeType,
     },
     body: buffer,
+    ...(submitSignal ? { signal: submitSignal } : {}),
   });
 
   if (!submitRes.ok) {
     const errText = await submitRes.text().catch(() => "");
-    throw new Error(
-      `Falha ao enviar arquivo ao Azure Document Intelligence (${submitRes.status}): ${errText.slice(0, 200)}`
+    console.error(
+      `[Importador IA] Falha ao enviar arquivo ao Document Intelligence (${submitRes.status}):`,
+      errText.slice(0, 300)
+    );
+    throw new ErroImportacaoMenuIA(
+      "Não foi possível enviar o arquivo para leitura OCR no momento. Tente novamente.",
+      502
     );
   }
 
-  const operationLocation = submitRes.headers.get("operation-location");
-  if (!operationLocation) {
-    throw new Error("Azure Document Intelligence não retornou Operation-Location.");
-  }
+  const operationLocationSegura = validarOperationLocationAzure(
+    submitRes.headers.get("operation-location"),
+    analyzeUrl
+  );
 
   const inicio = Date.now();
   const TIMEOUT_MS = 45000;
@@ -384,17 +451,24 @@ export async function extrairMarkdownComDocumentIntelligence(
   while (Date.now() - inicio < TIMEOUT_MS) {
     await new Promise((resolve) => setTimeout(resolve, 1200));
 
-    const pollRes = await fetch(operationLocation, {
+    const pollSignal = criarAbortSignalTimeout(15000);
+    const pollRes = await fetch(operationLocationSegura, {
       method: "GET",
       headers: {
         "Ocp-Apim-Subscription-Key": apiKey,
       },
+      ...(pollSignal ? { signal: pollSignal } : {}),
     });
 
     if (!pollRes.ok) {
       const errText = await pollRes.text().catch(() => "");
-      throw new Error(
-        `Falha ao consultar resultado do OCR (${pollRes.status}): ${errText.slice(0, 200)}`
+      console.error(
+        `[Importador IA] Falha ao consultar OCR (${pollRes.status}):`,
+        errText.slice(0, 300)
+      );
+      throw new ErroImportacaoMenuIA(
+        "Não foi possível obter o resultado da leitura OCR no momento. Tente novamente.",
+        502
       );
     }
 
@@ -407,51 +481,30 @@ export async function extrairMarkdownComDocumentIntelligence(
     if (pollData.status === "succeeded") {
       const content = pollData.analyzeResult?.content?.trim() || "";
       if (!content) {
-        throw new Error("O OCR não conseguiu extrair texto legível deste arquivo.");
+        throw new ErroImportacaoMenuIA(
+          "O OCR não conseguiu extrair texto legível deste arquivo.",
+          422
+        );
       }
-      return content;
+      return content.slice(0, AI_MENU_MAX_OCR_CHARS);
     }
 
     if (pollData.status === "failed") {
-      throw new Error(
-        pollData.error?.message || "O Azure Document Intelligence falhou ao processar o arquivo."
+      console.error(
+        "[Importador IA] Document Intelligence retornou status failed:",
+        pollData.error?.message || "sem detalhes"
+      );
+      throw new ErroImportacaoMenuIA(
+        "Não foi possível ler o arquivo enviado. Verifique se a imagem ou PDF está legível.",
+        422
       );
     }
   }
 
-  throw new Error("Tempo limite excedido aguardando leitura OCR do cardápio.");
-}
-
-function extrairTextoRespostaFoundry(data: Record<string, unknown>): string {
-  if (typeof data.output_text === "string" && data.output_text.trim()) {
-    return data.output_text;
-  }
-
-  if (Array.isArray(data.output)) {
-    for (const block of data.output) {
-      if (!block || typeof block !== "object") continue;
-      const content = (block as { content?: unknown }).content;
-      if (!Array.isArray(content)) continue;
-      for (const part of content) {
-        if (
-          part &&
-          typeof part === "object" &&
-          typeof (part as { text?: unknown }).text === "string"
-        ) {
-          return (part as { text: string }).text;
-        }
-      }
-    }
-  }
-
-  if (Array.isArray(data.choices) && data.choices.length > 0) {
-    const first = data.choices[0] as { message?: { content?: unknown } };
-    if (typeof first?.message?.content === "string") {
-      return first.message.content;
-    }
-  }
-
-  throw new Error("Resposta vazia do Microsoft Foundry.");
+  throw new ErroImportacaoMenuIA(
+    "Tempo limite excedido aguardando leitura OCR do cardápio.",
+    504
+  );
 }
 
 export async function estruturarCardapioComFoundry(
@@ -461,8 +514,9 @@ export async function estruturarCardapioComFoundry(
   const apiKey = process.env.AZURE_OPENAI_API_KEY?.trim();
 
   if (!apiKey) {
-    throw new Error(
-      "Configuração incompleta do serviço de IA. Verifique as credenciais no servidor."
+    throw new ErroImportacaoMenuIA(
+      "Configuração incompleta do serviço de IA. Verifique as credenciais no servidor.",
+      503
     );
   }
 
@@ -472,37 +526,18 @@ export async function estruturarCardapioComFoundry(
     process.env.AZURE_OPENAI_API_VERSION
   );
 
-  const payload = usarResponsesApi
-    ? {
-        model: deployment,
-        instructions: SYSTEM_PROMPT_IMPORTADOR_CARDAPIO,
-        input: `Extraia os itens do cardápio abaixo:\n\n${markdownOcr}`,
-        temperature: 0.1,
-        text: {
-          format: {
-            type: "json_schema",
-            name: "menu_extraction",
-            strict: true,
-            schema: MENU_EXTRACTION_JSON_SCHEMA,
-          },
-        },
-      }
-    : {
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT_IMPORTADOR_CARDAPIO },
-          { role: "user", content: `Extraia os itens do cardápio abaixo:\n\n${markdownOcr}` },
-        ],
-        temperature: 0.1,
-        response_format: {
-          type: "json_schema",
-          json_schema: {
-            name: "menu_extraction",
-            strict: true,
-            schema: MENU_EXTRACTION_JSON_SCHEMA,
-          },
-        },
-      };
+  const markdownLimitado = markdownOcr.slice(0, AI_MENU_MAX_OCR_CHARS);
+  const payload = montarPayloadFoundryJsonSchema({
+    usarResponsesApi,
+    deployment,
+    systemPrompt: SYSTEM_PROMPT_IMPORTADOR_CARDAPIO,
+    userInput: `Extraia os itens do cardápio abaixo:\n\n${markdownLimitado}`,
+    schemaName: "menu_extraction",
+    schema: MENU_EXTRACTION_JSON_SCHEMA as unknown as Record<string, unknown>,
+    temperature: 0.1,
+  });
 
+  const foundrySignal = criarAbortSignalTimeout(30000);
   const res = await fetch(url, {
     method: "POST",
     headers: {
@@ -510,12 +545,18 @@ export async function estruturarCardapioComFoundry(
       "api-key": apiKey,
     },
     body: JSON.stringify(payload),
+    ...(foundrySignal ? { signal: foundrySignal } : {}),
   });
 
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
-    throw new Error(
-      `Falha ao estruturar cardápio no Microsoft Foundry (${res.status}): ${errText.slice(0, 200)}`
+    console.error(
+      `[Importador IA] Falha ao estruturar cardápio no Foundry (${res.status}):`,
+      errText.slice(0, 300)
+    );
+    throw new ErroImportacaoMenuIA(
+      "O serviço de IA não conseguiu estruturar o cardápio neste momento. Tente novamente.",
+      502
     );
   }
 

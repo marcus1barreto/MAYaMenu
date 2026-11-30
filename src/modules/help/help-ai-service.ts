@@ -3,7 +3,12 @@
 // utilizando Microsoft Foundry / Azure OpenAI (aoai-mayamenu-prod / gpt-4.1-mini).
 // Regra de ouro: zero dependências de Mesa, Garçom ou Comanda.
 
-import { montarConfigRequisicaoFoundry } from "@/lib/menu-ai-importer";
+import {
+  criarAbortSignalTimeout,
+  extrairTextoRespostaFoundry,
+  montarConfigRequisicaoFoundry,
+  montarPayloadFoundryJsonSchema,
+} from "@/lib/azure-foundry-client";
 import { resolverTenantModulos } from "@/lib/taxonomia-canonica";
 import type { TenantModulos } from "@/types";
 import {
@@ -85,38 +90,6 @@ function inferirAssuntoPorTexto(pergunta: string, rota?: string): HelpAssuntoTic
     return "sugestao_lancamento";
   }
   return "duvida_operacao";
-}
-
-function extrairTextoFoundry(data: Record<string, unknown>): string {
-  if (typeof data.output_text === "string" && data.output_text.trim()) {
-    return data.output_text;
-  }
-
-  if (Array.isArray(data.output)) {
-    for (const block of data.output) {
-      if (!block || typeof block !== "object") continue;
-      const content = (block as { content?: unknown }).content;
-      if (!Array.isArray(content)) continue;
-      for (const part of content) {
-        if (
-          part &&
-          typeof part === "object" &&
-          typeof (part as { text?: unknown }).text === "string"
-        ) {
-          return (part as { text: string }).text;
-        }
-      }
-    }
-  }
-
-  if (Array.isArray(data.choices) && data.choices.length > 0) {
-    const first = data.choices[0] as { message?: { content?: unknown } };
-    if (typeof first?.message?.content === "string") {
-      return first.message.content;
-    }
-  }
-
-  throw new Error("Resposta vazia do assistente de ajuda.");
 }
 
 export function montarFallbackLocalHelp(params: {
@@ -264,38 +237,18 @@ export async function responderHelpContextual(params: {
       process.env.AZURE_OPENAI_API_VERSION
     );
 
-    const payload = usarResponsesApi
-      ? {
-          model: deployment,
-          instructions: SYSTEM_PROMPT_HELP_CONTEXTUAL,
-          input: entradaUsuario,
-          temperature: 0.2,
-          text: {
-            format: {
-              type: "json_schema",
-              name: "help_contextual_response",
-              strict: true,
-              schema: HELP_RESPONSE_JSON_SCHEMA,
-            },
-          },
-        }
-      : {
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT_HELP_CONTEXTUAL },
-            { role: "user", content: entradaUsuario },
-          ],
-          temperature: 0.2,
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: "help_contextual_response",
-              strict: true,
-              schema: HELP_RESPONSE_JSON_SCHEMA,
-            },
-          },
-        };
+    const payload = montarPayloadFoundryJsonSchema({
+      usarResponsesApi,
+      deployment,
+      systemPrompt: SYSTEM_PROMPT_HELP_CONTEXTUAL,
+      userInput: entradaUsuario,
+      schemaName: "help_contextual_response",
+      schema: HELP_RESPONSE_JSON_SCHEMA as unknown as Record<string, unknown>,
+      temperature: 0.2,
+    });
 
     const httpFetch = params.fetchFn ?? fetch;
+    const timeoutSignal = criarAbortSignalTimeout(20000);
     const res = await httpFetch(url, {
       method: "POST",
       headers: {
@@ -303,12 +256,11 @@ export async function responderHelpContextual(params: {
         "api-key": apiKey,
       },
       body: JSON.stringify(payload),
-      ...(typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-        ? { signal: AbortSignal.timeout(20000) }
-        : {}),
+      ...(timeoutSignal ? { signal: timeoutSignal } : {}),
     });
 
     if (!res.ok) {
+      console.warn(`[Help IA] Foundry retornou HTTP ${res.status}; usando fallback local.`);
       return montarFallbackLocalHelp({
         pergunta: perguntaLimpa,
         rotaAtual: rotaLimpa,
@@ -317,7 +269,10 @@ export async function responderHelpContextual(params: {
     }
 
     const data = (await res.json()) as Record<string, unknown>;
-    const textoJson = extrairTextoFoundry(data);
+    const textoJson = extrairTextoRespostaFoundry(
+      data,
+      "Resposta vazia do assistente de ajuda."
+    );
     const parsed = JSON.parse(textoJson) as unknown;
 
     return normalizarRespostaHelpIA(
@@ -326,7 +281,8 @@ export async function responderHelpContextual(params: {
       rotaLimpa,
       artigosSelecionados
     );
-  } catch {
+  } catch (err) {
+    console.warn("[Help IA] Falha ao consultar Foundry; usando fallback local:", err instanceof Error ? err.message : err);
     return montarFallbackLocalHelp({
       pergunta: perguntaLimpa,
       rotaAtual: rotaLimpa,

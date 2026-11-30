@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { QrScannerModal } from "./qr-scanner-modal";
 import type { TicketPayload } from "@/lib/ticket";
@@ -56,10 +56,11 @@ import {
 import { MesaDetalheModal } from "@/components/salao/mesa-detalhe-modal";
 import { useSafeAuth } from "@/context/auth-context";
 import { db } from "@/lib/firebase";
-import { collectionGroup, query, where, onSnapshot } from "firebase/firestore";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
 import type { ComandaCliente, PedidoRodada, PedidoComRef, StatusPedido } from "@/types";
 import { getLimitesLicenca } from "@/lib/licenca-limites";
-import { parseDateToMillis, millisOu } from "@/lib/datas";
+import { millisOu } from "@/lib/datas";
+import { construirMapaMesasSalao } from "@/lib/salao-operacao";
 import {
   escutarComandasSalão,
   marcarComandaPagaFirestore,
@@ -251,8 +252,12 @@ export function GarcomView({
   const [scannerAberto, setScannerAberto] = useState(false);
   const [feedbackInjecao, setFeedbackInjecao] = useState<string | null>(null);
 
-  const [pedidosProntos, setPedidosProntos] = useState<PedidoComRef[]>([]);
+  const [pedidosProntos, setPedidosProntos] = useState<
+    Array<PedidoComRef & { pedidoRefPath?: string }>
+  >([]);
   const [atualizandoPedidoId, setAtualizandoPedidoId] = useState<string | null>(null);
+  const chamadosAtivosRef = useRef<Set<string> | null>(null);
+  const prontosNotificadosRef = useRef<Set<string> | null>(null);
 
   const [pedidosOffline, setPedidosOffline] = useState<PedidoFilaOffline[]>([]);
   const [sincronizandoOffline, setSincronizandoOffline] = useState(false);
@@ -413,168 +418,88 @@ export function GarcomView({
     }
   };
 
-  // 1. Escuta todas as comandas abertas do salão em tempo real com expurgo explícito de 'removed'
+  // 1. Escuta comandas ativas (arquivada == false) via helper unificado e reconstrói mesas fora de updaters
   useEffect(() => {
     if (bloqueadoPorAutoatendimento) return;
     const idBusca = restaurante?.id || restauranteId || slug || restaurante?.slug;
     if (!idBusca) return;
 
-    const q = query(
-      collectionGroup(db, "comandas_abertas"),
-      where("restauranteId", "==", idBusca)
-    );
+    chamadosAtivosRef.current = null;
 
-    const unsub = onSnapshot(
-      q,
-      (snapshot) => {
-        setComandas((prevComandas) => {
-          let lista = [...prevComandas];
+    const unsub = escutarComandasSalão(idBusca, (lista) => {
+      const chamadosAtuais = new Set<string>();
+      let temNovoChamado = false;
 
-          snapshot.docChanges().forEach((change) => {
-            const docId = change.doc.id;
-            if (change.type === "removed") {
-              // Remoção explícita da comanda ao ser liberada / arquivada
-              lista = lista.filter((c) => c.id !== docId);
-            } else if (change.type === "added" || change.type === "modified") {
-              const data = change.doc.data() as ComandaCliente;
-              if ((data as any).arquivada === true) {
-                // Comanda liberada/arquivada: remove do mapa do salão
-                lista = lista.filter((c) => c.id !== docId);
-                return;
-              }
-              // Se a comanda tem chamado ativo e foi modificada/adicionada recentemente, emite sinal sonoro
-              if (data.chamadoGarcom?.ativo) {
-                audioAlertService.tocarChamadoGarcom();
-              }
-
-              const comandaItem: ComandaCliente & { refPath: string } = {
-                ...data,
-                id: docId,
-                refPath: change.doc.ref.path,
-              };
-              const index = lista.findIndex((c) => c.id === docId);
-              if (index >= 0) {
-                lista[index] = comandaItem;
-              } else {
-                lista.push(comandaItem);
-              }
-            }
-          });
-
-          // Reconstrói as mesas com base nas comandas ativas e no limite de mesas do plano
-          const mapa = new Map<number, MesaOperacional>();
-          for (let i = 1; i <= maxMesas; i++) {
-            mapa.set(i, { numero: i, status: "livre", comandas: [] });
+      for (const c of lista) {
+        if (c.chamadoGarcom?.ativo) {
+          const chave = `${c.mesa}_${c.id}`;
+          chamadosAtuais.add(chave);
+          if (chamadosAtivosRef.current !== null && !chamadosAtivosRef.current.has(chave)) {
+            temNovoChamado = true;
           }
-
-          // Popula com comandas do Firestore (somente ativas, ignorando arquivadas)
-          for (const c of lista) {
-            if ((c as any).arquivada === true) continue;
-            const numMesa = Number(c.mesa) || 1;
-            const mesaAtual = mapa.get(numMesa) || { numero: numMesa, status: "livre", comandas: [] };
-
-            const garcomChamadoAtivo = Boolean(c.chamadoGarcom?.ativo);
-
-            mesaAtual.comandas.push({
-              id: c.id,
-              nomeCliente: c.nomeCliente,
-              subtotal: c.subtotal || 0,
-              status: c.status,
-              metodoPagamento: c.metodoPagamento,
-              itens: [],
-              chamadoGarcom: c.chamadoGarcom,
-            });
-
-            if (garcomChamadoAtivo) {
-              mesaAtual.chamandoGarcom = true;
-            }
-
-            // Define o status global da mesa com a regra de "paga_ocupada" e alerta de tolerância
-            if (c.status === "conta_pedida") {
-              mesaAtual.status = "conta_pedida";
-            } else if (c.status === "pago") {
-              // Se já temos comanda paga, checa se TODAS as comandas da mesa foram pagas
-              const todasPagas = mesaAtual.comandas.every((cmd) => cmd.status === "pago");
-              if (todasPagas && mesaAtual.status !== "conta_pedida") {
-                mesaAtual.status = "paga_ocupada";
-
-                // Registra o momento em que a conta foi paga a partir de atualizadoEm
-                const millisPago = parseDateToMillis(c.atualizadoEm);
-
-                if (millisPago) {
-                  if (!mesaAtual.pagoEm || millisPago > mesaAtual.pagoEm) {
-                    mesaAtual.pagoEm = millisPago;
-                  }
-                }
-
-                // Alerta Proativo de Upsell: verifica se já ultrapassou o tempo de tolerância
-                if (mesaAtual.pagoEm) {
-                  const minutosPassados = (Date.now() - mesaAtual.pagoEm) / (1000 * 60);
-                  if (minutosPassados >= TEMPO_TOLERANCIA_MINUTOS) {
-                    mesaAtual.alertaUpsell = true;
-                  }
-                }
-              }
-            } else if (mesaAtual.status !== "conta_pedida" && mesaAtual.status !== "paga_ocupada") {
-              mesaAtual.status = "ocupada";
-            }
-
-            mapa.set(numMesa, mesaAtual);
-          }
-
-          const novasMesas = Array.from(mapa.values());
-          setMesas(novasMesas);
-
-          // Sincroniza a mesa selecionada se estiver aberta no modal
-          setMesaSelecionada((prevSelecionada) => {
-            if (!prevSelecionada) return null;
-            const mesaAtualizada = mapa.get(prevSelecionada.numero);
-            return mesaAtualizada || { numero: prevSelecionada.numero, status: "livre", comandas: [] };
-          });
-
-          return lista;
-        });
-      },
-      (err) => {
-        console.warn("Listener de comandas do salão no Garçom indisponível:", err);
+        }
       }
-    );
+      chamadosAtivosRef.current = chamadosAtuais;
+      if (temNovoChamado) {
+        audioAlertService.tocarChamadoGarcom();
+      }
+
+      const mapa = construirMapaMesasSalao(lista, maxMesas);
+      setComandas(lista);
+      setMesas(Array.from(mapa.values()));
+      setMesaSelecionada((prevSelecionada) => {
+        if (!prevSelecionada) return null;
+        return mapa.get(prevSelecionada.numero) || {
+          numero: prevSelecionada.numero,
+          status: "livre",
+          comandas: [],
+        };
+      });
+    });
 
     return () => unsub();
   }, [restauranteId, restaurante?.id, slug, restaurante?.slug, maxMesas, bloqueadoPorAutoatendimento]);
 
-  // 2. Escuta pedidos prontos na cozinha (Bandeja / Avisos de Entrega) em tempo real
+  // 2. Escuta tickets prontos diretamente em kds_tickets (sem collectionGroup("pedidos"))
   useEffect(() => {
     if (bloqueadoPorAutoatendimento) return;
     const idBusca = restaurante?.id || restauranteId || slug || restaurante?.slug;
     if (!idBusca) return;
 
+    prontosNotificadosRef.current = null;
+
     const q = query(
-      collectionGroup(db, "pedidos"),
-      where("restauranteId", "==", idBusca)
+      collection(db, "restaurantes", idBusca, "kds_tickets"),
+      where("status", "==", "pronto")
     );
 
     const unsub = onSnapshot(
       q,
       (snapshot) => {
-        const prontos: PedidoComRef[] = [];
+        const prontos: Array<PedidoComRef & { pedidoRefPath?: string }> = [];
+        const idsAtuais = new Set<string>();
+        let temNovoPronto = false;
+
         snapshot.forEach((docSnap) => {
-          const data = docSnap.data() as PedidoRodada;
+          const data = docSnap.data() as PedidoRodada & { pedidoRefPath?: string };
           if (data.status === "pronto") {
+            idsAtuais.add(docSnap.id);
+            if (prontosNotificadosRef.current !== null && !prontosNotificadosRef.current.has(docSnap.id)) {
+              temNovoPronto = true;
+            }
             prontos.push({
               ...data,
               id: docSnap.id,
               refPath: docSnap.ref.path,
+              pedidoRefPath: data.pedidoRefPath,
             });
           }
         });
 
-        // Se entraram novos pedidos prontos, emite alerta de entrega
-        snapshot.docChanges().forEach((change) => {
-          if (change.type === "added" && (change.doc.data() as PedidoRodada).status === "pronto") {
-            audioAlertService.tocarPedidoPronto();
-          }
-        });
+        prontosNotificadosRef.current = idsAtuais;
+        if (temNovoPronto) {
+          audioAlertService.tocarPedidoPronto();
+        }
 
         // Ordena por data de criação (mais antigos primeiro para agilizar a entrega)
         prontos.sort((a, b) => millisOu(a.criadoEm) - millisOu(b.criadoEm));
@@ -590,11 +515,15 @@ export function GarcomView({
     return () => unsub();
   }, [restauranteId, restaurante?.id, slug, restaurante?.slug, bloqueadoPorAutoatendimento]);
 
-  // Carimbar pedido como entregue
-  const handleMarcarEntregue = async (refPath: string, pedidoId: string) => {
+  // Carimbar pedido como entregue (atualiza kds_tickets e pedidos atomicamente)
+  const handleMarcarEntregue = async (
+    refPath: string,
+    pedidoId: string,
+    pedidoRefPath?: string
+  ) => {
     setAtualizandoPedidoId(pedidoId);
     try {
-      await atualizarStatusPedido(refPath, "entregue");
+      await atualizarStatusPedido(refPath, "entregue", { pedidoRefPath });
     } catch (err) {
       console.error("Falha ao marcar pedido como entregue:", err);
     } finally {
@@ -850,7 +779,14 @@ export function GarcomView({
     setTimeout(() => setFeedbackInjecao(null), 5000);
   };
 
-  const mesasComContaPedida = mesas.filter((m) => m.status === "conta_pedida").length;
+  const mesasComContaPedida = useMemo(
+    () => mesas.filter((m) => m.status === "conta_pedida").length,
+    [mesas]
+  );
+  const mesasOfflineSet = useMemo(
+    () => new Set(pedidosOffline.map((p) => Number(p.mesaNumero))),
+    [pedidosOffline]
+  );
 
   if (bloqueadoPorAutoatendimento) {
     return (
@@ -1163,7 +1099,7 @@ export function GarcomView({
                     type="button"
                     size="sm"
                     disabled={estaAtualizando}
-                    onClick={() => handleMarcarEntregue(p.refPath, p.id)}
+                    onClick={() => handleMarcarEntregue(p.refPath, p.id, p.pedidoRefPath)}
                     className="h-9 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] rounded-lg shrink-0 flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1312,7 +1248,7 @@ export function GarcomView({
                       </Badge>
                     )}
 
-                    {pedidosOffline.some((p) => Number(p.mesaNumero) === m.numero) && (
+                    {mesasOfflineSet.has(m.numero) && (
                       <Badge className="bg-amber-600/90 text-white border border-amber-400/50 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 shadow-md flex items-center gap-1 animate-pulse">
                         <WifiOff className="w-3 h-3" />
                         Sync Pendente

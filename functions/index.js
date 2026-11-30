@@ -6,6 +6,8 @@ const {
 const admin = require('firebase-admin');
 const { getFirestore } = require('firebase-admin/firestore');
 const crypto = require('crypto');
+const util = require('util');
+const scryptAsync = util.promisify(crypto.scrypt);
 const {
   extrairIpConviavel,
   sanitizarChave,
@@ -15,21 +17,21 @@ const {
 
 admin.initializeApp();
 
-// Utilitários de Hash seguro para PIN com salt e scrypt (evita persistência em texto claro)
-function hashPin(pin, saltHex) {
+// Utilitários de Hash seguro para PIN com salt e scrypt assíncrono (não bloqueia o event loop)
+async function hashPin(pin, saltHex) {
   const salt = saltHex || crypto.randomBytes(16).toString('hex');
-  const derivedKey = crypto.scryptSync(String(pin).trim(), salt, 64);
+  const derivedKey = await scryptAsync(String(pin).trim(), salt, 64);
   return {
-    hash: derivedKey.toString('hex'),
+    hash: Buffer.from(derivedKey).toString('hex'),
     salt,
   };
 }
 
-function verifyPin(pin, storedHash, storedSalt) {
+async function verifyPin(pin, storedHash, storedSalt) {
   if (!storedHash || !storedSalt || !pin) return false;
   try {
-    const derivedKey = crypto.scryptSync(String(pin).trim(), storedSalt, 64);
-    const keyBuffer = Buffer.from(derivedKey.toString('hex'), 'hex');
+    const derivedKey = await scryptAsync(String(pin).trim(), storedSalt, 64);
+    const keyBuffer = Buffer.from(Buffer.from(derivedKey).toString('hex'), 'hex');
     const hashBuffer = Buffer.from(storedHash, 'hex');
     if (keyBuffer.length !== hashBuffer.length) return false;
     return crypto.timingSafeEqual(keyBuffer, hashBuffer);
@@ -218,8 +220,8 @@ exports.setStaffRole = functions.https.onCall(async (data, context) => {
     crachaToken,
     atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
   };
-  // Hasheia o PIN individual explícito com salt scrypt (nunca armazena em texto puro)
-  const { hash: pinHash, salt: pinSalt } = hashPin(pinDefinido);
+  // Hasheia o PIN individual explícito com salt scrypt assíncrono (nunca armazena em texto puro)
+  const { hash: pinHash, salt: pinSalt } = await hashPin(pinDefinido);
   docMembro.pinHash = pinHash;
   docMembro.pinSalt = pinSalt;
 
@@ -443,7 +445,7 @@ async function executarLoginComPin(firestoreDb, data, rawRequest) {
     membroElegivel
     && typeof mData.pinHash === 'string'
     && typeof mData.pinSalt === 'string'
-    && verifyPin(pinLimpo, mData.pinHash, mData.pinSalt)
+    && (await verifyPin(pinLimpo, mData.pinHash, mData.pinSalt))
   );
 
   // 4. Revalida e grava contadores na transação final para fechar a janela de concorrência.
@@ -472,7 +474,8 @@ async function executarLoginComPin(firestoreDb, data, rawRequest) {
       t.set(userRateLimitRef, userPayload, { merge: true });
       t.set(globalRestRateLimitRef, globalPayload, { merge: true });
     } else {
-      t.delete(ipRateLimitRef);
+      // Limpa apenas o contador do colaborador; preserva a janela por IP para evitar
+      // que um login válido zere tentativas de força bruta contra outros colaboradores.
       t.delete(userRateLimitRef);
     }
   });
@@ -550,6 +553,9 @@ exports.listarEquipePublica = functions.https.onCall(async (data, context) => {
       nome: m.nome || 'Colaborador',
       role: m.role || 'garcom',
       fotoUrl: m.fotoUrl || null,
+      statusTurno: ['em_servico', 'pausa', 'fora_de_turno'].includes(m.statusTurno)
+        ? m.statusTurno
+        : 'fora_de_turno',
     });
   });
 
@@ -811,7 +817,7 @@ async function executarLoginComQrSetor(firestoreDb, data, rawRequest, authApi = 
       t.set(userRateLimitRef, userPayload, { merge: true });
       t.set(globalRestRateLimitRef, globalPayload, { merge: true });
     } else {
-      t.delete(ipRateLimitRef);
+      // Preserva a janela por IP para impedir reset de força bruta com credencial válida de outro setor.
       t.delete(userRateLimitRef);
     }
   });
@@ -842,154 +848,6 @@ async function executarLoginComQrSetor(firestoreDb, data, rawRequest, authApi = 
 
 exports.loginComQrSetor = functions.https.onCall(async (data, context) => {
   return executarLoginComQrSetor(getDb(), data, context.rawRequest);
-});
-
-const ASSUNTOS_CONTATO_ESPECIALISTA = [
-  'duvida_planos',
-  'duvida_operacao',
-  'suporte_tecnico',
-  'comercial_pro',
-  'sugestao_lancamento',
-];
-
-/**
- * Recebe solicitações do Assistente / "Falar com Especialista" sem depender de WhatsApp.
- * Protegido por honeypot anti-bot e rate limit por IP (máx. 4 envios a cada 30 min).
- */
-async function executarEnviarContatoEspecialista(
-  firestoreDb,
-  data,
-  rawRequest,
-  authUid = null,
-  fetchFn = null
-) {
-  const payload = data || {};
-  if (typeof payload.website === 'string' && payload.website.trim().length > 0) {
-    return { sucesso: true, ignorado: true };
-  }
-
-  const nome = String(payload.nome || '').trim().slice(0, 80);
-  const email = String(payload.email || '').trim().toLowerCase().slice(0, 120);
-  const assuntoRaw = String(payload.assunto || 'duvida_planos').trim();
-  const assunto = ASSUNTOS_CONTATO_ESPECIALISTA.includes(assuntoRaw)
-    ? assuntoRaw
-    : 'duvida_planos';
-  const mensagem = String(payload.mensagem || '').trim().slice(0, 1200);
-  const restauranteId = typeof payload.restauranteId === 'string'
-    ? payload.restauranteId.trim().slice(0, 128)
-    : '';
-  const restauranteNome = typeof payload.restauranteNome === 'string'
-    ? payload.restauranteNome.trim().slice(0, 100)
-    : '';
-  const origem = typeof payload.origem === 'string'
-    ? payload.origem.trim().slice(0, 120)
-    : '';
-
-  if (nome.length < 2) {
-    throw new functions.https.HttpsError('invalid-argument', 'Informe seu nome para contato.');
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new functions.https.HttpsError('invalid-argument', 'Informe um e-mail válido para retorno.');
-  }
-  if (mensagem.length < 10) {
-    throw new functions.https.HttpsError(
-      'invalid-argument',
-      'Descreva brevemente sua dúvida ou solicitação (mínimo 10 caracteres).'
-    );
-  }
-
-  const agora = Date.now();
-  const janelaContatoMs = 30 * 60 * 1000;
-  const maxTentativasContatoIp = 4;
-  const clientIp = extrairIpConviavel(rawRequest);
-  const ipHash = crypto.createHash('sha256').update(clientIp || 'unknown_ip').digest('hex').slice(0, 24);
-  const rateRef = firestoreDb.collection('_contato_rate_limits').doc(`ip_${ipHash}`);
-  const chamadoId = `sup-${agora.toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
-  const chamadoRef = firestoreDb.collection('chamados_suporte').doc(chamadoId);
-
-  await firestoreDb.runTransaction(async (tx) => {
-    const rateSnap = await tx.get(rateRef);
-    const rateData = rateSnap.exists ? (rateSnap.data() || {}) : {};
-    const janelaExpirada = !rateData.janelaIniciadaEm || (agora - rateData.janelaIniciadaEm > janelaContatoMs);
-    const contagemAtual = janelaExpirada ? 0 : (Number(rateData.contagem) || 0);
-
-    if (contagemAtual >= maxTentativasContatoIp) {
-      throw new functions.https.HttpsError(
-        'resource-exhausted',
-        'Limite de envios atingido no momento. Aguarde alguns minutos ou escreva para suporte@mayamenu.com.br.'
-      );
-    }
-
-    tx.set(
-      rateRef,
-      {
-        contagem: contagemAtual + 1,
-        janelaIniciadaEm: janelaExpirada ? agora : rateData.janelaIniciadaEm,
-        atualizadoEm: agora,
-      },
-      { merge: true }
-    );
-
-    tx.set(chamadoRef, {
-      id: chamadoId,
-      nome,
-      email,
-      assunto,
-      mensagem,
-      restauranteId: restauranteId || null,
-      restauranteNome: restauranteNome || null,
-      authUid: authUid || null,
-      origem: origem || null,
-      status: 'pendente',
-      criadoEm: new Date(agora).toISOString(),
-    });
-  });
-
-  const ntfyUrl = String(process.env.NTFY_CONTATO_URL || '').trim();
-  const httpFetch = fetchFn || (typeof fetch === 'function' ? fetch : null);
-  if (httpFetch && /^https?:\/\//i.test(ntfyUrl)) {
-    const appBaseUrl = String(process.env.MAYAMENU_APP_URL || 'https://mayamenu.com.br')
-      .trim()
-      .replace(/\/+$/, '');
-    const safeTitle =
-      `MAYaMenu: ${assunto} (${nome})`
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^\x20-\x7E]/g, '')
-        .trim()
-        .slice(0, 100) || 'MAYaMenu: Novo chamado';
-    try {
-      await httpFetch(ntfyUrl, {
-        method: 'POST',
-        headers: {
-          Title: safeTitle,
-          Priority: 'default',
-          Tags: 'speech_balloon',
-          Click: `${appBaseUrl}/superadmin`,
-        },
-        body: `${nome} <${email}>${restauranteNome ? ` [${restauranteNome}]` : ''}\n${mensagem}`,
-        ...(typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-          ? { signal: AbortSignal.timeout(3000) }
-          : {}),
-      });
-    } catch {
-      // Falha no canal opcional de push não anula o chamado salvo
-    }
-  }
-
-  return {
-    sucesso: true,
-    chamadoId,
-  };
-}
-
-exports.enviarContatoEspecialista = functions.https.onCall(async (data, context) => {
-  return executarEnviarContatoEspecialista(
-    getDb(),
-    data,
-    context.rawRequest,
-    context.auth?.uid || null
-  );
 });
 
 /**
@@ -1041,8 +899,8 @@ exports.atualizarPinColaborador = functions.https.onCall(async (data, context) =
     throw new functions.https.HttpsError('not-found', 'Colaborador ativo não encontrado neste restaurante.');
   }
 
-  // Gera hash e salt criptográfico seguro (elimina texto puro).
-  const { hash: pinHash, salt: pinSalt } = hashPin(pinLimpo);
+  // Gera hash e salt criptográfico seguro assíncrono (elimina texto puro).
+  const { hash: pinHash, salt: pinSalt } = await hashPin(pinLimpo);
   await membroRef.update({
     pinHash,
     pinSalt,
@@ -1878,30 +1736,39 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
 
     // 5. Valida estado da comanda (somente estados abertos recebem novos pedidos;
     // comandas arquivadas/encerradas/kill de visitas anteriores são reabertas como nova visita)
+    let pedidosLegadosParaLimpar = [];
+    const comandaAtual = comandaSnap.exists ? (comandaSnap.data() || {}) : {};
+    const ehReaberturaEncerrada =
+      comandaSnap.exists &&
+      (comandaAtual.arquivada === true ||
+        comandaAtual.status === 'arquivada' ||
+        comandaAtual.status === 'encerrada' ||
+        comandaAtual.status === 'kill');
+
     if (comandaSnap.exists) {
-      const cData = comandaSnap.data() || {};
-      const ehVisitaAnteriorEncerrada =
-        cData.status === 'arquivada' ||
-        cData.status === 'encerrada' ||
-        cData.status === 'kill';
-      if (!ehVisitaAnteriorEncerrada && !STATUS_COMANDA_PERMITIDOS.has(cData.status)) {
+      if (!ehReaberturaEncerrada && !STATUS_COMANDA_PERMITIDOS.has(comandaAtual.status)) {
         throw new functions.https.HttpsError(
           'failed-precondition',
           'Esta comanda já solicitou fechamento ou foi encerrada no caixa.'
         );
       }
-      if (!ehVisitaAnteriorEncerrada && cData.restauranteId && cData.restauranteId !== realRestauranteId) {
+      if (!ehReaberturaEncerrada && comandaAtual.restauranteId && comandaAtual.restauranteId !== realRestauranteId) {
         throw new functions.https.HttpsError('permission-denied', 'Comanda pertence a outro restaurante.');
+      }
+      if (ehReaberturaEncerrada) {
+        const pedidosLegadosSnap = await t.get(comandaRef.collection('pedidos'));
+        pedidosLegadosParaLimpar = pedidosLegadosSnap.docs;
+        if (pedidosLegadosParaLimpar.length + 5 > MAX_ESCRITAS_POR_TRANSACAO) {
+          throw new functions.https.HttpsError(
+            'failed-precondition',
+            'Histórico residual da comanda excede o limite operacional de reabertura.'
+          );
+        }
       }
     }
 
-    // 6. Gravação atômica (comanda + pedido + kds_ticket + registro de idempotência)
+    // 6. Gravação atômica (limpeza de visita anterior se aplicável + comanda + pedido + kds_ticket + idempotência)
     const agoraServer = admin.firestore.FieldValue.serverTimestamp();
-    const comandaAtual = comandaSnap.exists ? (comandaSnap.data() || {}) : {};
-    const ehReaberturaEncerrada =
-      comandaAtual.status === 'arquivada' ||
-      comandaAtual.status === 'encerrada' ||
-      comandaAtual.status === 'kill';
     const subtotalAtualCentavos = !comandaSnap.exists || ehReaberturaEncerrada
       ? 0
       : Math.round((Number(comandaAtual.subtotal) || 0) * 100);
@@ -1917,10 +1784,19 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
       atualizadoEm: agoraServer,
       status: !comandaSnap.exists || ehReaberturaEncerrada ? 'aguardando_pratos' : comandaAtual.status,
     };
-    if (!comandaSnap.exists) {
+    if (!comandaSnap.exists || ehReaberturaEncerrada) {
       dadosComanda.criadoEm = agoraServer;
     }
-    t.set(comandaRef, dadosComanda, { merge: true });
+
+    pedidosLegadosParaLimpar.forEach((oldDoc) => {
+      t.delete(oldDoc.ref);
+    });
+
+    if (ehReaberturaEncerrada) {
+      t.set(comandaRef, dadosComanda);
+    } else {
+      t.set(comandaRef, dadosComanda, { merge: true });
+    }
 
     t.set(pedidoRef, {
       id: pedidoIdLimpo,
@@ -2149,20 +2025,34 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
       throw new functions.https.HttpsError('failed-precondition', 'Mesa inexistente, inativa, reservada ou bloqueada para atendimento.');
     }
 
+    const cDataExistente = comandaSnap.exists ? (comandaSnap.data() || {}) : {};
+    const ehVisitaAnteriorEncerrada =
+      comandaSnap.exists &&
+      (cDataExistente.arquivada === true ||
+        cDataExistente.status === 'arquivada' ||
+        cDataExistente.status === 'encerrada' ||
+        cDataExistente.status === 'kill');
+    let pedidosLegadosParaLimpar = [];
+
     if (comandaSnap.exists) {
-      const cData = comandaSnap.data() || {};
-      const ehVisitaAnteriorEncerrada =
-        cData.status === 'arquivada' ||
-        cData.status === 'encerrada' ||
-        cData.status === 'kill';
-      if (!ehVisitaAnteriorEncerrada && !STATUS_COMANDA_PERMITIDOS.has(cData.status)) {
+      if (!ehVisitaAnteriorEncerrada && !STATUS_COMANDA_PERMITIDOS.has(cDataExistente.status)) {
         throw new functions.https.HttpsError(
           'failed-precondition',
           'Esta comanda já solicitou fechamento ou foi encerrada no caixa.'
         );
       }
-      if (!ehVisitaAnteriorEncerrada && cData.restauranteId && cData.restauranteId !== realRestauranteId) {
+      if (!ehVisitaAnteriorEncerrada && cDataExistente.restauranteId && cDataExistente.restauranteId !== realRestauranteId) {
         throw new functions.https.HttpsError('permission-denied', 'Comanda pertence a outro restaurante.');
+      }
+      if (ehVisitaAnteriorEncerrada) {
+        const pedidosLegadosSnap = await t.get(comandaRef.collection('pedidos'));
+        pedidosLegadosParaLimpar = pedidosLegadosSnap.docs;
+        if (pedidosLegadosParaLimpar.length + 5 > MAX_ESCRITAS_POR_TRANSACAO) {
+          throw new functions.https.HttpsError(
+            'failed-precondition',
+            'Histórico residual da comanda excede o limite operacional de reabertura.'
+          );
+        }
       }
     }
 
@@ -2221,7 +2111,11 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
     });
 
     const agoraServer = admin.firestore.FieldValue.serverTimestamp();
-    if (!comandaSnap.exists) {
+    pedidosLegadosParaLimpar.forEach((oldDoc) => {
+      t.delete(oldDoc.ref);
+    });
+
+    if (!comandaSnap.exists || ehVisitaAnteriorEncerrada) {
       t.set(comandaRef, {
         id: clienteIdLimpo,
         restauranteId: realRestauranteId,
@@ -2232,17 +2126,18 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
         criadoEm: agoraServer,
         atualizadoEm: agoraServer,
         subtotal: subtotalServidor,
+        arquivada: false,
         status: 'aguardando_pratos',
       });
     } else {
-      const cData = comandaSnap.data() || {};
-      const subtotalAtualCentavos = Math.round((Number(cData.subtotal) || 0) * 100);
+      const subtotalAtualCentavos = Math.round((Number(cDataExistente.subtotal) || 0) * 100);
       t.update(comandaRef, {
         restauranteId: realRestauranteId,
         slug: realSlug,
         nomeCliente: nomeLimpo,
         mesa: mesaNumero,
         numeroMesa: mesaNumero,
+        arquivada: false,
         atualizadoEm: agoraServer,
         subtotal: (subtotalAtualCentavos + subtotalCentavos) / 100,
         status: 'aguardando_pratos',
@@ -2425,10 +2320,13 @@ async function executarFecharComanda(firestoreDb, authUid, authToken, payload) {
   const { mesaId: mesaStr } = normalizarMesaIdentificador(mesa);
   const cId = normalizarIdDocumentoOperacional(clienteId, 'Identificador da comanda');
   const comandaRef = restDoc.ref.collection('mesas').doc(mesaStr).collection('comandas_abertas').doc(cId);
+  const restData = restDoc.data() || {};
   // ID único por fechamento. Fica fora do callback transacional para permanecer estável
   // quando o Firestore reexecuta a transação por conflito.
   const selloutEventId = crypto.randomBytes(32).toString('hex');
   const selloutOutboxRef = restDoc.ref.collection('_sellout_outbox').doc(selloutEventId);
+  const movId = `pag_${mesaStr}_${cId}_${selloutEventId.slice(0, 12)}`.slice(0, 120);
+  const movRef = restDoc.ref.collection('movimentacoes_caixa').doc(movId);
   const agoraServer = admin.firestore.FieldValue.serverTimestamp();
   const agoraIso = new Date().toISOString();
   let resultado = null;
@@ -2452,12 +2350,30 @@ async function executarFecharComanda(firestoreDb, authUid, authToken, payload) {
       const s = (d.data() || {}).status;
       return s !== 'cancelado' && s !== 'estornado';
     });
-    if (pedidosAtivos.length * 2 + 2 > MAX_ESCRITAS_POR_TRANSACAO) {
+    if (pedidosAtivos.length * 2 + 4 > MAX_ESCRITAS_POR_TRANSACAO) {
       throw new functions.https.HttpsError('failed-precondition', 'Comanda excede o limite operacional de pedidos.');
     }
     const kdsRefs = pedidosAtivos.map((d) => restDoc.ref.collection('kds_tickets').doc(d.id));
-    const kdsSnaps = kdsRefs.length > 0 ? await t.getAll(...kdsRefs) : [];
-    const selloutOutboxSnap = await t.get(selloutOutboxRef);
+    const [kdsSnaps, selloutOutboxSnap, movSnap] = await Promise.all([
+      kdsRefs.length > 0 ? t.getAll(...kdsRefs) : Promise.resolve([]),
+      t.get(selloutOutboxRef),
+      t.get(movRef),
+    ]);
+
+    // Subtotal autoritativo recalculado dos pedidos ativos (fallback seguro para comanda sem pedidos individuais)
+    let subtotalAtivoCentavos = 0;
+    if (pedidosAtivos.length > 0) {
+      pedidosAtivos.forEach((pedDoc) => {
+        subtotalAtivoCentavos += Math.round((Number(pedDoc.data()?.subtotal) || 0) * 100);
+      });
+    } else {
+      subtotalAtivoCentavos = Math.max(0, Math.round((Number(c.subtotal) || 0) * 100));
+    }
+    const taxaPctRaw = Number(restData.configuracoes?.taxaServico);
+    const taxaPct = Number.isFinite(taxaPctRaw) && taxaPctRaw >= 0 && taxaPctRaw <= 30 ? taxaPctRaw : 10;
+    const taxaAtiva = c.taxaServicoAtiva !== false;
+    const taxaServicoCentavos = taxaAtiva ? Math.round(subtotalAtivoCentavos * (taxaPct / 100)) : 0;
+    const valorTotalCentavos = subtotalAtivoCentavos + taxaServicoCentavos;
 
     // Compatibilidade com pedidos antigos: recupera origem patrocinada pelo menu server-side
     // somente para itens cujo ID tem prefixo reservado spn- e ainda não carregam origem.
@@ -2515,8 +2431,30 @@ async function executarFecharComanda(firestoreDb, authUid, authToken, payload) {
       pagoEm: agoraServer,
       encerradaEm: agoraServer,
       encerradaPorUid: authUid,
+      movimentacaoFechamentoId: movId,
       atualizadoEm: agoraServer,
     });
+    if (!movSnap.exists) {
+      const movPayload = {
+        idempotencyKey: movId,
+        sessaoMesaId: cId,
+        mesa: Number(mesaStr) || mesaStr,
+        tipo: 'pagamento_total',
+        subtotalCentavos: subtotalAtivoCentavos,
+        taxaServicoCentavos,
+        valorCentavos: valorTotalCentavos,
+        entraNoFaturamento: true,
+        metodoPagamento: c.metodoPagamento || null,
+        operadorUid: authUid,
+        motivo: null,
+        criadoEm: agoraServer,
+      };
+      if (typeof t.create === 'function') {
+        t.create(movRef, movPayload);
+      } else {
+        t.set(movRef, movPayload);
+      }
+    }
     if (itensSellout.length > 0 && !selloutOutboxSnap.exists) {
       t.create(selloutOutboxRef, {
         eventId: selloutEventId,
@@ -2528,7 +2466,120 @@ async function executarFecharComanda(firestoreDb, authUid, authToken, payload) {
         processado: false,
       });
     }
-    resultado = { sucesso: true, idempotente: false };
+    resultado = {
+      sucesso: true,
+      idempotente: false,
+      movimentacaoId: movId,
+      valorCentavos: valorTotalCentavos,
+    };
+  });
+
+  return resultado;
+}
+
+/**
+ * Cancela um pedido ativo no backend de forma atômica, atualizando o ticket KDS
+ * e recalculando o subtotal da comanda a partir dos pedidos restantes.
+ */
+async function executarCancelarPedido(firestoreDb, authUid, authToken, payload) {
+  const { restauranteId, mesa, clienteId, pedidoId, motivo } = payload || {};
+  if (!authUid) {
+    throw new functions.https.HttpsError('unauthenticated', 'Autenticação necessária.');
+  }
+  if (!restauranteId || mesa === undefined || mesa === null || !clienteId || !pedidoId) {
+    throw new functions.https.HttpsError(
+      'invalid-argument',
+      'Campos restauranteId, mesa, clienteId e pedidoId são obrigatórios.'
+    );
+  }
+
+  const restDoc = await resolverRestDoc(firestoreDb, restauranteId);
+  await verificarPermissaoOperacionalRestaurante(
+    firestoreDb,
+    restDoc,
+    authUid,
+    authToken,
+    ['owner', 'admin', 'garcom', 'cozinha']
+  );
+
+  const { mesaId: mesaStr } = normalizarMesaIdentificador(mesa);
+  const cId = normalizarIdDocumentoOperacional(clienteId, 'Identificador da comanda');
+  const pId = normalizarIdDocumentoOperacional(pedidoId, 'Identificador do pedido');
+  const motivoLimpo = String(motivo || '').trim().slice(0, 200) || null;
+
+  const comandaRef = restDoc.ref.collection('mesas').doc(mesaStr).collection('comandas_abertas').doc(cId);
+  const pedidoRef = comandaRef.collection('pedidos').doc(pId);
+  const kdsRef = restDoc.ref.collection('kds_tickets').doc(pId);
+  const agoraServer = admin.firestore.FieldValue.serverTimestamp();
+  let resultado = null;
+
+  await firestoreDb.runTransaction(async (t) => {
+    const [comandaSnap, pedidoSnap, kdsSnap, pedidosSnap] = await Promise.all([
+      t.get(comandaRef),
+      t.get(pedidoRef),
+      t.get(kdsRef),
+      t.get(comandaRef.collection('pedidos')),
+    ]);
+
+    if (!comandaSnap.exists || !pedidoSnap.exists) {
+      throw new functions.https.HttpsError('not-found', 'Comanda ou pedido não encontrado.');
+    }
+
+    const cData = comandaSnap.data() || {};
+    const pData = pedidoSnap.data() || {};
+    if (cData.restauranteId && cData.restauranteId !== restDoc.id) {
+      throw new functions.https.HttpsError('permission-denied', 'Comanda pertence a outro restaurante.');
+    }
+    if (cData.status === 'pago' || cData.arquivada === true) {
+      throw new functions.https.HttpsError('failed-precondition', 'Não é possível cancelar pedido de comanda encerrada.');
+    }
+    if (pData.status === 'cancelado' || pData.status === 'estornado') {
+      resultado = {
+        sucesso: true,
+        idempotente: true,
+        subtotalAtualizado: Number(cData.subtotal || 0),
+      };
+      return;
+    }
+    if (pData.status === 'entregue' || pData.status === 'pago') {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'Pedidos já entregues ou pagos não podem ser cancelados diretamente.'
+      );
+    }
+
+    let novoSubtotalCentavos = 0;
+    pedidosSnap.docs.forEach((docPed) => {
+      if (docPed.id === pId) return;
+      const d = docPed.data() || {};
+      if (d.status !== 'cancelado' && d.status !== 'estornado') {
+        novoSubtotalCentavos += Math.round((Number(d.subtotal) || 0) * 100);
+      }
+    });
+    const novoSubtotal = Number((novoSubtotalCentavos / 100).toFixed(2));
+
+    t.update(pedidoRef, {
+      status: 'cancelado',
+      canceladoPorUid: authUid,
+      motivoCancelamento: motivoLimpo,
+      atualizadoEm: agoraServer,
+    });
+    if (kdsSnap.exists) {
+      t.update(kdsRef, {
+        status: 'cancelado',
+        atualizadoEm: agoraServer,
+      });
+    }
+    t.update(comandaRef, {
+      subtotal: novoSubtotal,
+      atualizadoEm: agoraServer,
+    });
+
+    resultado = {
+      sucesso: true,
+      idempotente: false,
+      subtotalAtualizado: novoSubtotal,
+    };
   });
 
   return resultado;
@@ -2549,7 +2600,10 @@ async function executarProcessarSelloutOutbox(firestoreDb, restauranteId, eventI
     throw new Error('Outbox de sell-out inválido ou acima do limite operacional.');
   }
 
-  for (const item of outbox.itens) {
+  const MAX_RESTAURANTES_CONTABILIZADOS = 1000;
+  const CONCORRENCIA_OUTBOX = 10;
+
+  const processarItemOutbox = async (item) => {
     const patrocinadorId = String(item.patrocinadorId || '');
     const itemId = String(item.itemId || '');
     const quantidade = Number(item.quantidade);
@@ -2569,9 +2623,19 @@ async function executarProcessarSelloutOutbox(firestoreDb, restauranteId, eventI
       if (markerSnap.exists) return;
       const atual = metricSnap.exists ? (metricSnap.data() || {}) : {};
       const restaurantes = Array.isArray(atual.restaurantesContabilizados)
-        ? atual.restaurantesContabilizados.slice()
+        ? atual.restaurantesContabilizados.slice(0, MAX_RESTAURANTES_CONTABILIZADOS)
         : [];
-      if (!restaurantes.includes(restauranteId)) restaurantes.push(restauranteId);
+      const jaContabilizado = restaurantes.includes(restauranteId);
+      if (!jaContabilizado && restaurantes.length < MAX_RESTAURANTES_CONTABILIZADOS) {
+        restaurantes.push(restauranteId);
+      }
+      const totalRestAnterior = Number.isFinite(Number(atual.totalRestaurantesContabilizados))
+        ? Number(atual.totalRestaurantesContabilizados)
+        : restaurantes.length;
+      const totalRestaurantesContabilizados = jaContabilizado
+        ? Math.max(totalRestAnterior, restaurantes.length)
+        : Math.max(totalRestAnterior + 1, restaurantes.length);
+
       const payloadMetric = {
         itemId,
         itemNome: String(item.itemNome || itemId),
@@ -2579,6 +2643,7 @@ async function executarProcessarSelloutOutbox(firestoreDb, restauranteId, eventI
         totalUnidadesVendidas: Number(atual.totalUnidadesVendidas || 0) + quantidade,
         faturamentoTotalEstimado: Number(atual.faturamentoTotalEstimado || 0) + valorTotalCentavos / 100,
         restaurantesContabilizados: restaurantes,
+        totalRestaurantesContabilizados,
         ultimaVendaEm: new Date().toISOString(),
       };
       if (metricSnap.exists) tx.set(metricRef, payloadMetric, { merge: true });
@@ -2592,6 +2657,11 @@ async function executarProcessarSelloutOutbox(firestoreDb, restauranteId, eventI
         processadoEm: admin.firestore.FieldValue.serverTimestamp(),
       });
     });
+  };
+
+  for (let i = 0; i < outbox.itens.length; i += CONCORRENCIA_OUTBOX) {
+    const lote = outbox.itens.slice(i, i + CONCORRENCIA_OUTBOX);
+    await Promise.all(lote.map((item) => processarItemOutbox(item)));
   }
 
   await outboxRef.update({
@@ -2671,8 +2741,14 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
     let totalEscritas = 3; // histórico + métrica (+ margem)
     const operacoes = [];
 
-    for (const item of pendentes) {
-      const pedidosSnap = await t.get(item.ref.collection('pedidos'));
+    // Leituras de pedidos das comandas pendentes em paralelo (evita N+1 sequencial dentro da transação)
+    const pedidosSnaps = await Promise.all(
+      pendentes.map((item) => t.get(item.ref.collection('pedidos')))
+    );
+
+    for (let idx = 0; idx < pendentes.length; idx += 1) {
+      const item = pendentes[idx];
+      const pedidosSnap = pedidosSnaps[idx];
       let subtotalComandaCentavos = 0;
       const kdsRefs = [];
       pedidosSnap.forEach((pDoc) => {
@@ -3012,7 +3088,7 @@ async function executarAutenticarPatrocinador(firestoreDb, payload, rawRequest) 
       return;
     }
 
-    tx.delete(ipRateRef);
+    // Preserva a janela por IP no sucesso para evitar reset de força bruta com chave conhecida.
     tx.delete(keyRateRef);
     patrocinadorData = atual;
   });
@@ -3858,6 +3934,33 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
   }
 }
 
+async function limitarConfirmacaoPagamentoPro(firestoreDb, authUid) {
+  const rateRef = firestoreDb.collection('pagamentos_pro_confirm_rate_limits').doc(authUid);
+  await firestoreDb.runTransaction(async (tx) => {
+    const snap = await tx.get(rateRef);
+    const atual = snap.exists ? snap.data() || {} : {};
+    const agora = Date.now();
+    const inicioJanela = Number(atual.inicioJanela || 0);
+    const dentroJanela = inicioJanela > 0 && agora - inicioJanela < 10 * 60 * 1000;
+    const tentativas = dentroJanela ? Number(atual.tentativas || 0) : 0;
+    if (tentativas >= 20) {
+      throw new functions.https.HttpsError(
+        'resource-exhausted',
+        'Muitas consultas de confirmação de pagamento. Aguarde alguns minutos.'
+      );
+    }
+    tx.set(
+      rateRef,
+      {
+        inicioJanela: dentroJanela ? inicioJanela : agora,
+        tentativas: tentativas + 1,
+        atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+  });
+}
+
 async function executarConfirmarPagamentoProBackend(firestoreDb, auth, payload) {
   const authUid = auth?.uid;
   if (!authUid) throw new functions.https.HttpsError('unauthenticated', 'Autenticação necessária.');
@@ -3871,6 +3974,8 @@ async function executarConfirmarPagamentoProBackend(firestoreDb, auth, payload) 
   if (!/^[a-f0-9-]{36}$/i.test(attemptId)) {
     throw new functions.https.HttpsError('invalid-argument', 'Tentativa de pagamento inválida.');
   }
+  await limitarConfirmacaoPagamentoPro(firestoreDb, authUid);
+
   const attemptRef = firestoreDb.collection('pagamentos_pro').doc(attemptId);
   const attemptSnap = await attemptRef.get();
   if (!attemptSnap.exists) throw new functions.https.HttpsError('not-found', 'Tentativa de pagamento não encontrada.');
@@ -3891,6 +3996,17 @@ async function executarConfirmarPagamentoProBackend(firestoreDb, auth, payload) 
   if (!paymentId) return { sucesso: false, status: 'pending' };
   const payment = await consultarPagamentoMercadoPagoServidor(paymentId, token);
   if (!payment) return { sucesso: false, status: 'pending' };
+
+  // Se o paymentId informado pelo cliente pertence a outra tentativa (external_reference divergente),
+  // nunca envenena attempt.status para review_required nem aplica estorno de outro pagamento.
+  const externalRef = String(payment.external_reference || '');
+  if (externalRef !== attemptId) {
+    throw new functions.https.HttpsError(
+      'failed-precondition',
+      'O pagamento informado não corresponde a esta tentativa de assinatura.'
+    );
+  }
+
   const valorEstornadoCentavos = Math.round(Number(payment.transaction_amount_refunded || 0) * 100);
   if (['refunded', 'charged_back', 'cancelled'].includes(String(payment.status)) || valorEstornadoCentavos > 0) {
     const estorno = await executarProcessarEstornoPagamentoPro(firestoreDb, attemptId, payment);
@@ -3901,18 +4017,9 @@ async function executarConfirmarPagamentoProBackend(firestoreDb, auth, payload) 
   }
   const erroValidacao = validarPagamentoPro({ ...attempt, attemptId }, payment);
   if (erroValidacao) {
-    await marcarTentativaPagamentoRevisao(firestoreDb, attemptId, paymentId, erroValidacao);
     throw new functions.https.HttpsError('failed-precondition', erroValidacao);
   }
-  try {
-    return await executarProcessarPagamentoProAprovado(firestoreDb, attemptId, payment);
-  } catch (error) {
-    if (error instanceof functions.https.HttpsError &&
-        ['failed-precondition', 'permission-denied', 'already-exists'].includes(error.code)) {
-      await marcarTentativaPagamentoRevisao(firestoreDb, attemptId, paymentId, error.message);
-    }
-    throw error;
-  }
+  return await executarProcessarPagamentoProAprovado(firestoreDb, attemptId, payment);
 }
 
 async function executarMercadoPagoWebhook(firestoreDb, req, res) {
@@ -4098,6 +4205,21 @@ async function verificarRateLimitValidacaoCodigo(firestoreDb, refs) {
 async function registrarResultadoRateLimitValidacaoCodigo(firestoreDb, refs, sucesso) {
   await firestoreDb.runTransaction(async (tx) => {
     const [ipSnap, codigoSnap] = await Promise.all([tx.get(refs.ipRef), tx.get(refs.codigoRef)]);
+    const agora = Date.now();
+    const curIpData = ipSnap.exists ? ipSnap.data() : null;
+    const curCodigoData = codigoSnap.exists ? codigoSnap.data() : null;
+
+    // Revalidação atômica de bloqueio para eliminar janela TOCTOU sob rajadas paralelas.
+    const bloqueioTransacional = verificarBloqueioAtivo({
+      ipData: curIpData,
+      userData: curCodigoData,
+      globalData: null,
+      agora,
+    });
+    if (bloqueioTransacional.bloqueado) {
+      throw new functions.https.HttpsError('resource-exhausted', bloqueioTransacional.mensagem);
+    }
+
     if (sucesso) {
       // Limpa somente a contagem do código correto. Preservar a janela por IP
       // impede que um atacante use um voucher válido para zerar tentativas de enumeração.
@@ -4105,10 +4227,10 @@ async function registrarResultadoRateLimitValidacaoCodigo(firestoreDb, refs, suc
       return;
     }
     const payloads = calcularPayloadsFalha({
-      curIpData: ipSnap.exists ? ipSnap.data() : {},
-      curUserData: codigoSnap.exists ? codigoSnap.data() : {},
+      curIpData: curIpData || {},
+      curUserData: curCodigoData || {},
       curGlobalData: {},
-      agora: Date.now(),
+      agora,
     });
     tx.set(refs.ipRef, payloads.ipPayload, { merge: true });
     tx.set(refs.codigoRef, payloads.userPayload, { merge: true });
@@ -4649,6 +4771,7 @@ async function executarChamarGarcom(firestoreDb, authUid, payload) {
         throw new functions.https.HttpsError('resource-exhausted', 'Aguarde antes de solicitar o garçom novamente.');
       }
       t.update(comandaRef, {
+        arquivada: false,
         chamadoGarcom: { ativo: true, solicitadoEm: admin.firestore.FieldValue.serverTimestamp(), motivo: motivoSeguro },
         atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
       });
@@ -5068,7 +5191,6 @@ exports._internal = {
   executarLoginComPin,
   executarGerenciarQrAcessoSetor,
   executarLoginComQrSetor,
-  executarEnviarContatoEspecialista,
   executarSincronizarVersaoCardapioPublico,
   getMesaTokenSecret,
   verificarMesaToken,
@@ -5079,6 +5201,7 @@ exports._internal = {
   executarLancamentoPedidoGarcom,
   executarDefinirTaxaServicoMesa,
   executarFecharComanda,
+  executarCancelarPedido,
   executarLiberarMesa,
   executarDesativarMesa,
   executarReativarMesa,
@@ -5106,8 +5229,13 @@ exports._internal = {
   executarMercadoPagoWebhook,
   marcarTentativaPagamentoRevisao,
   limitarCriacaoPreferenciaPro,
+  limitarConfirmacaoPagamentoPro,
   executarTransferirMesaCliente,
 };
+
+exports.cancelarPedidoBackend = functions.https.onCall(async (data, context) => {
+  return executarCancelarPedido(getDb(), context.auth?.uid, context.auth?.token, data);
+});
 
 /**
  * Webhook HTTPS legado para Pix (DESCONTINUADO por segurança).

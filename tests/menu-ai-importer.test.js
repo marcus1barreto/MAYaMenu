@@ -32,6 +32,8 @@ const {
   AI_MENU_MAX_BYTES,
   DEFAULT_AZURE_OPENAI_DEPLOYMENT,
   validarArquivoCardapioIA,
+  validarMagicBytesArquivoCardapioIA,
+  validarOperationLocationAzure,
   normalizarRespostaMenuIA,
   sanitizarTextoMoedaPtBr,
   normalizarEndpointAzure,
@@ -283,6 +285,87 @@ runTest("Semente silenciosa: preenche canonicalCategory via IA ou fallback deter
 
   assert.strictEqual(normalizado.items[0].canonicalCategory, "massas");
   assert.strictEqual(normalizado.items[1].canonicalCategory, "bebidas_nao_alcoolicas");
+});
+
+runTest("P1-18 SSRF: validarOperationLocationAzure exige HTTPS e mesma origem do endpoint configurado", () => {
+  const analyzeUrl =
+    "https://di-mayamenu-prod.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-layout:analyze?api-version=2024-11-30";
+
+  const ok = validarOperationLocationAzure(
+    "https://di-mayamenu-prod.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-layout/analyzeResults/abc123",
+    analyzeUrl
+  );
+  assert.match(ok, /^https:\/\/di-mayamenu-prod\.cognitiveservices\.azure\.com\//);
+
+  // Origem diferente (tentativa de redirecionar chave Ocp-Apim-Subscription-Key para atacante)
+  assert.throws(
+    () =>
+      validarOperationLocationAzure(
+        "https://attacker.example.com/steal-key",
+        analyzeUrl
+      ),
+    /rejeitada por segurança/i
+  );
+
+  // HTTP sem TLS
+  assert.throws(
+    () =>
+      validarOperationLocationAzure(
+        "http://di-mayamenu-prod.cognitiveservices.azure.com/analyzeResults/abc123",
+        analyzeUrl
+      ),
+    /rejeitada por segurança/i
+  );
+});
+
+runTest("P1-18 Magic Bytes & Rota: valida assinatura real de JPG/PNG/WEBP/PDF e bloqueia arquivos falsificados", () => {
+  assert.deepStrictEqual(
+    validarMagicBytesArquivoCardapioIA(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), "image/jpeg"),
+    { valido: true }
+  );
+  assert.deepStrictEqual(
+    validarMagicBytesArquivoCardapioIA(
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      "image/png"
+    ),
+    { valido: true }
+  );
+  assert.deepStrictEqual(
+    validarMagicBytesArquivoCardapioIA(
+      new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50]),
+      "image/webp"
+    ),
+    { valido: true }
+  );
+  assert.deepStrictEqual(
+    validarMagicBytesArquivoCardapioIA(
+      new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]),
+      "application/pdf"
+    ),
+    { valido: true }
+  );
+
+  // HTML/texto disfarçado com MIME image/jpeg ou application/pdf é rejeitado
+  const fakeJpg = validarMagicBytesArquivoCardapioIA(
+    Buffer.from("<html><script>alert(1)</script></html>"),
+    "image/jpeg"
+  );
+  assert.strictEqual(fakeJpg.valido, false);
+
+  const fakePdf = validarMagicBytesArquivoCardapioIA(
+    Buffer.from("not a real pdf document"),
+    "application/pdf"
+  );
+  assert.strictEqual(fakePdf.valido, false);
+
+  const routeSrc = fs.readFileSync(
+    path.join(__dirname, "..", "src", "app", "api", "admin", "menu", "import-ai", "route.ts"),
+    "utf8"
+  );
+  assert.match(routeSrc, /validarMagicBytesArquivoCardapioIA/);
+  assert.match(routeSrc, /permissao\.suspenso/);
+  assert.match(routeSrc, /permissao\.moduloDesabilitado/);
+  assert.match(routeSrc, /ErroImportacaoMenuIA/);
 });
 
 console.log("\n=================================================");
