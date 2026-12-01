@@ -84,9 +84,7 @@ service cloud.firestore {
       let sub = r.get('assinatura', {});
       let pat = r.get('patrocinio', {});
       let override = r.get('planoAdminOverride', '');
-      let overridePermite = override in ['pro', 'free', 'enterprise'];
-      let semOverride = override == '' || override == null;
-      let planoEssencial = semOverride && (r.get('plano', '') == 'essencial'
+      let planoEssencial = (override == '' || override == null) && (r.get('plano', '') == 'essencial'
         || sub.get('planoId', '').matches('.*essencial.*'));
       let trialRegistrado = ('trialFimAt' in r) || ('trialFimEm' in r);
       let trialVigente = ('trialFimAt' in r) && (r.trialFimAt is timestamp) && r.trialFimAt > request.time;
@@ -97,9 +95,10 @@ service cloud.firestore {
       let patrocinioVigente = pat.get('ativo', false) == true
         && (!('dataExpiracaoAt' in pat)
           || ((pat.dataExpiracaoAt is timestamp) && pat.dataExpiracaoAt > request.time));
-      return overridePermite || (semOverride && !planoEssencial
-        && (trialVigente || assinaturaVigente || patrocinioVigente
-          || (!trialRegistrado && r.get('plano', 'free') in ['free', 'pro', 'enterprise'])));
+      return (override in ['pro', 'free', 'enterprise'])
+        || ((override == '' || override == null) && !planoEssencial
+          && (trialVigente || assinaturaVigente || patrocinioVigente
+            || (!trialRegistrado && r.get('plano', 'free') in ['free', 'pro', 'enterprise'])));
     }
 
     // Transições operacionais válidas para Pedidos e Tickets KDS
