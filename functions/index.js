@@ -1198,10 +1198,13 @@ async function executarValidarCriacaoMesaPlano(firestoreDb, restId, mesaRef) {
     return false;
   }
   try {
-    validarAcessoOperacionalPlano(restSnap.data() || {});
+    // Também valida o número da mesa: o trigger é a última barreira contra
+    // gravações diretas no Firestore que tentem exceder a capacidade contratada.
+    const mesa = normalizarMesaIdentificador(mesaRef.id);
+    validarLimiteMesaLicenciado(restSnap.data() || {}, mesa.numero);
     return true;
   } catch (error) {
-    if (error?.code === 'failed-precondition') {
+    if (error?.code === 'failed-precondition' || error?.code === 'invalid-argument') {
       await mesaRef.delete();
       return false;
     }
