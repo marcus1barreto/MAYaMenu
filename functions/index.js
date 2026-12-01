@@ -1195,10 +1195,12 @@ function validarAcessoOperacionalPlano(restData) {
   const assinatura = restData?.assinatura || {};
   const fimAssinatura = millisDataAtivacao(assinatura.dataExpiracao);
   const assinaturaVigente = assinatura.status === 'ativa' && (fimAssinatura === null || fimAssinatura > agoraMs);
+  const planoOverride = restData?.planoAdminOverride;
   const planoId = String(assinatura.planoId || '').toLowerCase();
-  if (planoId.includes('essencial') || restData?.plano === 'essencial') {
+  if (planoOverride === 'essencial' || (!planoOverride && (planoId.includes('essencial') || restData?.plano === 'essencial'))) {
     throw new functions.https.HttpsError('failed-precondition', 'O Plano Essencial permite somente a gestão do cardápio digital; a operação de mesas, pedidos, cozinha e garçom exige o Pro.');
   }
+  if (planoOverride === 'pro' || planoOverride === 'free') return;
   const trialRegistrado = restData?.trialFimEm !== undefined && restData?.trialFimEm !== null;
   if (trialRegistrado) {
     const fimTrial = millisDataAtivacao(restData.trialFimEm);
@@ -1276,9 +1278,10 @@ function validarLimiteMesaLicenciado(restData, numeroMesa) {
   const fimTrial=millisDataAtivacao(restData?.trialFimEm), trialRegistrado=restData?.trialFimEm!==undefined&&restData?.trialFimEm!==null;
   const trialVigente=fimTrial!==null&&agoraMs<fimTrial;
   if(trialRegistrado&&fimTrial===null)throw new functions.https.HttpsError('failed-precondition','A validade da avaliação está inconsistente. Entre em contato com o suporte.');
-  if(planoId.includes('essencial')||restData?.plano==='essencial')throw new functions.https.HttpsError('failed-precondition','O Plano Essencial inclui somente o cardápio digital. Contrate o Pro para habilitar mesas e pedidos.');
-  if(trialRegistrado&&!trialVigente&&!assinaturaVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
-  const limiteInformado=trialVigente&&!assinaturaVigente&&!patrocinioVigente?20:restData?.maxMesas??restData?.licenca?.limites?.maxMesas??restData?.licenca?.maxMesas;
+  const planoOverride=restData?.planoAdminOverride;
+  if(planoOverride==='essencial'||(!planoOverride&&(planoId.includes('essencial')||restData?.plano==='essencial')))throw new functions.https.HttpsError('failed-precondition','O Plano Essencial inclui somente o cardápio digital. Contrate o Pro para habilitar mesas e pedidos.');
+  if(!['pro','free'].includes(planoOverride)&&trialRegistrado&&!trialVigente&&!assinaturaVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
+  const limiteInformado=planoOverride==='pro'?20:planoOverride==='free'?Number(restData?.maxMesas??5):(trialVigente&&!assinaturaVigente&&!patrocinioVigente?20:restData?.maxMesas??restData?.licenca?.limites?.maxMesas??restData?.licenca?.maxMesas);
   const limiteBase = Number(limiteInformado);
   const extras = Math.max(0, Math.floor(Number(restData?.mesasExtrasContratadas ?? restData?.licenca?.mesasExtrasContratadas ?? 0) || 0));
   const limite = limiteBase + extras;
@@ -3505,6 +3508,7 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
 
     tx.update(restRef, {
       plano: plano.plano || 'pro',
+      planoAdminOverride: admin.firestore.FieldValue.delete(),
       maxMesas: Number(plano.maxMesas ?? 20),
       maxPratos: 9999,
       maxItensMenu: 9999,
@@ -3535,6 +3539,7 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
       novaDataExpiracao,
       previousState: {
         plano: restData.plano || 'free',
+        planoAdminOverride: restData.planoAdminOverride || null,
         maxMesas: restData.maxMesas ?? null,
         maxPratos: restData.maxPratos ?? null,
         maxItensMenu: restData.maxItensMenu ?? null,
@@ -3748,6 +3753,7 @@ async function executarProcessarEstornoPagamentoPro(firestoreDb, attemptId, paym
         patch.plano = assinaturaAnteriorAtiva
           ? (anterior.plano || 'pro')
           : (planoAnteriorSemAssinatura ? (anterior.plano || 'pro') : 'free');
+        patch.planoAdminOverride = anterior.planoAdminOverride || admin.firestore.FieldValue.delete();
         patch.maxMesas = assinaturaAnteriorAtiva
           ? (anterior.maxMesas ?? 30)
           : (planoRestaurado === 'pro' ? (anterior.maxMesas ?? 30) : 10);
