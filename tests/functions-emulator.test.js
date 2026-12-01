@@ -1526,8 +1526,9 @@ async function main() {
     const args = [db, "garcom_e", {}, { ...base, mesa: 2, comandasIds: ["cli_b"] }];
     const settled = await Promise.allSettled(Array.from({ length: 8 }, () => executarLiberarMesa(...args)));
     const fulfilled = settled.filter((r) => r.status === "fulfilled").map((r) => r.value);
-    assert.strictEqual(fulfilled.length, 1);
-    assert.strictEqual(fulfilled[0].idempotente, false);
+    assert.strictEqual(fulfilled.length, 8);
+    assert.strictEqual(fulfilled.filter((r) => r.idempotente === false).length, 1);
+    assert.strictEqual(fulfilled.filter((r) => r.idempotente === true).length, 7);
     const hist = await rest.collection("historico_sessoes_mesas").where("mesa", "==", 2).get();
     assert.strictEqual(hist.size, 1);
     assert.strictEqual(hist.docs[0].data().subtotalTotal, 30);
