@@ -1,11 +1,13 @@
 name: Commercial plan validation
 
 on:
-  push:
-    branches: [commercial/trial-30d-essencial-pro-2026-12]
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: commercial-plan-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
