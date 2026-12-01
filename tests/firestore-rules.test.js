@@ -110,6 +110,7 @@ async function runTests() {
       ["rest_trial_expirado", "owner_trial_expirado", { plano: "pro", trialFimEm: passado.toISOString(), trialFimAt: passado, trialStatus: "expirado", maxMesas: 20 }],
       ["rest_essencial", "owner_essencial", { plano: "essencial", maxMesas: 0, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracaoAt: futuro } }],
       ["rest_pro_pago", "owner_pro_pago", { plano: "pro", maxMesas: 20, assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracaoAt: futuro } }],
+      ["rest_pro_expirado", "owner_pro_expirado", { plano: "pro", maxMesas: 20, assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracaoAt: passado } }],
       ["rest_sponsor_essencial", "owner_sponsor_essencial", { plano: "essencial", maxMesas: 20, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracaoAt: futuro }, patrocinio: { ativo: true, dataExpiracaoAt: futuro } }],
     ]) {
       await db.doc("restaurantes/" + id).set({ ownerId, ...data });
@@ -382,6 +383,7 @@ async function runTests() {
       ["owner_trial_expirado", "rest_trial_expirado", false],
       ["owner_essencial", "rest_essencial", false],
       ["owner_pro_pago", "rest_pro_pago", true],
+      ["owner_pro_expirado", "rest_pro_expirado", false],
       ["owner_sponsor_essencial", "rest_sponsor_essencial", true],
     ];
     for (const [uid, restId, permitido] of cases) {
