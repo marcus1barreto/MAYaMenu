@@ -1112,10 +1112,10 @@ async function runTests() {
     await assertFails(ownerBDb.doc("restaurantes/rest_a/fichas_tecnicas/prato_1").get());
     await assertFails(cozinhaADb.doc("restaurantes/rest_a/fichas_tecnicas/prato_1").delete());
 
-    // Cozinha pode pausar item esgotado e sugerir rascunho pausado, mas não pode alterar preço nem publicar
+    // Cozinha pode pausar item esgotado, mas não pode alterar preço nem criar/publicar itens no catálogo.
     await assertSucceeds(cozinhaADb.doc("restaurantes/rest_a/cardapio/prato_1").update({ ativo: false }));
     await assertFails(cozinhaADb.doc("restaurantes/rest_a/cardapio/prato_1").update({ precoBase: 1 }));
-    await assertSucceeds(cozinhaADb.doc("restaurantes/rest_a/cardapio/rascunho_chef").set({
+    await assertFails(cozinhaADb.doc("restaurantes/rest_a/cardapio/rascunho_chef").set({
       nome: "Novo Prato Rascunho",
       precoBase: 0,
       ativo: false,
