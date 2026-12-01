@@ -2123,7 +2123,7 @@ export function AdminDashboard({
         {/* ABA: MAYA INTELIGÊNCIA / ANALYTICS (PREMIUM UPSELL) */}
         {abaAtiva === "analytics" && (
           <div className="relative min-h-[640px] rounded-3xl overflow-hidden border border-border bg-card p-4 sm:p-8 shadow-sm">
-            {/* CONTEÚDO DOS RELATÓRIOS (Desfocado apenas se for plano Free) */}
+            {/* CONTEÚDO DOS RELATÓRIOS (Desfocado apenas para concessões legadas sem analytics) */}
             {(() => {
               const planoAtual = getPlanoRestaurante(restaurante);
               const isFree = planoAtual === "free";
@@ -2310,7 +2310,7 @@ export function AdminDashboard({
                     )}
                   </div>
 
-                  {/* Só mostra o cadeado e o overlay se for plano 'free' (ou undefined) */}
+                  {/* Só mostra o cadeado e o overlay para concessões legadas sem analytics */}
                   {isFree && (() => {
                     const faturadoAcumulado = metricasConsolidadas?.totalFaturado || sessoesHistorico.reduce((acc, s) => acc + (Number(s.subtotalTotal) || 0), 0);
                     const clientesAcumulados = metricasConsolidadas?.totalClientes || sessoesHistorico.reduce((acc, s) => acc + (Number(s.quantidadePagantes) || 1), 0);
@@ -2350,7 +2350,7 @@ export function AdminDashboard({
                               </div>
                             </div>
                             <p className="text-[11px] text-muted-foreground pt-1 border-t border-amber-500/20">
-                              🔒 No plano Free, este histórico expira a cada 30 dias. Migre para o PRO para ter histórico vitalício, Curva ABC de pratos e mapa de calor do salão!
+                              🔒 Este histórico é limitado na concessão legada atual. Contrate o Pro para ter histórico completo, Curva ABC de pratos e mapa de calor do salão!
                             </p>
                           </div>
                         ) : (
