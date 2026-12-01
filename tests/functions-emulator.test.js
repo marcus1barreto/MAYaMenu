@@ -226,6 +226,27 @@ async function main() {
     assert.doesNotThrow(() => validarAcesso(expiradoComPatrocinio), "patrocínio vigente mantém operação");
   });
 
+  await runTest("Comercial: Essencial bloqueia login operacional por PIN no backend", async () => {
+    const restId = "essencial_login_blocked";
+    await db.doc("restaurantes/" + restId).set({
+      plano: "essencial",
+      maxMesas: 0,
+      assinatura: {
+        status: "ativa",
+        planoId: "essencial_mensal_2026",
+        dataExpiracao: new Date(Date.now() + 86400000).toISOString(),
+      },
+    });
+    await assert.rejects(
+      () => _internal.executarLoginComPin(
+        db,
+        { restauranteId: restId, colaboradorId: "garcom_essencial", pin: "1234" },
+        { headers: {}, socket: { remoteAddress: "127.0.0.1" } }
+      ),
+      /Plano Essencial/i
+    );
+  });
+
   await runTest("Comercial: Essencial mantém catálogo, mas bloqueia operação e mesas no servidor", async () => {
     const validarLimite = _internal.validarLimiteMesaLicenciado;
     const validarAcesso = _internal.validarAcessoOperacionalPlano;
