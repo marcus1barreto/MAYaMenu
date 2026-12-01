@@ -1626,7 +1626,7 @@ export function SuperAdminView() {
                         <div className="mt-4 pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
                           {/* 1. SEGMENTED CONTROL (Mudança Silenciosa e Rápida) */}
                           <div className="flex bg-muted rounded-lg p-1 border border-border shadow-inner">
-                            {/* Botão FREE */}
+                            {/* Botão FREE LEGADO */}
                             <button
                               type="button"
                               onClick={() => handleAlterarPlano(lic.restauranteId || lic.id, "free", lic.id)}
@@ -1635,7 +1635,16 @@ export function SuperAdminView() {
                                 : "text-muted-foreground hover:text-foreground"
                                 }`}
                             >
-                              FREE
+                              FREE LEGADO
+                            </button>
+
+                            {/* Botão ESSENCIAL */}
+                            <button
+                              type="button"
+                              onClick={() => handleAlterarPlano(lic.restauranteId || lic.id, "essencial", lic.id)}
+                              className={`min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${lic.plano === "essencial" ? "bg-card text-foreground shadow-xs border border-border" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                              ESSENCIAL
                             </button>
 
                             {/* Botão PRO */}
