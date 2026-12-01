@@ -150,7 +150,7 @@ export default function LandingPage() {
               {/* Badge Superior */}
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 mb-4 sm:mb-5 shadow-xs">
                 <Sparkles className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                <span>Experimente a versão free</span>
+                <span>Experimente grátis por 30 dias</span>
               </div>
 
               {/* Título H1 M3 Headline */}
@@ -165,11 +165,11 @@ export default function LandingPage() {
               <p className="mt-4 sm:mt-5 text-base sm:text-lg lg:text-xl text-neutral-600 max-w-2xl font-normal leading-relaxed">
                 Organize a sua cozinha, acabe com a confusão nos pedidos e controle todo o salão sem dor de cabeça.{" "}
                 <strong className="text-neutral-950 font-bold">
-                  Comece grátis com 5 mesas (sem limite de itens)
+                  Experimente todos os recursos do Pro por 30 dias
                 </strong>{" "}
-                e, se precisar crescer, adicione mesas extras por apenas{" "}
+                e depois escolha o plano ideal. O Essencial custa{" "}
                 <strong className="text-rose-600 font-bold">
-                  R$ 8,00/mês cada — incríveis 27 centavos por dia por mesa extra
+                  R$ 39,90/mês; o Pro custa R$ 119,90/mês
                 </strong>
                 .
               </p>
@@ -189,7 +189,7 @@ export default function LandingPage() {
               <div className="mt-6 flex flex-wrap items-center gap-3 sm:gap-4 text-xs font-medium text-neutral-600">
                 <span className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  Sem fidelidade ou multas
+                  Sem cobrança automática
                 </span>
                 <span className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -390,148 +390,21 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 4. SEÇÃO PREÇOS / PRÉ-LANÇAMENTO */}
-        {!moduloAtivo("mod.vendas_assinaturas") ? (
-          <section id="precos" className="py-16 md:py-24 border-t border-neutral-200 bg-neutral-50/60">
-            <div className="max-w-4xl mx-auto px-4 sm:px-6">
-              <div className="text-center mb-10 sm:mb-12">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 mb-3.5">
-                  Pré-lançamento Gratuito
-                </span>
-                <h2 className="text-3xl sm:text-5xl font-black text-neutral-950 tracking-tight">
-                  Organize a sua cozinha, acabe com a confusão nos pedidos.
-                </h2>
-                <p className="mt-4 text-neutral-600 text-base sm:text-lg max-w-xl mx-auto">
-                  Tecnologia limpa feita para quem vive a realidade do salão. Versão gratuita de pré-lançamento para até 5 mesas, com QR Code, Cozinha ao vivo, Atendimento e Pix.
-                </p>
-              </div>
-              <div className="rounded-3xl border border-neutral-200 bg-white p-6 sm:p-10 shadow-xl text-center space-y-4">
-                <div className="text-3xl sm:text-5xl font-black text-neutral-950">Grátis</div>
-                <p className="text-sm sm:text-base text-neutral-600 max-w-lg mx-auto">
-                  Até <strong>5 mesas grátis</strong> e <strong>sem limite de itens</strong>, com QR Code, <strong>KDS da Cozinha</strong>, solicitação de atendimento e <strong>Pix direto</strong>. Precisa de mais espaço? Adicione mesas extras por apenas <strong>R$ 8,00/mês cada</strong> — isso dá só <strong>27 centavos por dia por mesa extra</strong> para ter o controle completo do salão na palma da mão!
-                </p>
-                <p className="text-xs text-neutral-500">
-                  Versão PRO: até <strong>20 mesas</strong> (+ mesas extras a R$ 8,00/mês — 27 centavos/dia por mesa extra) e gestão avançada de equipe e salão.
-                </p>
-                <div className="pt-2">
-                  <Link
-                    href="/admin"
-                    className="inline-flex items-center justify-center rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold px-6 py-3 text-sm transition-colors"
-                  >
-                    Começar Grátis Agora
-                  </Link>
-                </div>
-              </div>
+        {/* 4. PLANOS E PREÇOS */}
+        <section id="precos" className="py-16 md:py-24 border-t border-neutral-200 bg-neutral-50/60">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6">
+            <div className="text-center mb-10">
+              <span className="inline-flex px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 mb-3">30 dias grátis • Sem cobrança automática</span>
+              <h2 className="text-3xl sm:text-5xl font-black text-neutral-950">Experimente. Depois escolha.</h2>
+              <p className="mt-4 text-neutral-600 text-sm sm:text-base max-w-2xl mx-auto">Todos os recursos do Pro ficam disponíveis durante 30 dias. Ao final, escolha Essencial ou Pro para continuar. Não há cobrança nem conversão automática.</p>
             </div>
-          </section>
-        ) : (
-          <section id="precos" className="py-16 md:py-24 border-t border-neutral-200 bg-neutral-50/60">
-            <div className="max-w-4xl mx-auto px-4 sm:px-6">
-              <div className="text-center mb-10 sm:mb-12">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 mb-3.5">
-                  Transparência Radical
-                </span>
-                <h2 className="text-3xl sm:text-5xl font-black text-neutral-950 tracking-tight">
-                  Uma parceria para os dias bons e de chuva.
-                </h2>
-                <p className="mt-4 text-neutral-600 text-base sm:text-lg max-w-xl mx-auto">
-                  Sem surpresas no fim do mês. Modelo de precificação justo feito para apoiar quem empreende na gastronomia.
-                </p>
-              </div>
-
-              {/* Card Principal de Preço */}
-              <div className="relative rounded-3xl border border-neutral-200 bg-white p-6 sm:p-12 shadow-xl overflow-hidden">
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-                  <div className="md:col-span-7 flex flex-col items-start">
-                    <div className="text-xs font-bold uppercase tracking-wider text-rose-600 mb-2">
-                      Mesa Extra Sob Demanda
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-4xl sm:text-6xl font-extrabold text-neutral-950 tracking-tight tabular-nums">R$ 8,00</span>
-                      <span className="text-neutral-600 text-sm sm:text-base font-medium">ao mês por mesa extra</span>
-                    </div>
-                    <div className="text-xs text-rose-600 font-bold mt-1">
-                      (Apenas 27 centavos por dia cada mesa extra — menos que um cafezinho por mês!)
-                    </div>
-
-                    <p className="mt-5 text-sm sm:text-base text-neutral-600 leading-relaxed">
-                      Sem taxas escondidas. Você paga apenas pelas mesas que tem. E o melhor:{" "}
-                      <strong className="text-neutral-950 font-bold">
-                        nossa inteligência detecta se o movimento do mês foi atípico e a cobrança se ajusta
-                      </strong>
-                      . Um sistema que é seu verdadeiro parceiro.
-                    </p>
-
-                    <div className="mt-6 space-y-2.5 text-xs sm:text-sm text-neutral-700 font-medium">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>Comandas e pedidos ilimitados</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>Telas do Garçom e Cozinha (KDS) inclusas</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>Sem fidelidade ou multas rescisórias</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>Funciona no celular de qualquer cliente</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card Secundário: Versão Free */}
-                  <div className="md:col-span-5 flex flex-col items-center justify-center p-6 rounded-2xl bg-neutral-50 border border-neutral-200 text-center">
-                    <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mb-3">
-                      <Zap className="w-6 h-6" />
-                    </div>
-                    <h4 className="font-bold text-neutral-950 text-base">Versão Free</h4>
-                    <p className="text-xs text-neutral-600 mt-1 mb-5 leading-relaxed">
-                      Comece sem custos, cadastre seus pratos e experimente o cardápio digital PWA na prática.
-                    </p>
-
-                    <Link
-                      href="/admin"
-                      className="w-full py-3 px-5 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-md shadow-rose-600/20 active:scale-95 transition-all flex items-center justify-center gap-2"
-                    >
-                      <span>Experimente a versão free</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                  </div>
-                </div>
-
-                {/* FAIXA DE SEGURANÇA E BANDEIRAS DE PAGAMENTO */}
-                <div className="mt-8 pt-6 border-t border-neutral-100">
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-xs text-neutral-700">
-                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
-                        <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                        <span>PIX Instantâneo</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 font-bold">
-                        <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
-                        <span>Mercado Pago Protegido</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-100 border border-neutral-200 text-neutral-800 font-bold">
-                        <Lock className="w-3.5 h-3.5 text-neutral-700" />
-                        <span>Site Seguro SSL 256-Bit</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-800 font-bold">
-                        <span>Cartão em até 12x</span>
-                      </div>
-                    </div>
-
-                    <div className="text-xs text-neutral-500 text-center sm:text-right">
-                      <span>Condições institucionais disponíveis sob consulta com nossa equipe comercial.</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <article className="rounded-3xl border border-neutral-200 bg-white p-7 space-y-4"><h3 className="text-lg font-black">Essencial</h3><p><strong className="text-3xl">R$ 39,90</strong><span className="text-sm text-neutral-500"> / mês</span></p><p className="text-sm text-neutral-600">Cardápio digital PWA e catálogo online, sem operação de mesas ou pedidos.</p><Link href="/precos" className="inline-flex items-center gap-2 text-sm font-bold text-rose-700">Ver detalhes <ArrowRight className="w-4 h-4" /></Link></article>
+              <article className="rounded-3xl border-2 border-rose-600 bg-white p-7 space-y-4 shadow-lg"><h3 className="text-lg font-black">Pro • Operação completa</h3><p><strong className="text-3xl">R$ 119,90</strong><span className="text-sm text-neutral-500"> / mês</span></p><p className="text-sm text-neutral-600">Até 20 mesas, pedidos, comandas, KDS, garçom, equipe e relatórios.</p><Link href="/precos" className="inline-flex items-center gap-2 text-sm font-bold text-rose-700">Ver detalhes <ArrowRight className="w-4 h-4" /></Link></article>
             </div>
-          </section>
-        )}
+            <div className="text-center mt-7"><Link href="/admin" className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-6 py-3 text-sm font-bold text-white">Começar avaliação gratuita <ArrowRight className="w-4 h-4" /></Link></div>
+          </div>
+        </section>
 
         {/* 5. SEÇÃO PERGUNTAS FREQUENTES (FAQ) */}
         <section id="perguntas" className="py-16 md:py-24 max-w-4xl mx-auto px-4 sm:px-6">
@@ -569,7 +442,7 @@ export default function LandingPage() {
                 E se eu precisar de mais mesas do que o meu plano atual?
               </h3>
               <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                Você cresce no seu ritmo: a partir do Plano Gratuito (até 5 mesas, sem limite de itens), é possível adicionar mesas extras por R$ 8,00/mês por mesa (apenas 27 centavos por dia cada mesa extra!) — ou migrar para o Plano Pro (até 20 mesas + mesas extras por R$ 8,00/mês, também sem limite de itens).
+                O Essencial oferece cardápio digital e catálogo, sem mesas ou pedidos. O Pro inclui operação completa com até 20 mesas. Novos cadastros começam com 30 dias de avaliação Pro e depois escolhem um plano, sem cobrança automática.
               </p>
             </div>
           </div>
@@ -606,7 +479,7 @@ export default function LandingPage() {
               </Link>
             ) : (
               <a href="#precos" className="hover:text-rose-600 transition-colors">
-                Pré-lançamento Grátis
+                Planos & Preços
               </a>
             )}
             <Link href="/termos-de-uso" className="hover:text-rose-600 transition-colors">
