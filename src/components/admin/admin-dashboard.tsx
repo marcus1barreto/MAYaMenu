@@ -424,6 +424,11 @@ export function AdminDashboard({
   useEffect(() => {
     if (statusPlanoComercial === "essencial" || statusPlanoComercial === "trial_expired") {
       setAbaAtiva("cardapio");
+      if (modo !== "gerencial") {
+        // Reavalia também durante a sessão: o fim do trial não pode deixar
+        // uma tela operacional aberta até o próximo login.
+        window.location.replace("/admin/gerencial");
+      }
     }
   }, [statusPlanoComercial, modo, secaoInicial]);
   const [mesasKdsAtivas, setMesasKdsAtivas] = useState<number[]>([]);
