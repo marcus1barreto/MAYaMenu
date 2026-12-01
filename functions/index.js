@@ -5201,6 +5201,7 @@ exports.sincronizarVersaoCardapioPublico = onDocumentWritten({
 exports._internal = {
   normalizarMesaIdentificador,
   validarLimiteMesaLicenciado,
+  validarAcessoOperacionalPlano,
   validarMembroEquipeParaLogin,
   executarLoginComPin,
   executarGerenciarQrAcessoSetor,
