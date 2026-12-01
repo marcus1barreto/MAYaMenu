@@ -17,9 +17,10 @@ import { Button } from "@/components/ui/button";
 function GarcomPageContent() {
   const { user, restaurante, role, carregando } = useAuth();
   const [usarLoginAdmin, setUsarLoginAdmin] = useState(false);
-  const [agoraPlano, setAgoraPlano] = useState(Date.now());
+  const [agoraPlano, setAgoraPlano] = useState(0);
 
   useEffect(() => {
+    setAgoraPlano(Date.now());
     const intervalo = window.setInterval(() => setAgoraPlano(Date.now()), 60_000);
     return () => window.clearInterval(intervalo);
   }, []);
