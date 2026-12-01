@@ -33,8 +33,9 @@ export function getStatusPlanoComercial(restaurante?: RestauranteComLicenca | nu
  if(restaurante?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs))return "pro";
  const fimTrial=parseDateToMillis(restaurante?.trialFimEm);
  if(fimTrial!==null)return agoraMs<fimTrial?"trial":"trial_expired";
- if(restaurante?.plano==="essencial")return "essencial";
- if(restaurante?.plano==="pro"||restaurante?.plano==="enterprise")return "pro";
+ const planoPersistido=restaurante?.plano??restaurante?.licenca?.plano;
+ if(planoPersistido==="essencial")return "essencial";
+ if(planoPersistido==="pro"||planoPersistido==="enterprise")return "pro";
  return "legacy";
 }
 export function getPlanoRestaurante(restaurante?: RestauranteComLicenca | null): PlanoTipo {
