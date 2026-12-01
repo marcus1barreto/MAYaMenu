@@ -13,11 +13,15 @@ import { parseDateToMillis } from "@/lib/datas";
 
 type RestauranteComLicenca = Pick<
   Restaurante,
-  "plano" | "maxMesas" | "maxPratos" | "maxItensMenu" | "licenca" | "assinatura" | "patrocinio" | "trialInicioEm" | "trialFimEm" | "trialStatus"
+  "plano" | "planoAdminOverride" | "maxMesas" | "maxPratos" | "maxItensMenu" | "licenca" | "assinatura" | "patrocinio" | "trialInicioEm" | "trialFimEm" | "trialStatus"
 >;
 
 export type StatusPlanoComercial = "trial" | "trial_expired" | "essencial" | "pro" | "legacy";
 export function getStatusPlanoComercial(restaurante?: RestauranteComLicenca | null, agoraMs = Date.now()): StatusPlanoComercial {
+ const override = restaurante?.planoAdminOverride;
+ if (override === "essencial") return "essencial";
+ if (override === "pro" || override === "enterprise") return "pro";
+ if (override === "free") return "legacy";
  const planoId=restaurante?.assinatura?.planoId?.toLowerCase()||"";
  const assinaturaAtiva=restaurante?.assinatura?.status==="ativa";
  const fimAssinatura=parseDateToMillis(restaurante?.assinatura?.dataExpiracao);
@@ -41,7 +45,9 @@ export function getPlanoRestaurante(restaurante?: RestauranteComLicenca | null):
 }
 export function getLimitesLicenca(restaurante?: RestauranteComLicenca | null): LimitesPlano {
  const status=getStatusPlanoComercial(restaurante);
+ const override=restaurante?.planoAdminOverride;
  const padrao=LIMITES_POR_PLANO[getPlanoRestaurante(restaurante)];
+ if(override){const l=LIMITES_POR_PLANO[override];return {maxMesas:l.maxMesas,maxPratos:l.maxPratos,maxItensMenu:l.maxItensMenu,modulosPermitidos:l.modulosPermitidos};}
  if(status==="trial_expired"||status==="essencial")return {maxMesas:0,maxPratos:9999,maxItensMenu:9999,modulosPermitidos:["cardapio"]};
  const maxMesas=status==="trial"?LIMITES_POR_PLANO.pro.maxMesas:restaurante?.assinatura?.limites?.maxMesas??restaurante?.licenca?.limites?.maxMesas??restaurante?.maxMesas??padrao.maxMesas;
  const maxItens=restaurante?.assinatura?.limites?.maxItensMenu??restaurante?.licenca?.limites?.maxItensMenu??restaurante?.licenca?.limites?.maxPratos??restaurante?.maxItensMenu??restaurante?.maxPratos??padrao.maxPratos;
