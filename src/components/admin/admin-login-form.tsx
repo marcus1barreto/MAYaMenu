@@ -259,7 +259,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
           </p>
         </div>
 
-        {/* SELETOR DE ABAS (ENTRAR x CADASTRAR GRÁTIS) */}
+        {/* SELETOR DE ABAS (ENTRAR x TESTE GRÁTIS 30 DIAS) */}
         <div className="relative grid grid-cols-2 p-1 bg-neutral-100 border border-neutral-200/80 rounded-2xl mb-6">
           <button
             type="button"
@@ -288,7 +288,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Cadastrar Grátis
+            Teste grátis 30 dias
           </button>
         </div>
 

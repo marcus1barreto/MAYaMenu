@@ -11,24 +11,22 @@ import {
   CheckCircle2,
   HelpCircle,
   LogIn,
-  Zap,
   Printer,
   QrCode,
   ShieldCheck,
   Boxes,
   Cpu,
   FileSpreadsheet,
-  Lock,
 } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "MAYaMenu | Menus Inteligentes para Restaurantes, Bares e Lanchonetes",
   description:
-    "Tecnologia de grandes restaurantes acessível para o seu negócio. Cardápio digital PWA e gestão de pedidos ágil, limpo e direto.",
+    "Experimente todos os recursos do MAYaMenu Pro por 30 dias grátis. Plano Essencial por R$ 39,90/mês e Plano Pro por R$ 119,90/mês.",
   openGraph: {
     title: "MAYaMenu | Menus Inteligentes para Restaurantes, Bares e Lanchonetes",
     description:
-      "Tecnologia de grandes restaurantes acessível para o seu negócio. Cardápio digital PWA e gestão de pedidos ágil, limpo e direto.",
+      "Experimente todos os recursos do MAYaMenu Pro por 30 dias grátis. Plano Essencial por R$ 39,90/mês e Plano Pro por R$ 119,90/mês.",
     type: "website",
     locale: "pt_BR",
     siteName: "MAYaMenu",
@@ -470,7 +468,7 @@ export default function LandingPage() {
             <div className="p-6 rounded-2xl bg-white border border-neutral-200 shadow-xs">
               <h3 className="font-bold text-neutral-950 text-base flex items-center gap-2">
                 <HelpCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                E se eu precisar de mais mesas do que o meu plano atual?
+                Qual é a diferença entre os planos Essencial e Pro?
               </h3>
               <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
                 O Plano Essencial oferece o cardápio digital e os recursos de apresentação. O Plano Pro acrescenta gestão de salão e mesas, terminal do garçom, KDS em tempo real, Pix dinâmico, impressão térmica USB e elegibilidade ao patrocínio B2B. Todo novo cadastro começa com 30 dias de acesso completo ao Pro.
