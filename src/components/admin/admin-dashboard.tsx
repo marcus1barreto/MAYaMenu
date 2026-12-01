@@ -133,6 +133,10 @@ export function AdminDashboard({
   const planoAtual = getPlanoRestaurante(restaurante);
   const diasTrialRestantes = getDiasTrialRestantes(restaurante);
   const trialProAtivo = restaurante?.assinatura?.planoId === "trial_pro_30d" && (diasTrialRestantes ?? 0) > 0;
+  const assinaturaProVigente = planoAtual === "pro" &&
+    restaurante?.assinatura?.planoId !== "trial_pro_30d" &&
+    Date.parse(String(restaurante?.assinatura?.dataExpiracao || "")) > Date.now();
+  const essencialBloqueado = trialProAtivo || assinaturaProVigente || restaurante?.patrocinio?.ativo === true;
   const [abaAtiva, setAbaAtiva] = useState<
     "monitor" | "cardapio" | "mesas_setup" | "equipe" | "analytics"
   >(() => resolverAbaPorModo(modo, secaoInicial));
@@ -150,8 +154,8 @@ export function AdminDashboard({
   const [modalProAberto, setModalProAberto] = useState(false);
   const [planoCheckoutSelecionado, setPlanoCheckoutSelecionado] = useState<"essencial_mensal_v1" | "pro_mensal_v2">("essencial_mensal_v1");
   useEffect(() => {
-    if (modalProAberto && trialProAtivo) setPlanoCheckoutSelecionado("pro_mensal_v2");
-  }, [modalProAberto, trialProAtivo]);
+    if (modalProAberto && essencialBloqueado) setPlanoCheckoutSelecionado("pro_mensal_v2");
+  }, [modalProAberto, essencialBloqueado]);
   const [iniciandoCheckout, setIniciandoCheckout] = useState(false);
   const [avisoCheckout, setAvisoCheckout] = useState<{ tipo: "sucesso" | "erro" | "info"; msg: string } | null>(null);
   const [itensCardapio, setItensCardapio] = useState<MenuItem[]>([]);
@@ -2507,19 +2511,19 @@ export function AdminDashboard({
           {/* SELEÇÃO DOS PLANOS MENSAIS */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-2">
             <div
-              onClick={() => { if (!trialProAtivo) setPlanoCheckoutSelecionado("essencial_mensal_v1"); }}
+              onClick={() => { if (!essencialBloqueado) setPlanoCheckoutSelecionado("essencial_mensal_v1"); }}
               className={`relative cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${planoCheckoutSelecionado === "essencial_mensal_v1" ? "border-rose-600 bg-rose-50/40 shadow-md ring-2 ring-rose-600/20" : "border-border bg-card hover:border-slate-300:border-slate-700"}`}
             >
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-bold text-foreground">Plano Essencial</span>
-                  <input type="radio" name="plano" checked={planoCheckoutSelecionado === "essencial_mensal_v1"} disabled={trialProAtivo} onChange={() => { if (!trialProAtivo) setPlanoCheckoutSelecionado("essencial_mensal_v1"); }} className="accent-rose-600" />
+                  <input type="radio" name="plano" checked={planoCheckoutSelecionado === "essencial_mensal_v1"} disabled={essencialBloqueado} onChange={() => { if (!essencialBloqueado) setPlanoCheckoutSelecionado("essencial_mensal_v1"); }} className="accent-rose-600" />
                 </div>
                 <div className="flex items-baseline gap-1 my-1">
                   <span className="text-2xl font-black text-rose-600 tracking-tight">R$ 39,90</span>
                   <span className="text-[11px] text-muted-foreground">/mês</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">Cardápio digital PWA, QR Code, link direto para WhatsApp e itens ilimitados.</p>\n                {trialProAtivo && <p className="text-[11px] text-blue-700 mt-2">Disponível para contratação ao fim do seu teste Pro.</p>}
+                <p className="text-[11px] text-muted-foreground leading-snug">Cardápio digital PWA, QR Code, link direto para WhatsApp e itens ilimitados.</p>\n                {essencialBloqueado && <p className="text-[11px] text-blue-700 mt-2">Disponível após o término do trial, da assinatura Pro ou do benefício patrocinado vigente.</p>}
               </div>
               <div className="mt-3 pt-2 border-t border-border/60 text-xs font-semibold text-muted-foreground">Suporte padrão</div>
             </div>

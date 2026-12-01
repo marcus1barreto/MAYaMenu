@@ -3812,13 +3812,20 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
   if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
     throw new functions.https.HttpsError('failed-precondition', 'Restaurante suspenso; checkout indisponível.');
   }
+  const agoraCheckout = Date.now();
   const trialExpiracaoAtual = restData.assinatura?.planoId === 'trial_pro_30d'
     ? millisDataAtivacao(restData.assinatura.dataExpiracao)
     : null;
-  if (plano.planoTipo === 'essencial' && trialExpiracaoAtual !== null && trialExpiracaoAtual > Date.now()) {
+  const trialAindaAtivo = trialExpiracaoAtual !== null && trialExpiracaoAtual > agoraCheckout;
+  const assinaturaProExpiracao = millisDataAtivacao(restData.assinatura?.dataExpiracao);
+  const assinaturaProAindaAtiva = restData.assinatura?.planoId !== 'trial_pro_30d' &&
+    /pro|patrocinado|enterprise/i.test(String(restData.assinatura?.planoId || '')) &&
+    assinaturaProExpiracao !== null && assinaturaProExpiracao > agoraCheckout;
+  const patrocinioAindaAtivo = restData.patrocinio?.ativo === true;
+  if (plano.planoTipo === 'essencial' && (trialAindaAtivo || assinaturaProAindaAtiva || patrocinioAindaAtivo)) {
     throw new functions.https.HttpsError(
       'failed-precondition',
-      'O Plano Essencial poderá ser contratado ao final do Free Trial de 30 dias. Durante a avaliação, seu acesso integral ao Pro permanece ativo.'
+      'O Plano Essencial poderá ser contratado após o término do trial, da assinatura Pro ou do benefício patrocinado vigente.'
     );
   }
 
