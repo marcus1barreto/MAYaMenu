@@ -79,6 +79,27 @@ async function main() {
     assert.throws(() => validarLimite({ licenca: { limites: { maxMesas: 0 } } }, 1), /limite de mesas da licença ausente/i);
   });
 
+  await runTest("Comercial: avaliação Pro concede 20 mesas por 30 dias e expira sem conversão", async () => {
+    const validarLimite = _internal.validarLimiteMesaLicenciado;
+    const validarAcesso = _internal.validarAcessoOperacionalPlano;
+    const trialAtivo = { plano: "pro", maxMesas: 20, trialInicioEm: new Date().toISOString(), trialFimEm: new Date(Date.now() + 86400000).toISOString() };
+    const trialExpirado = { ...trialAtivo, trialFimEm: new Date(Date.now() - 1000).toISOString() };
+    assert.strictEqual(validarLimite(trialAtivo, 20), 20);
+    assert.doesNotThrow(() => validarAcesso(trialAtivo));
+    assert.throws(() => validarLimite(trialExpirado, 1), /período de avaliação terminou/i);
+    assert.throws(() => validarAcesso(trialExpirado), /período de avaliação terminou/i);
+    assert.doesNotThrow(() => validarAcesso({ plano: "free", maxMesas: 5 }), "Free legado permanece compatível");
+  });
+
+  await runTest("Comercial: Essencial mantém catálogo, mas bloqueia operação e mesas no servidor", async () => {
+    const validarLimite = _internal.validarLimiteMesaLicenciado;
+    const validarAcesso = _internal.validarAcessoOperacionalPlano;
+    const essencial = { plano: "essencial", maxMesas: 0, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracao: new Date(Date.now() + 86400000).toISOString() } };
+    assert.throws(() => validarLimite(essencial, 1), /Plano Essencial/i);
+    assert.throws(() => validarAcesso(essencial), /Plano Essencial/i);
+    assert.doesNotThrow(() => validarAcesso({ plano: "pro", assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: new Date(Date.now() + 86400000).toISOString() } }));
+  });
+
   await runTest("Emulador: login PIN aplica rate limit atômico por IP, colaborador e tenant", async () => {
     const restRef = db.doc("restaurantes/rest_pin_rate_atomic");
     const salt = crypto.randomBytes(16).toString("hex");
