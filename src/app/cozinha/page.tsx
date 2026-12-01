@@ -3,11 +3,13 @@
 import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AuthProvider, useAuth } from "@/context/auth-context";
 import { KdsView } from "@/components/admin/kds-view";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
 import { PinLockGuard } from "@/components/salao/pin-lock-guard";
 import { moduloAtivo } from "@/lib/modules";
+import { getPlanoRestaurante } from "@/lib/licenca-limites";
 import { EstabelecimentoSuspensoView } from "@/components/admin/estabelecimento-suspenso-view";
 import { TemaUsuarioProvider } from "@/context/tema-context";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,7 @@ import { Button } from "@/components/ui/button";
 function CozinhaPageContent() {
   const { user, restaurante, role, carregando } = useAuth();
   const [usarLoginAdmin, setUsarLoginAdmin] = useState(false);
+  const planoAtual = getPlanoRestaurante(restaurante);
 
   if (carregando) {
     return (
@@ -26,6 +29,20 @@ function CozinhaPageContent() {
           <div className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
             Carregando KDS da Cozinha...
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (restaurante && !moduloAtivo("core.chef", planoAtual)) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm text-center space-y-4">
+          <h1 className="text-lg font-black text-neutral-900">KDS da Cozinha disponível no Plano Pro</h1>
+          <p className="text-sm text-neutral-600">
+            O monitor da cozinha em tempo real integra o Plano Pro. O Plano Essencial inclui o cardápio digital PWA e o link direto para WhatsApp.
+          </p>
+          <Link href="/admin" className="inline-flex px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Ir para o Admin</Link>
         </div>
       </div>
     );
@@ -66,7 +83,7 @@ function CozinhaPageContent() {
   );
 
   const permitirProprietarioDireto =
-    !moduloAtivo("mod.garcom_salao") &&
+    !moduloAtivo("mod.garcom_salao", planoAtual) &&
     Boolean(
       user &&
         !user.isAnonymous &&

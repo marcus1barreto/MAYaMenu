@@ -61,9 +61,9 @@ const FAQS_SUPERADMIN: SuperAdminFaq[] = [
   },
   {
     categoria: "planos",
-    pergunta: "O que ocorre quando um restaurante no Plano Gratuito atinge o limite de 5 mesas?",
+    pergunta: "Qual é a diferença entre os planos Essencial e Pro?",
     resposta:
-      "O cardápio é ilimitado em todos os planos. Quando o estabelecimento precisa de mais de 5 mesas ativas, o painel avisa o gestor para contratar mesas extras sob demanda (R$ 8,00/mês por mesa) ou migrar para o Plano Pro (até 20 mesas). As mesas e itens do cardápio já ativos continuam operando normalmente no salão.",
+      "O Essencial (R$ 39,90/mês) oferece cardápio digital PWA com QR Code, link direto para WhatsApp, categorias e itens ilimitados, identidade visual e suporte padrão. O Pro (R$ 119,90/mês) inclui tudo do Essencial e acrescenta gestão de salão e mesas, terminal do garçom, KDS em tempo real, Pix dinâmico, impressão térmica USB e elegibilidade ao patrocínio B2B. Novos cadastros recebem 30 dias grátis com todos os recursos Pro. O Free permanece somente para concessões explícitas e estabelecimentos legados.",
   },
   {
     categoria: "planos",
@@ -356,15 +356,23 @@ export function SuperAdminHelpView() {
             <tbody className="divide-y divide-neutral-100">
               <tr className="hover:bg-neutral-50/60">
                 <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">
-                  <Badge variant="outline" className="border-neutral-300 bg-neutral-100 text-neutral-800 font-bold">
-                    FREE
-                  </Badge>
+                  <Badge variant="outline" className="border-neutral-300 bg-neutral-100 text-neutral-800 font-bold">FREE LEGADO</Badge>
                 </td>
                 <td className="p-4 font-semibold tabular-nums">Sem limite</td>
-                <td className="p-4 font-semibold tabular-nums">5 mesas (+ extras R$ 8,00/mês)</td>
-                <td className="p-4 text-emerald-700 font-bold">Sim</td>
-                <td className="p-4 text-emerald-700 font-bold">Sim</td>
-                <td className="p-4 text-neutral-600">Degustação, cafeterias pequenas, food trucks</td>
+                <td className="p-4 font-semibold tabular-nums">Até 5 mesas (concessões antigas)</td>
+                <td className="p-4 text-emerald-700 font-bold">Conforme concessão</td>
+                <td className="p-4 text-emerald-700 font-bold">Conforme concessão</td>
+                <td className="p-4 text-neutral-600">Contas legadas e concessões explícitas</td>
+              </tr>
+              <tr className="hover:bg-neutral-50/60">
+                <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">
+                  <Badge variant="outline" className="border-sky-300 bg-sky-50 text-sky-900 font-bold">ESSENCIAL</Badge>
+                </td>
+                <td className="p-4 font-semibold tabular-nums">Sem limite</td>
+                <td className="p-4 font-semibold tabular-nums">Sem gestão de mesas</td>
+                <td className="p-4 text-neutral-500 font-bold">Não</td>
+                <td className="p-4 text-neutral-500 font-bold">Não</td>
+                <td className="p-4 text-neutral-600">Cardápio digital, QR Code e WhatsApp</td>
               </tr>
               <tr className="hover:bg-neutral-50/60">
                 <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">
@@ -373,7 +381,7 @@ export function SuperAdminHelpView() {
                   </Badge>
                 </td>
                 <td className="p-4 font-semibold tabular-nums">Sem limite</td>
-                <td className="p-4 font-semibold tabular-nums">20 mesas (+ extras R$ 8,00/mês)</td>
+                <td className="p-4 font-semibold tabular-nums">20 mesas</td>
                 <td className="p-4 text-emerald-700 font-bold">Sim</td>
                 <td className="p-4 text-emerald-700 font-bold">Sim</td>
                 <td className="p-4 text-neutral-600">Restaurantes de salão médio, pizzarias, bares</td>

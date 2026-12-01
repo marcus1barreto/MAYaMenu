@@ -21,10 +21,10 @@ export interface ConfirmacaoPagamentoProResult {
 
 export async function criarPreferenciaMercadoPago(params: {
   restauranteId: string;
-  planoId: "pro_mensal" | "pro_semestral";
+  planoId: "pro_mensal" | "pro_semestral" | "essencial_mensal_v1" | "pro_mensal_v2";
 }): Promise<PreferenciaMercadoPagoResult> {
   const callable = httpsCallable<
-    { restauranteId: string; planoId: "pro_mensal" | "pro_semestral" },
+    { restauranteId: string; planoId: "pro_mensal" | "pro_semestral" | "essencial_mensal_v1" | "pro_mensal_v2" },
     PreferenciaMercadoPagoResult
   >(functions, "criarPreferenciaProBackend");
   const result = await callable(params);

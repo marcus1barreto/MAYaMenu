@@ -77,6 +77,16 @@ async function main() {
     assert.throws(() => validarLimite({ maxMesas: 30 }, 31), /capacidade licenciada/i);
     assert.throws(() => validarLimite({}, 1), /limite de mesas da licença ausente/i);
     assert.throws(() => validarLimite({ licenca: { limites: { maxMesas: 0 } } }, 1), /limite de mesas da licença ausente/i);
+    const trialAtivo = {
+      maxMesas: 20,
+      assinatura: { planoId: "trial_pro_30d", dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+    };
+    assert.strictEqual(validarLimite(trialAtivo, 20), 20);
+    const trialExpirado = {
+      maxMesas: 20,
+      assinatura: { planoId: "trial_pro_30d", dataExpiracao: new Date(Date.now() - 1000).toISOString() },
+    };
+    assert.throws(() => validarLimite(trialExpirado, 1), /limite de mesas da licença ausente/i);
   });
 
   await runTest("Emulador: login PIN aplica rate limit atômico por IP, colaborador e tenant", async () => {

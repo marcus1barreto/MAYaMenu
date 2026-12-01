@@ -1246,11 +1246,17 @@ function normalizarMesaIdentificador(mesa) {
 }
 
 function validarLimiteMesaLicenciado(restData, numeroMesa) {
-  const limiteInformado = restData?.maxMesas
-    ?? restData?.licenca?.limites?.maxMesas
-    ?? restData?.licenca?.maxMesas;
+  const trialExpiracao = restData?.assinatura?.planoId === 'trial_pro_30d'
+    ? millisDataAtivacao(restData?.assinatura?.dataExpiracao)
+    : null;
+  const trialExpirado = trialExpiracao !== null && trialExpiracao <= Date.now();
+  const limiteInformado = trialExpirado ? 0 : (
+    restData?.maxMesas
+      ?? restData?.licenca?.limites?.maxMesas
+      ?? restData?.licenca?.maxMesas
+  );
   const limiteBase = Number(limiteInformado);
-  const extras = Math.max(0, Math.floor(Number(restData?.mesasExtrasContratadas ?? restData?.licenca?.mesasExtrasContratadas ?? 0) || 0));
+  const extras = trialExpirado ? 0 : Math.max(0, Math.floor(Number(restData?.mesasExtrasContratadas ?? restData?.licenca?.mesasExtrasContratadas ?? 0) || 0));
   const limite = limiteBase + extras;
   if (!Number.isSafeInteger(limite) || limite < 1) {
     throw new functions.https.HttpsError(
@@ -3257,19 +3263,26 @@ function adicionarMesesSemOverflow(dataBase, meses) {
 }
 
 const PLANOS_PRO_PAGAMENTO = Object.freeze({
+  // IDs antigos preservados para finalizar checkouts que já estavam pendentes.
   pro_mensal: {
-    id: 'pro_mensal',
-    titulo: 'MAYaMenu PRO - Mensal',
-    preco: 49.90,
-    valorCentavos: 4990,
-    mesesValidade: 1,
+    id: 'pro_mensal', planoTipo: 'pro', periodicidade: 'mensal',
+    titulo: 'MAYaMenu PRO - Mensal (contratação anterior)',
+    preco: 49.90, valorCentavos: 4990, mesesValidade: 1, maxMesas: 20,
   },
   pro_semestral: {
-    id: 'pro_semestral',
-    titulo: 'MAYaMenu PRO - Semestral (6 Meses)',
-    preco: 249.00,
-    valorCentavos: 24900,
-    mesesValidade: 6,
+    id: 'pro_semestral', planoTipo: 'pro', periodicidade: 'semestral',
+    titulo: 'MAYaMenu PRO - Semestral (contratação anterior)',
+    preco: 249.00, valorCentavos: 24900, mesesValidade: 6, maxMesas: 20,
+  },
+  essencial_mensal_v1: {
+    id: 'essencial_mensal_v1', planoTipo: 'essencial', periodicidade: 'mensal',
+    titulo: 'MAYaMenu Essencial - Mensal',
+    preco: 39.90, valorCentavos: 3990, mesesValidade: 1, maxMesas: 0,
+  },
+  pro_mensal_v2: {
+    id: 'pro_mensal_v2', planoTipo: 'pro', periodicidade: 'mensal',
+    titulo: 'MAYaMenu Pro - Mensal',
+    preco: 119.90, valorCentavos: 11990, mesesValidade: 1, maxMesas: 20,
   },
 });
 
@@ -3465,15 +3478,21 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
     const valorPago = Number(payment.transaction_amount);
     const metodoPagamento = String(payment.payment_type_id || payment.payment_method_id || 'mercadopago');
 
+    const planoTipo = plano.planoTipo || 'pro';
+    const limiteMesasPlano = Number.isSafeInteger(plano.maxMesas) ? plano.maxMesas : 20;
+    const modulosPermitidos = planoTipo === 'essencial'
+      ? ['cardapio']
+      : ['cardapio', 'mesas', 'kds', 'garcom', 'analytics', 'historico', 'pix_dinamico', 'impressao_usb', 'patrocinio_b2b'];
     const assinatura = {
       ativa: true,
       provedor: 'mercadopago',
       planoId: plano.id,
       planoTitulo: plano.titulo,
       apelido: plano.titulo,
-      versao: '1.0.0',
+      versao: '2.0.0',
       valorPago,
       valorContratado: valorPago,
+      periodicidade: plano.periodicidade || 'mensal',
       paymentId,
       metodoPagamento,
       mesesAdicionados: plano.mesesValidade,
@@ -3481,17 +3500,17 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
       contratadoEm: payment.date_approved,
       dataExpiracao: novaDataExpiracao,
       limites: {
-        maxMesas: 20,
+        maxMesas: limiteMesasPlano,
         maxItensMenu: 9999,
-        modulosPermitidos: ['cardapio', 'mesas', 'kds', 'garcom', 'analytics', 'historico'],
+        modulosPermitidos,
       },
       garantiaAcordo: 'inalteravel',
       status: 'ativa',
     };
 
     tx.update(restRef, {
-      plano: 'pro',
-      maxMesas: 20,
+      plano: planoTipo,
+      maxMesas: limiteMesasPlano,
       maxPratos: 9999,
       maxItensMenu: 9999,
       assinatura,
@@ -3793,6 +3812,22 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
   if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
     throw new functions.https.HttpsError('failed-precondition', 'Restaurante suspenso; checkout indisponível.');
   }
+  const agoraCheckout = Date.now();
+  const trialExpiracaoAtual = restData.assinatura?.planoId === 'trial_pro_30d'
+    ? millisDataAtivacao(restData.assinatura.dataExpiracao)
+    : null;
+  const trialAindaAtivo = trialExpiracaoAtual !== null && trialExpiracaoAtual > agoraCheckout;
+  const assinaturaProExpiracao = millisDataAtivacao(restData.assinatura?.dataExpiracao);
+  const assinaturaProAindaAtiva = restData.assinatura?.planoId !== 'trial_pro_30d' &&
+    /pro|patrocinado|enterprise/i.test(String(restData.assinatura?.planoId || '')) &&
+    assinaturaProExpiracao !== null && assinaturaProExpiracao > agoraCheckout;
+  const patrocinioAindaAtivo = restData.patrocinio?.ativo === true;
+  if (plano.planoTipo === 'essencial' && (trialAindaAtivo || assinaturaProAindaAtiva || patrocinioAindaAtivo)) {
+    throw new functions.https.HttpsError(
+      'failed-precondition',
+      'O Plano Essencial poderá ser contratado após o término do trial, da assinatura Pro ou do benefício patrocinado vigente.'
+    );
+  }
 
   const liveModeRaw = String(process.env.MERCADO_PAGO_LIVE_MODE || '').trim().toLowerCase();
   if (liveModeRaw !== 'true' && liveModeRaw !== 'false') {
@@ -3843,7 +3878,7 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
     items: [{
       id: plano.id,
       title: plano.titulo,
-      description: 'Assinatura MAYaMenu PRO.',
+      description: 'Assinatura mensal MAYaMenu ' + (plano.planoTipo === 'essencial' ? 'Essencial' : 'Pro') + '.',
       quantity: 1,
       currency_id: 'BRL',
       unit_price: plano.preco,
@@ -3860,7 +3895,7 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
       pending: baseUrl + '/admin?status_pagamento=pendente&attempt=' + encodeURIComponent(attemptId),
     },
     auto_return: 'approved',
-    statement_descriptor: 'MAYAMENU PRO',
+    statement_descriptor: 'MAYAMENU',
     payment_methods: { installments: 12 },
     expires: true,
     expiration_date_from: new Date(agora).toISOString(),
@@ -4331,13 +4366,35 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
     }
 
     if (modoAutoCadastroFree) {
-      const plano = 'free';
-      const limites = { maxPratos: 9999, maxItensMenu: 9999, maxMesas: 5 };
+      // Cadastro público inicia 30 dias de acesso integral ao Pro.
+      // Free permanece reservado às concessões e aos estabelecimentos legados.
+      const plano = 'pro';
+      const limites = { maxPratos: 9999, maxItensMenu: 9999, maxMesas: 20 };
       const agora = new Date();
+      const trialIniciadoEm = agora.toISOString();
+      const dataExpiracaoTrial = new Date(agora.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      const assinatura = {
+        planoId: 'trial_pro_30d',
+        apelido: 'Free Trial MAYaMenu Pro - 30 dias',
+        versao: '2.0.0',
+        contratadoEm: trialIniciadoEm,
+        trialIniciadoEm,
+        dataExpiracao: dataExpiracaoTrial,
+        valorContratado: 0,
+        periodicidade: 'trial',
+        limites: {
+          maxMesas: 20,
+          maxItensMenu: 9999,
+          modulosPermitidos: ['cardapio', 'mesas', 'kds', 'garcom', 'analytics', 'historico', 'pix_dinamico', 'impressao_usb', 'patrocinio_b2b'],
+        },
+        garantiaAcordo: 'inalteravel',
+        status: 'ativa',
+      };
       const restaurante = {
         id: authUid, ownerId: authUid, slug, nome, plano,
-        maxMesas: limites.maxMesas, maxPratos: limites.maxPratos,
+        maxMesas: limites.maxMesas, maxPratos: limites.maxPratos, maxItensMenu: limites.maxItensMenu,
         licenca: { id: codigo, plano, limites },
+        assinatura,
         termsAcceptedAt: String(payload?.termsAcceptedAt || agora.toISOString()),
         termsVersion: String(payload?.termsVersion || '1.0.0'),
         configuracoes: {
@@ -4354,7 +4411,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
         slug, ownerId: authUid, restauranteNome: nome,
         criadoEm: admin.firestore.FieldValue.serverTimestamp(),
       });
-      resultado = { ...restaurante, id: authUid, _tipoAtivacao: 'free' };
+      resultado = { ...restaurante, id: authUid, _tipoAtivacao: 'trial' };
       return;
     }
 

@@ -5,6 +5,7 @@ import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 import { useState } from "react";
 import Link from "next/link";
 import { moduloAtivo } from "@/lib/modules";
+import { getPlanoRestaurante } from "@/lib/licenca-limites";
 import { AuthProvider, useAuth } from "@/context/auth-context";
 import { GarcomView } from "@/components/garcom/garcom-view";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
@@ -16,35 +17,6 @@ import { Button } from "@/components/ui/button";
 function GarcomPageContent() {
   const { user, restaurante, role, carregando } = useAuth();
   const [usarLoginAdmin, setUsarLoginAdmin] = useState(false);
-
-  if (!moduloAtivo("mod.garcom_salao")) {
-    return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm text-center space-y-4">
-          <h1 className="text-lg font-black text-neutral-900">
-            Módulo Garçom disponível na versão PRO
-          </h1>
-          <p className="text-sm text-neutral-600">
-            Na versão Free, o atendimento é operado diretamente pela Cozinha e pelo Painel Administrativo. Na versão PRO, você libera o terminal dedicado para garçons.
-          </p>
-          <div className="flex gap-2 justify-center">
-            <Link
-              href="/admin"
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
-            >
-              Ir para o Admin
-            </Link>
-            <Link
-              href="/cozinha"
-              className="px-4 py-2 rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-800 text-xs font-bold"
-            >
-              Ir para a Cozinha
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   if (carregando) {
     return (
@@ -60,6 +32,27 @@ function GarcomPageContent() {
       </div>
     );
   }
+  const planoAtual = getPlanoRestaurante(restaurante);
+  if (!moduloAtivo("mod.garcom_salao", planoAtual)) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm text-center space-y-4">
+          <h1 className="text-lg font-black text-neutral-900">
+            Módulo Garçom disponível no Plano Pro
+          </h1>
+          <p className="text-sm text-neutral-600">
+            O terminal dedicado para garçons faz parte do Plano Pro. O Plano Essencial mantém o cardápio digital e o atendimento pelo WhatsApp.
+          </p>
+          <div className="flex gap-2 justify-center">
+            <Link href="/admin" className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+              Ir para o Admin
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
 
   // Se o usuário optar explicitamente pelo login tradicional de e-mail/senha
   if (usarLoginAdmin && (!user || user.isAnonymous)) {
@@ -106,7 +99,7 @@ function GarcomPageContent() {
 export default function GarcomPage() {
   return (
     <AuthProvider>
-      <QrAcessoSetorGate setor="garcom" habilitado={moduloAtivo("mod.garcom_salao")}>
+      <QrAcessoSetorGate setor="garcom" habilitado={true}>
         <GarcomPageContent />
       </QrAcessoSetorGate>
     </AuthProvider>

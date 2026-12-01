@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { moduloAtivo } from "@/lib/modules";
 import { useAuth } from "@/context/auth-context";
 import type { MenuItem, ComandaCliente, HistoricoSessaoMesa, TipoChavePix, FichaTecnicaItem } from "@/types";
-import { getLimitesLicenca, getPlanoRestaurante } from "@/lib/licenca-limites";
+import { getDiasTrialRestantes, getLimitesLicenca, getPlanoRestaurante } from "@/lib/licenca-limites";
 import { LIMITES_POR_PLANO } from "@/lib/licenca-service";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
@@ -130,6 +130,13 @@ export function AdminDashboard({
   secaoInicial,
 }: AdminDashboardProps) {
   const { restaurante, user, logout, atualizarRestaurante } = useAuth();
+  const planoAtual = getPlanoRestaurante(restaurante);
+  const diasTrialRestantes = getDiasTrialRestantes(restaurante);
+  const trialProAtivo = restaurante?.assinatura?.planoId === "trial_pro_30d" && (diasTrialRestantes ?? 0) > 0;
+  const assinaturaProVigente = planoAtual === "pro" &&
+    restaurante?.assinatura?.planoId !== "trial_pro_30d" &&
+    Date.parse(String(restaurante?.assinatura?.dataExpiracao || "")) > Date.now();
+  const essencialBloqueado = trialProAtivo || assinaturaProVigente || restaurante?.patrocinio?.ativo === true;
   const [abaAtiva, setAbaAtiva] = useState<
     "monitor" | "cardapio" | "mesas_setup" | "equipe" | "analytics"
   >(() => resolverAbaPorModo(modo, secaoInicial));
@@ -145,7 +152,10 @@ export function AdminDashboard({
   }, [modo, secaoInicial]);
   const [modalConfigAberto, setModalConfigAberto] = useState(false);
   const [modalProAberto, setModalProAberto] = useState(false);
-  const [planoCheckoutSelecionado, setPlanoCheckoutSelecionado] = useState<"pro_mensal" | "pro_semestral">("pro_mensal");
+  const [planoCheckoutSelecionado, setPlanoCheckoutSelecionado] = useState<"essencial_mensal_v1" | "pro_mensal_v2">("essencial_mensal_v1");
+  useEffect(() => {
+    if (modalProAberto && essencialBloqueado) setPlanoCheckoutSelecionado("pro_mensal_v2");
+  }, [modalProAberto, essencialBloqueado]);
   const [iniciandoCheckout, setIniciandoCheckout] = useState(false);
   const [avisoCheckout, setAvisoCheckout] = useState<{ tipo: "sucesso" | "erro" | "info"; msg: string } | null>(null);
   const [itensCardapio, setItensCardapio] = useState<MenuItem[]>([]);
@@ -294,7 +304,7 @@ export function AdminDashboard({
           }
           setAvisoCheckout({
             tipo: "sucesso",
-            msg: `Pagamento confirmado pelo Mercado Pago. Seu Plano Pro está ativo com até ${LIMITES_POR_PLANO.pro.maxMesas} mesas e cardápio ${LIMITES_POR_PLANO.pro.maxPratos >= 999 ? "sem limite de itens" : `de até ${LIMITES_POR_PLANO.pro.maxPratos} itens`}.`,
+            msg: "Pagamento confirmado pelo Mercado Pago. Sua assinatura MAYaMenu está ativa e os recursos do plano contratado foram liberados.",
           });
         } else if (["pending", "in_process", "authorized"].includes(resultado.status)) {
           setAvisoCheckout({
@@ -1146,27 +1156,27 @@ export function AdminDashboard({
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors duration-200">
-      {/* TARJA BLACK FREEDAY EXIBIDA APENAS EM GERENCIAL E SETUP (NÃO POLUI O CAIXA/OPERAÇÃO) */}
-      {modo !== "operacao" && restaurante?.plano !== "pro" && !restaurante?.patrocinio?.ativo && (
+      {/* OFERTA DE PLANOS EXIBIDA APENAS EM GERENCIAL E SETUP */}
+      {modo !== "operacao" && planoAtual !== "pro" && planoAtual !== "enterprise" && !restaurante?.patrocinio?.ativo && (
         <div className="bg-neutral-950 text-white border-b border-neutral-800 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shadow-xs z-30">
           <div className="flex items-center gap-2 mx-auto sm:mx-0 flex-wrap justify-center">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-rose-500/20 border border-amber-500/40 text-xs font-black uppercase tracking-wider text-amber-300">
-              🖤 BLACK FREEDAY
+              PLANOS MAYAMENU
             </span>
             <span className="text-neutral-200 font-medium">
-              Comece <strong>100% Grátis</strong> no Free ou turbine seu salão com o PRO por <strong>R$ 41,50/mês</strong>!
+              Conheça o Essencial por <strong>R$ 39,90/mês</strong> e o Pro por <strong>R$ 119,90/mês</strong>. Novos cadastros começam com <strong>30 dias grátis</strong> de acesso completo ao Pro.
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => {
-              setPlanoCheckoutSelecionado("pro_semestral");
+              setPlanoCheckoutSelecionado("pro_mensal_v2");
               setModalProAberto(true);
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 text-white font-black text-[11px] shadow-xs cursor-pointer transition-all active:scale-95 mx-auto sm:mx-0 shrink-0"
           >
-            <span>Garantir PRO com 17% OFF</span>
+            <span>Conhecer os planos</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -1188,7 +1198,12 @@ export function AdminDashboard({
                   <Sparkles className="w-2.5 h-2.5 text-amber-600" />
                   Patrocinado por {restaurante.patrocinio.patrocinadorNome}
                 </span>
-              ) : restaurante?.plano === "pro" ? (
+              ) : trialProAtivo ? (
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1 shrink-0 shadow-2xs">
+                  <Sparkles className="w-2.5 h-2.5 text-blue-600" />
+                  Pro em avaliação • {diasTrialRestantes} {diasTrialRestantes === 1 ? "dia restante" : "dias restantes"}
+                </span>
+              ) : planoAtual === "pro" ? (
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 shrink-0 shadow-2xs">
                   <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
                    Plano PRO Ativo (assinatura)
@@ -1196,7 +1211,7 @@ export function AdminDashboard({
               ) : (
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Plano Free
+                    {planoAtual === "essencial" ? "Plano Essencial" : "Free legado (concessão)"}
                   </span>
                   {modo !== "operacao" && (
                     <button
@@ -1296,7 +1311,7 @@ export function AdminDashboard({
                 href={restaurante?.id ? `/garcom?r=${encodeURIComponent(restaurante.id)}` : "/garcom"}
                 target="_blank"
                 className="relative group bg-card border border-border hover:bg-muted text-emerald-800 font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 shadow-2xs hover:border-emerald-300 transition-all"
-                title={!moduloAtivo("mod.garcom_salao") ? "Disponível na versão Pro" : "Abrir o Terminal de Pedidos e Atendimento do Garçom em nova aba"}
+                title={!moduloAtivo("mod.garcom_salao", planoAtual) ? "Disponível na versão Pro" : "Abrir o Terminal de Pedidos e Atendimento do Garçom em nova aba"}
               >
                 <UtensilsCrossed className="w-4 h-4 text-emerald-700" />
                  <span>Aplicativo do Garçom</span> {/* maiusculado e em pt-BR claro */}
@@ -1501,7 +1516,7 @@ export function AdminDashboard({
                       PRO 🚀
                     </Badge>
                   </span>
-                  {!moduloAtivo("mod.analytics_historico") && getPlanoRestaurante(restaurante) === "free" && (
+                  {!moduloAtivo("mod.analytics_historico", planoAtual) && getPlanoRestaurante(restaurante) === "free" && (
                     <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 top-full mt-1 z-50 whitespace-nowrap rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white shadow-lg">
                       Disponível na versão Pro
                     </span>
@@ -1534,7 +1549,7 @@ export function AdminDashboard({
                 >
                   <Users className="w-4 h-4" />
                   <span>Equipe, PINs &amp; QRs de Setor</span>
-                  {moduloAtivo("core.chef") && (
+                  {moduloAtivo("core.chef", planoAtual) && (
                     <Badge className="bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-xs font-black uppercase px-1.5 py-0">
                       Chef Free
                     </Badge>
@@ -2153,7 +2168,7 @@ export function AdminDashboard({
             {/* CONTEÚDO DOS RELATÓRIOS (Desfocado apenas se for plano Free) */}
             {(() => {
               const planoAtual = getPlanoRestaurante(restaurante);
-              const isFree = planoAtual === "free";
+              const isFree = planoAtual !== "pro" && planoAtual !== "enterprise";
 
               return (
                 <>
@@ -2377,7 +2392,7 @@ export function AdminDashboard({
                               </div>
                             </div>
                             <p className="text-[11px] text-muted-foreground pt-1 border-t border-amber-500/20">
-                              🔒 No plano Free, este histórico expira a cada 30 dias. Migre para o PRO para ter histórico vitalício, Curva ABC de pratos e mapa de calor do salão!
+                              🔒 No plano {planoAtual === "free" ? "Free legado" : "Essencial"}, este histórico expira a cada 30 dias. Migre para o Pro para ter histórico vitalício, Curva ABC de pratos e mapa de calor do salão!
                             </p>
                           </div>
                         ) : (
@@ -2441,10 +2456,10 @@ export function AdminDashboard({
               ⚡ Ativação Instantânea via Mercado Pago
             </div>
             <DialogTitle className="text-2xl font-black text-foreground tracking-tight">
-              Evolua para o MAYaMenu PRO
+              Escolha seu plano MAYaMenu
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-              Desbloqueie todo o potencial do seu salão com mais mesas, cardápio estendido, KDS Cozinha e garçom digital ilimitados.
+              Selecione o plano que acompanha a operação do seu estabelecimento. A contratação é mensal, sem renovação automática.
             </DialogDescription>
           </DialogHeader>
 
@@ -2481,7 +2496,7 @@ export function AdminDashboard({
                   </span>
                 </div>
                 <p className="text-[11px] text-muted-foreground leading-snug mt-0.5">
-                  Gere o QR Code ou Copia & Cola e tenha seu plano PRO liberado em segundos na tela.
+                  Pague com Pix ou cartão pelo checkout oficial do Mercado Pago. A ativação ocorre após a confirmação do pagamento.
                 </p>
               </div>
             </div>
@@ -2493,110 +2508,63 @@ export function AdminDashboard({
             </div>
           </div>
 
-          {/* SELEÇÃO DO PLANO: MENSAL VS SEMESTRAL */}
+          {/* SELEÇÃO DOS PLANOS MENSAIS */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-2">
-            {/* PLANO MENSAL */}
             <div
-              onClick={() => setPlanoCheckoutSelecionado("pro_mensal")}
-              className={`relative cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${planoCheckoutSelecionado === "pro_mensal"
-                ? "border-rose-600 bg-rose-50/40 shadow-md ring-2 ring-rose-600/20"
-                : "border-border bg-card hover:border-slate-300:border-slate-700"
-                }`}
+              onClick={() => { if (!essencialBloqueado) setPlanoCheckoutSelecionado("essencial_mensal_v1"); }}
+              className={`relative cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${planoCheckoutSelecionado === "essencial_mensal_v1" ? "border-rose-600 bg-rose-50/40 shadow-md ring-2 ring-rose-600/20" : "border-border bg-card hover:border-slate-300:border-slate-700"}`}
             >
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-foreground">Mensal Flexível</span>
-                  <input
-                    type="radio"
-                    name="plano"
-                    checked={planoCheckoutSelecionado === "pro_mensal"}
-                    onChange={() => setPlanoCheckoutSelecionado("pro_mensal")}
-                    className="accent-rose-600"
-                  />
+                  <span className="text-xs font-bold text-foreground">Plano Essencial</span>
+                  <input type="radio" name="plano" checked={planoCheckoutSelecionado === "essencial_mensal_v1"} disabled={essencialBloqueado} onChange={() => { if (!essencialBloqueado) setPlanoCheckoutSelecionado("essencial_mensal_v1"); }} className="accent-rose-600" />
                 </div>
                 <div className="flex items-baseline gap-1 my-1">
-                  <span className="text-2xl font-black text-rose-600 tracking-tight">R$ 49,90</span>
+                  <span className="text-2xl font-black text-rose-600 tracking-tight">R$ 39,90</span>
                   <span className="text-[11px] text-muted-foreground">/mês</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Pagamento pré-pago de 1 mês, sem renovação automática.
-                </p>
+                <p className="text-[11px] text-muted-foreground leading-snug">Cardápio digital PWA, QR Code, link direto para WhatsApp e itens ilimitados.</p>
+                {essencialBloqueado && <p className="text-[11px] text-blue-700 mt-2">Disponível após o término do trial, da assinatura Pro ou do benefício patrocinado vigente.</p>}
               </div>
-              <div className="mt-3 pt-2 border-t border-border/60 text-xs font-semibold text-muted-foreground">
-                Ideal para testar o ritmo
-              </div>
+              <div className="mt-3 pt-2 border-t border-border/60 text-xs font-semibold text-muted-foreground">Suporte padrão</div>
             </div>
-
-            {/* PLANO SEMESTRAL */}
             <div
-              onClick={() => setPlanoCheckoutSelecionado("pro_semestral")}
-              className={`relative cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${planoCheckoutSelecionado === "pro_semestral"
-                ? "border-rose-600 bg-rose-50/40 shadow-md ring-2 ring-rose-600/20"
-                : "border-border bg-card hover:border-slate-300:border-slate-700"
-                }`}
+              onClick={() => setPlanoCheckoutSelecionado("pro_mensal_v2")}
+              className={`relative cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${planoCheckoutSelecionado === "pro_mensal_v2" ? "border-rose-600 bg-rose-50/40 shadow-md ring-2 ring-rose-600/20" : "border-border bg-card hover:border-slate-300:border-slate-700"}`}
             >
-              <div className="absolute -top-2.5 right-3 bg-neutral-950 border border-amber-500/50 text-amber-300 text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1">
-                <span>🖤 BLACK FREEDAY • 17% OFF</span>
-              </div>
+              <div className="absolute -top-2.5 right-3 bg-rose-600 text-white text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-md">Mais completo</div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold text-foreground">Semestral (6 meses)</span>
-                  <input
-                    type="radio"
-                    name="plano"
-                    checked={planoCheckoutSelecionado === "pro_semestral"}
-                    onChange={() => setPlanoCheckoutSelecionado("pro_semestral")}
-                    className="accent-rose-600"
-                  />
+                  <span className="text-xs font-bold text-foreground">Plano Pro</span>
+                  <input type="radio" name="plano" checked={planoCheckoutSelecionado === "pro_mensal_v2"} onChange={() => setPlanoCheckoutSelecionado("pro_mensal_v2")} className="accent-rose-600" />
                 </div>
                 <div className="flex items-baseline gap-1 my-1">
-                  <span className="text-2xl font-black text-rose-600 tracking-tight">R$ 249,00</span>
-                  <span className="text-[11px] text-muted-foreground">/6 meses</span>
+                  <span className="text-2xl font-black text-rose-600 tracking-tight">R$ 119,90</span>
+                  <span className="text-[11px] text-muted-foreground">/mês</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Apenas <strong>R$ 41,50/mês</strong>. Até 12x no cartão de crédito ou Pix.
-                </p>
+                <p className="text-[11px] text-muted-foreground leading-snug">Tudo do Essencial, mais salão, mesas, garçom, KDS, Pix dinâmico e impressão USB.</p>
               </div>
-              <div className="mt-3 pt-2 border-t border-border/60 text-xs font-bold text-amber-900">
-                Mais vantajoso
-              </div>
+              <div className="mt-3 pt-2 border-t border-border/60 text-xs font-bold text-rose-700">Patrocínio B2B elegível</div>
             </div>
           </div>
 
-          {/* BENEFÍCIOS INCLUSOS */}
+          {/* RECURSOS DO PLANO SELECIONADO */}
           <div className="space-y-2 py-3 border-y border-border my-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-              Tudo o que está incluso no seu plano:
-            </span>
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">Recursos incluídos no plano selecionado:</span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
-                <span className="tabular-nums"><strong>Até {LIMITES_POR_PLANO.pro.maxMesas} Mesas</strong> no Salão (+ extras sob demanda)</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
-                <span>
-                  {LIMITES_POR_PLANO.pro.maxPratos >= 999
-                    ? <><strong>Cardápio Ilimitado</strong> (sem limite de itens)</>
-                    : <><strong>{LIMITES_POR_PLANO.pro.maxPratos} itens</strong> no cardápio</>}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
-                <span>Monitor da Cozinha (KDS) em Tempo Real</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
-                <span>App do Garçom com Chamados</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
-                <span>Relatórios de Giro &amp; Vendas</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
-                <span>Suporte Prioritário</span>
-              </div>
+              {planoCheckoutSelecionado === "essencial_mensal_v1" ? (
+                <>
+                  {["Cardápio digital PWA com QR Code","Link direto para WhatsApp","Categorias e itens ilimitados","Identidade visual do estabelecimento","Suporte padrão"].map((item) => (
+                    <div key={item} className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" /><span>{item}</span></div>
+                  ))}
+                </>
+              ) : (
+                <>
+                  {["Todos os recursos do Essencial","Gestão completa de salão e mesas","Terminal do garçom","KDS da cozinha em tempo real","Fechamento de conta com Pix dinâmico","Impressão térmica USB","Elegibilidade ao ecossistema de patrocínio B2B"].map((item) => (
+                    <div key={item} className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" /><span>{item}</span></div>
+                  ))}
+                </>
+              )}
             </div>
           </div>
 
@@ -2677,7 +2645,7 @@ export function AdminDashboard({
                   <Sparkles className="w-4 h-4" />
                   <span>
                     Pagar com PIX ou Cartão •{" "}
-                    {planoCheckoutSelecionado === "pro_mensal" ? "R$ 49,90" : "R$ 249,00"}
+                    {planoCheckoutSelecionado === "essencial_mensal_v1" ? "R$ 39,90" : "R$ 119,90"}
                   </span>
                   <ArrowUpRight className="w-4 h-4 ml-1" />
                 </>

@@ -1,24 +1,37 @@
 ---
 id: planos-pix-e-vouchers
-titulo: Planos Free e PRO, Mesas Extras, Pix e Vouchers B2B
-rotas: /precos, /admin/setup, /admin/gerencial, /ativar, /b2b, /parceiros
-modulos: cardapioDigital, pedidosMesaKds
-palavrasChave: plano, free, pro, preco, valor, mesa extra, 8 reais, mercado pago, assinatura, pix, chave pix, voucher, patrocinio, patrocinador, b2b, fatura, cobranca
+titulo: Planos Essencial e Pro, Pix e Vouchers B2B
+rotas: /admin, /precos
+modulos: cardapioDigital, pedidosMesaKds, pagamentos, patrocinioB2B
+palavrasChave: plano, essencial, pro, preço, valor, mensalidade, teste grátis, 30 dias, mercado pago, assinatura, pix, voucher, patrocínio, patrocinador, b2b, tarifa flexível, cobrança
 ---
+
 # Planos, Cobrança, Pix e Vouchers de Patrocínio
 
-## Planos e Modelo Comercial
-- **Plano Free:** inclui até **5 mesas grátis**, cardápio digital, KDS da cozinha, app do garçom, receitas da equipe e recebimento via Pix direto sem taxa extra — sem exigir cartão de crédito.
-- **Plano PRO:** amplia a capacidade de mesas e libera recursos gerenciais avançados (como **MAYa Inteligência**, histórico completo e relatórios de giro/mapa de calor do salão).
-- **Mesas adicionais:** modelo enxuto de **R$ 8,00/mesa/mês** para escalar conforme o tamanho do salão.
-- Pagamentos do plano PRO são processados via **Mercado Pago** (Pix com liberação automática na hora ou cartão).
+## Free Trial de 30 dias
+- Todo novo cadastro público recebe **30 dias grátis**, sem fidelidade ou multa.
+- Durante o período de avaliação, o estabelecimento utiliza **todos os recursos do Plano Pro**.
+- O prazo começa na criação da conta e é registrado no cadastro do estabelecimento.
+- Ao fim dos 30 dias, o acesso passa para o Plano Essencial, salvo contratação do Pro ou benefício patrocinado ativo.
 
-## Pix Direto no Salão
-- Ative em `/admin/setup` -> **Recebimento Instantâneo via Pix**.
-- Informe tipo de chave (`CPF`, `CNPJ`, `Telefone`, `E-mail` ou `Chave Aleatória`), nome do beneficiário (máx. 25 caracteres) e cidade (máx. 15 caracteres, padrão BACEN).
-- O valor vai direto para a conta do estabelecimento sem intermediação do MAYaMenu.
+## Planos comerciais
+- **Plano Essencial — R$ 39,90/mês:** cardápio digital PWA com QR Code, link direto para WhatsApp, categorias e itens ilimitados, identidade visual do estabelecimento e suporte padrão.
+- **Plano Pro — R$ 119,90/mês:** tudo do Essencial, mais gestão completa de salão e mesas, terminal do garçom, KDS da cozinha em tempo real, fechamento de conta com Pix dinâmico, impressão térmica USB e elegibilidade ao ecossistema de patrocínio B2B.
+- Os preços públicos são mensais. Não apresentar a cobrança avulsa de R$ 8,00 por mesa como modelo comercial vigente.
+- **Tarifa Flexível:** condições específicas podem ser avaliadas pela equipe comercial; não substitui os preços públicos dos planos.
+
+## Compatibilidade de contas anteriores
+- O identificador **Free** permanece reservado a concessões explícitas e estabelecimentos legados já cadastrados.
+- O Free legado não é oferecido como modalidade pública de cadastro.
+- Contratos e concessões anteriores devem preservar seus limites e condições registrados.
+
+## Pagamentos
+- As contratações dos planos são processadas pelo checkout oficial do **Mercado Pago**.
+- O plano é ativado somente após a confirmação do pagamento pelo backend.
+- Checkouts antigos já iniciados continuam reconhecidos para que pagamentos pendentes possam ser concluídos conforme as condições apresentadas no momento da contratação.
 
 ## Vouchers e Patrocínio B2B
 - Códigos promocionais ou vouchers de marcas parceiras podem ser ativados em `/ativar` ou em `/admin/setup` -> **Patrocínio de Marcas & Voucher Corporativo B2B**.
-- Estabelecimentos com patrocínio ativo têm os recursos da linha **PRO** desbloqueados durante a vigência do benefício.
-- Para negociação comercial, múltiplas unidades, condições institucionais ou problemas de cobrança, utilize a opção **Falar com Especialista** ao final deste atendimento para abrir um ticket por e-mail.
+- Estabelecimentos com patrocínio ativo têm os recursos da linha **Pro** subsidiados durante a vigência do benefício.
+- A elegibilidade ao ecossistema de patrocínio B2B é um benefício do Plano Pro; a lógica de vouchers e patrocínio permanece separada da assinatura do restaurante.
+- Para negociação comercial, múltiplas unidades, condições institucionais ou dúvidas sobre Tarifa Flexível, utilize a opção **Falar com Especialista**.

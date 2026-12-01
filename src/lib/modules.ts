@@ -1,12 +1,13 @@
 /**
  * Registro central de módulos (Feature Flags) do MAYaMenu.
  *
- * Em modo pré-lançamento (`PRELAUNCH_MODE = true`), apenas o núcleo essencial
- * fica exposto (Free até 5 mesas, QR Code, Cozinha, Atendimento e Pix),
- * mantendo os demais módulos preservados para ativação gradual.
- *
- * Para reativar todos os módulos, defina NEXT_PUBLIC_PRELAUNCH_MODE=false.
+ * Os flags globais continuam controlando o rollout geral. Quando o plano do
+ * restaurante é informado, os módulos exclusivos do Pro são liberados para
+ * Pro/Enterprise e bloqueados no Essencial. O Free legado preserva o rollout
+ * histórico para não alterar concessões já existentes.
  */
+import type { PlanoTipo } from "@/types";
+
 export const PRELAUNCH_MODE =
   process.env.NEXT_PUBLIC_PRELAUNCH_MODE !== "false";
 
@@ -29,7 +30,7 @@ export const MODULOS_ATIVOS: Record<ModuloId, boolean> = {
   "core.cardapio": true,
   "core.mesas_qr": true,
   "core.cozinha": true,
-  "core.chef": true, // Módulo Chef: colaborador da cozinha (PIN/Crachá + KDS) liberado por padrão no Free
+  "core.chef": true,
   "core.atendimento": true,
   "core.pagamento_pix": true,
   "mod.garcom_salao": !PRELAUNCH_MODE,
@@ -39,6 +40,23 @@ export const MODULOS_ATIVOS: Record<ModuloId, boolean> = {
   "mod.analytics_historico": !PRELAUNCH_MODE,
 };
 
-export function moduloAtivo(modulo: ModuloId): boolean {
+const MODULOS_EXCLUSIVOS_PRO = new Set<ModuloId>([
+  "core.cozinha",
+  "core.chef",
+  "core.atendimento",
+  "core.pagamento_pix",
+  "mod.garcom_salao",
+  "mod.taxa_servico",
+  "mod.b2b_patrocinios",
+  "mod.analytics_historico",
+]);
+
+export function moduloAtivo(modulo: ModuloId, plano?: PlanoTipo): boolean {
+  if (plano === "pro" || plano === "enterprise") {
+    if (MODULOS_EXCLUSIVOS_PRO.has(modulo)) return true;
+  }
+  if (plano === "essencial" && MODULOS_EXCLUSIVOS_PRO.has(modulo)) {
+    return false;
+  }
   return MODULOS_ATIVOS[modulo] === true;
 }
