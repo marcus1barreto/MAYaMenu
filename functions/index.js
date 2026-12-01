@@ -3908,8 +3908,8 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
   const restauranteId = String(payload?.restauranteId || '').trim();
   const planoId = String(payload?.planoId || '');
   const plano = PLANOS_PRO_PAGAMENTO[planoId];
-  if (!restauranteId || !plano) {
-    throw new functions.https.HttpsError('invalid-argument', 'Restaurante ou plano inválido.');
+  if (!restauranteId || !plano || plano.legado === true) {
+    throw new functions.https.HttpsError('invalid-argument', 'Restaurante ou plano inválido ou indisponível para novas contratações.');
   }
 
   const restRef = firestoreDb.collection('restaurantes').doc(restauranteId);
