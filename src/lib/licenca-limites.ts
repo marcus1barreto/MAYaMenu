@@ -27,10 +27,12 @@ export function getStatusPlanoComercial(restaurante?: RestauranteComLicenca | nu
  const assinaturaAtiva=Boolean(planoId)&&!["cancelada","suspensa","cancelled","suspended","expirada","expired"].includes(statusAssinatura);
  const fimAssinatura=parseDateToMillis(restaurante?.assinatura?.dataExpiracao);
  const assinaturaVigente=assinaturaAtiva&&(fimAssinatura===null||fimAssinatura>agoraMs);
- if(assinaturaVigente&&planoId.includes("essencial"))return "essencial";
- if(assinaturaVigente&&(planoId.includes("pro")||planoId.includes("patrocinado")||planoId.includes("enterprise")))return "pro";
+ const assinaturaProVigente=assinaturaVigente&&(planoId.includes("pro")||planoId.includes("patrocinado")||planoId.includes("enterprise"));
+ if(assinaturaProVigente)return "pro";
  const fimPatrocinio=parseDateToMillis(restaurante?.patrocinio?.dataExpiracao);
- if(restaurante?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs))return "pro";
+ const patrocinioVigente=restaurante?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs);
+ if(patrocinioVigente)return "pro";
+ if(assinaturaVigente&&planoId.includes("essencial"))return "essencial";
  const fimTrial=parseDateToMillis(restaurante?.trialFimEm);
  if(fimTrial!==null)return agoraMs<fimTrial?"trial":"trial_expired";
  const planoPersistido=restaurante?.plano??restaurante?.licenca?.plano;
@@ -59,7 +61,14 @@ export function getLimitesLicenca(restaurante?: RestauranteComLicenca | null): L
  const padrao=LIMITES_POR_PLANO[getPlanoRestaurante(restaurante)];
  if(override){const l=LIMITES_POR_PLANO[override];return {maxMesas:l.maxMesas,maxPratos:l.maxPratos,maxItensMenu:l.maxItensMenu,modulosPermitidos:l.modulosPermitidos};}
  if(status==="trial_expired"||status==="essencial")return {maxMesas:0,maxPratos:9999,maxItensMenu:9999,modulosPermitidos:["cardapio"]};
- const maxMesas=status==="trial"?LIMITES_POR_PLANO.pro.maxMesas:restaurante?.assinatura?.limites?.maxMesas??restaurante?.licenca?.limites?.maxMesas??restaurante?.maxMesas??padrao.maxMesas;
+ const planoId=restaurante?.assinatura?.planoId?.toLowerCase()||"";
+ const statusAssinatura=String(restaurante?.assinatura?.status||"").toLowerCase();
+ const fimAssinatura=parseDateToMillis(restaurante?.assinatura?.dataExpiracao);
+ const assinaturaProVigente=Boolean(planoId)&&(planoId.includes("pro")||planoId.includes("enterprise")||planoId.includes("patrocinado"))&&!["cancelada","suspensa","cancelled","suspended","expirada","expired"].includes(statusAssinatura)&&(fimAssinatura===null||fimAssinatura>Date.now());
+ const fimPatrocinio=parseDateToMillis(restaurante?.patrocinio?.dataExpiracao);
+ const patrocinioVigente=restaurante?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>Date.now());
+ const maxMesasPersistido=restaurante?.assinatura?.limites?.maxMesas??restaurante?.licenca?.limites?.maxMesas??restaurante?.maxMesas??padrao.maxMesas;
+ const maxMesas=status==="trial"?LIMITES_POR_PLANO.pro.maxMesas:status==="pro"&&patrocinioVigente&&!assinaturaProVigente?Math.max(LIMITES_POR_PLANO.pro.maxMesas,Number(maxMesasPersistido)||0):maxMesasPersistido;
  const maxItens=restaurante?.assinatura?.limites?.maxItensMenu??restaurante?.licenca?.limites?.maxItensMenu??restaurante?.licenca?.limites?.maxPratos??restaurante?.maxItensMenu??restaurante?.maxPratos??padrao.maxPratos;
- return {maxMesas,maxPratos:maxItens,maxItensMenu:maxItens,modulosPermitidos:status==="trial"?LIMITES_POR_PLANO.pro.modulosPermitidos:restaurante?.assinatura?.limites?.modulosPermitidos};
+ return {maxMesas,maxPratos:maxItens,maxItensMenu:maxItens,modulosPermitidos:status==="trial"||status==="pro"&&patrocinioVigente&&!assinaturaProVigente?LIMITES_POR_PLANO.pro.modulosPermitidos:restaurante?.assinatura?.limites?.modulosPermitidos};
 }
