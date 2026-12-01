@@ -82,8 +82,10 @@ async function main() {
   await runTest("Comercial: avaliação Pro concede 20 mesas por 30 dias e expira sem conversão", async () => {
     const validarLimite = _internal.validarLimiteMesaLicenciado;
     const validarAcesso = _internal.validarAcessoOperacionalPlano;
-    const trialAtivo = { plano: "pro", maxMesas: 20, trialInicioEm: new Date().toISOString(), trialFimEm: new Date(Date.now() + 86400000).toISOString() };
-    const trialExpirado = { ...trialAtivo, trialFimEm: new Date(Date.now() - 1000).toISOString() };
+    const trialFimFuturo = new Date(Date.now() + 86400000);
+    const trialFimPassado = new Date(Date.now() - 1000);
+    const trialAtivo = { plano: "pro", maxMesas: 20, trialInicioEm: new Date().toISOString(), trialFimEm: trialFimFuturo.toISOString(), trialFimAt: trialFimFuturo };
+    const trialExpirado = { ...trialAtivo, trialFimEm: trialFimPassado.toISOString(), trialFimAt: trialFimPassado };
     assert.strictEqual(validarLimite(trialAtivo, 20), 20);
     assert.doesNotThrow(() => validarAcesso(trialAtivo));
     assert.throws(() => validarLimite(trialExpirado, 1), /período de avaliação terminou/i);
