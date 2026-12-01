@@ -419,7 +419,7 @@ export function AdminDashboard({
     if (statusPlanoComercial === "essencial" || statusPlanoComercial === "trial_expired") {
       setAbaAtiva("cardapio");
     }
-  }, [statusPlanoComercial]);
+  }, [statusPlanoComercial, modo, secaoInicial]);
   const [mesasKdsAtivas, setMesasKdsAtivas] = useState<number[]>([]);
 
   useEffect(() => {
