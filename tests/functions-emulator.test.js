@@ -206,6 +206,24 @@ async function main() {
     assert.throws(() => validarLimite(trialExpirado, 1), /período de avaliação terminou/i);
     assert.throws(() => validarAcesso(trialExpirado), /período de avaliação terminou/i);
     assert.doesNotThrow(() => validarAcesso({ plano: "free", maxMesas: 5 }), "Free legado permanece compatível");
+
+    const expirado = {
+      plano: "pro",
+      maxMesas: 20,
+      assinatura: {
+        status: "ativa",
+        planoId: "pro_mensal_2026",
+        dataExpiracao: new Date(Date.now() - 1000).toISOString(),
+      },
+    };
+    assert.throws(() => validarLimite(expirado, 1), /assinatura pré-paga expirou/i);
+    assert.throws(() => validarAcesso(expirado), /assinatura pré-paga expirou/i);
+    const expiradoComPatrocinio = {
+      ...expirado,
+      patrocinio: { ativo: true, dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+    };
+    assert.doesNotThrow(() => validarLimite(expiradoComPatrocinio, 20), "patrocínio vigente mantém direitos Pro");
+    assert.doesNotThrow(() => validarAcesso(expiradoComPatrocinio), "patrocínio vigente mantém operação");
   });
 
   await runTest("Comercial: Essencial mantém catálogo, mas bloqueia operação e mesas no servidor", async () => {
