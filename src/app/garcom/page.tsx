@@ -2,7 +2,7 @@
 
 import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { moduloAtivo } from "@/lib/modules";
 import { getStatusPlanoComercial } from "@/lib/licenca-limites";
@@ -17,6 +17,12 @@ import { Button } from "@/components/ui/button";
 function GarcomPageContent() {
   const { user, restaurante, role, carregando } = useAuth();
   const [usarLoginAdmin, setUsarLoginAdmin] = useState(false);
+  const [agoraPlano, setAgoraPlano] = useState(Date.now());
+
+  useEffect(() => {
+    const intervalo = window.setInterval(() => setAgoraPlano(Date.now()), 60_000);
+    return () => window.clearInterval(intervalo);
+  }, []);
 
   if (!moduloAtivo("mod.garcom_salao")) {
     return (
@@ -87,7 +93,7 @@ function GarcomPageContent() {
     return <EstabelecimentoSuspensoView restaurante={restaurante} />;
   }
 
-  const statusPlanoComercial = restaurante ? getStatusPlanoComercial(restaurante) : "legacy";
+  const statusPlanoComercial = restaurante ? getStatusPlanoComercial(restaurante, agoraPlano) : "legacy";
   if (restaurante && ["essencial", "trial_expired"].includes(statusPlanoComercial)) {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
