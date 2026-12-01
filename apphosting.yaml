@@ -18,6 +18,8 @@ env:
     value: "G-9QGRPGGPDW"
   - variable: NEXT_PUBLIC_FIREBASE_DATABASE_ID
     value: "mayamenu-bd"
+  - variable: NEXT_PUBLIC_PRELAUNCH_MODE
+    value: "false"
   - variable: AZURE_OPENAI_ENDPOINT
     secret: AZURE_OPENAI_ENDPOINT
     availability:
