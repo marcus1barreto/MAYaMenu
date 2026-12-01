@@ -39,7 +39,7 @@ export function CartaoConcessaoModal({
   codigoLicenca,
   slug: initialSlug,
   whatsapp,
-  planoNome = "Plano Gratuito",
+  planoNome = "Plano MAYaMenu",
   modoOperacaoPadrao = "hibrido",
   onConcluir,
 }: CartaoConcessaoModalProps) {
