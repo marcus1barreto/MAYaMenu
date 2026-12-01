@@ -1,0 +1,54 @@
+name: Commercial plan validation
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_PUBLIC_PRELAUNCH_MODE: "false"
+      NEXT_PUBLIC_FIREBASE_API_KEY: "AIzaSyC67XScjNAQyO4982btL4xcxam9Y85w4us"
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "mayaranas-8ad9f.firebaseapp.com"
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: "mayaranas-8ad9f"
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "mayaranas-8ad9f.firebasestorage.app"
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "666839403683"
+      NEXT_PUBLIC_FIREBASE_APP_ID: "1:666839403683:web:380c0dfff44eb955ce4316"
+      NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: "G-9QGRPGGPDW"
+      NEXT_PUBLIC_FIREBASE_DATABASE_ID: "mayamenu-bd"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: TypeScript
+        run: npx tsc --noEmit
+
+      - name: Firestore, Storage and Functions emulator tests
+        run: npm run test:rules
+
+      - name: Production build
+        run: npm run build
