@@ -47,7 +47,6 @@ export interface Restaurante {
   planoAdminOverride?: PlanoTipo; // alteração administrativa explícita, sem reescrever o contrato original
   trialInicioEm?: string;
   trialFimEm?: string;
-  trialStatus?: 'ativo' | 'expirado';
   maxMesas?: number;
   maxPratos?: number;
   maxItensMenu?: number; // Nomenclatura oficial unificada (itens de menu)
