@@ -1571,7 +1571,7 @@ async function main() {
     ];
     const r = await Promise.allSettled(chamadas);
     const ok = r.slice(0, 4);
-    assert.ok(ok.every((x) => x.status === "fulfilled"));
+    assert.ok(ok.every((x) => x.status === "fulfilled"), `fechamentos autorizados falharam: ${ok.map((x, i) => `${i}:${x.status}${x.status === "rejected" ? `:${x.reason?.code || ""}:${x.reason?.message || x.reason}` : ""}`).join(" | ")}`);
     assert.strictEqual(ok.filter((x) => x.value.idempotente === false).length, 1);
     assert.ok(r.slice(4).every((x) => x.status === "rejected"), "chamadas não autorizadas/inválidas devem ser rejeitadas");
     assert.strictEqual((await comanda.get()).data().status, "pago");
