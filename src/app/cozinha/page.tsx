@@ -3,11 +3,12 @@
 import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AuthProvider, useAuth } from "@/context/auth-context";
 import { KdsView } from "@/components/admin/kds-view";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
 import { PinLockGuard } from "@/components/salao/pin-lock-guard";
-import { moduloAtivo } from "@/lib/modules";
+import { getStatusPlanoComercial } from "@/lib/licenca-limites";
 import { EstabelecimentoSuspensoView } from "@/components/admin/estabelecimento-suspenso-view";
 import { TemaUsuarioProvider } from "@/context/tema-context";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,20 @@ function CozinhaPageContent() {
     return <EstabelecimentoSuspensoView restaurante={restaurante} />;
   }
 
+  const statusPlanoComercial = restaurante ? getStatusPlanoComercial(restaurante) : "legacy";
+  const planoPermiteOperacao = ["trial", "pro", "legacy"].includes(statusPlanoComercial);
+  if (restaurante && !planoPermiteOperacao) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm text-center space-y-3">
+          <h1 className="text-lg font-black text-neutral-900">KDS indisponível neste plano</h1>
+          <p className="text-sm text-neutral-600">O Essencial inclui somente o cardápio digital. Contrate o Pro para reativar a cozinha e a operação do restaurante.</p>
+          <Link href="/admin/gerencial" className="inline-flex items-center justify-center rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white">Voltar ao cardápio</Link>
+        </div>
+      </div>
+    );
+  }
+
   const kdsElement = (
     <KdsView
       restauranteId={restaurante?.id}
@@ -66,7 +81,7 @@ function CozinhaPageContent() {
   );
 
   const permitirProprietarioDireto =
-    !moduloAtivo("mod.garcom_salao") &&
+    planoPermiteOperacao &&
     Boolean(
       user &&
         !user.isAnonymous &&
