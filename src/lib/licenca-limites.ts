@@ -23,7 +23,8 @@ export function getStatusPlanoComercial(restaurante?: RestauranteComLicenca | nu
  if (override === "pro" || override === "enterprise") return "pro";
  if (override === "free") return "legacy";
  const planoId=restaurante?.assinatura?.planoId?.toLowerCase()||"";
- const assinaturaAtiva=restaurante?.assinatura?.status==="ativa";
+ const statusAssinatura=String(restaurante?.assinatura?.status||"").toLowerCase();
+ const assinaturaAtiva=Boolean(planoId)&&!["cancelada","suspensa","cancelled","suspended","expirada","expired"].includes(statusAssinatura);
  const fimAssinatura=parseDateToMillis(restaurante?.assinatura?.dataExpiracao);
  const assinaturaVigente=assinaturaAtiva&&(fimAssinatura===null||fimAssinatura>agoraMs);
  if(assinaturaVigente&&planoId.includes("essencial"))return "essencial";
