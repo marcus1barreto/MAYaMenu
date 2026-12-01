@@ -63,7 +63,7 @@ const FAQS_SUPERADMIN: SuperAdminFaq[] = [
     categoria: "planos",
     pergunta: "O que ocorre quando um restaurante no Plano Gratuito atinge o limite de 5 mesas?",
     resposta:
-      "O cardápio é ilimitado em todos os planos. Quando o estabelecimento precisa de mais de 5 mesas ativas, o painel avisa o gestor para contratar mesas extras sob demanda (R$ 8,00/mês por mesa) ou migrar para o Plano Pro (até 20 mesas). As mesas e itens do cardápio já ativos continuam operando normalmente no salão.",
+      "O Essencial custa R$ 39,90/mês e oferece somente cardápio digital PWA e catálogo, sem mesas, comandas ou pedidos. O Pro custa R$ 119,90/mês e inclui operação completa com até 20 mesas. Novos cadastros recebem 30 dias de avaliação Pro; ao final, precisam escolher expressamente um plano. Não há cobrança ou conversão automática. Concessões Free antigas permanecem identificadas como legado.",
   },
   {
     categoria: "planos",
@@ -362,9 +362,9 @@ export function SuperAdminHelpView() {
                 </td>
                 <td className="p-4 font-semibold tabular-nums">Sem limite</td>
                 <td className="p-4 font-semibold tabular-nums">Sem mesas ou pedidos</td>
-                <td className="p-4 text-emerald-700 font-bold">Sim</td>
-                <td className="p-4 text-emerald-700 font-bold">Sim</td>
-                <td className="p-4 text-neutral-600">Degustação, cafeterias pequenas, food trucks</td>
+                <td className="p-4 text-neutral-500 font-bold">Não</td>
+                <td className="p-4 text-neutral-500 font-bold">Não</td>
+                <td className="p-4 text-neutral-600">Cardápio digital e catálogo online</td>
               </tr>
               <tr className="hover:bg-neutral-50/60">
                 <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">
