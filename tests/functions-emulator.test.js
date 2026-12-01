@@ -189,6 +189,14 @@ async function main() {
     assert.throws(() => validarLimite(essencial, 1), /Plano Essencial/i);
     assert.throws(() => validarAcesso(essencial), /Plano Essencial/i);
     assert.doesNotThrow(() => validarAcesso({ plano: "pro", assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: new Date(Date.now() + 86400000).toISOString() } }));
+    const essencialPatrocinado = {
+      plano: "essencial",
+      maxMesas: 0,
+      assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+      patrocinio: { ativo: true, dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+    };
+    assert.doesNotThrow(() => validarAcesso(essencialPatrocinado), "patrocínio vigente preserva direito Pro");
+    assert.strictEqual(validarLimite(essencialPatrocinado, 20), 20);
   });
 
   await runTest("Emulador: login PIN aplica rate limit atômico por IP, colaborador e tenant", async () => {
