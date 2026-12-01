@@ -2834,11 +2834,19 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
   const comandaRefs = ids.map((cId) =>
     restDoc.ref.collection('mesas').doc(mesaStr).collection('comandas_abertas').doc(cId)
   );
+  // ID determinístico torna a liberação idempotente mesmo depois que as comandas
+  // originais já foram removidas pela primeira transação concorrente.
+  const chaveComandas = [...ids].sort().join('|');
+  const historicoId = `sessao_${mesaStr}_${crypto.createHash('sha256').update(`${restDoc.id}|${mesaStr}|${chaveComandas}`).digest('hex').slice(0, 24)}`;
+  const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
   const agoraServer = admin.firestore.FieldValue.serverTimestamp();
   let resultado = null;
 
   await firestoreDb.runTransaction(async (t) => {
-    const comandaSnaps = await t.getAll(...comandaRefs);
+    const [comandaSnaps, historicoSnap] = await Promise.all([
+      t.getAll(...comandaRefs),
+      t.get(historicoRef),
+    ]);
 
     const pendentes = [];
     let jaRegistradas = 0;
@@ -2856,8 +2864,8 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
     });
 
     if (pendentes.length === 0) {
-      if (jaRegistradas > 0) {
-        resultado = { sucesso: true, idempotente: true };
+      if (jaRegistradas > 0 || historicoSnap.exists) {
+        resultado = { sucesso: true, idempotente: true, historicoId };
         return;
       }
       throw new functions.https.HttpsError('not-found', 'Nenhuma comanda encontrada para liberar.');
@@ -2917,8 +2925,6 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
 
     const subtotalTotal = Number((subtotalRecebidoCentavos / 100).toFixed(2));
     const valorNaoRecebido = Number((subtotalNaoRecebidoCentavos / 100).toFixed(2));
-    const historicoId = `sessao_${mesaStr}_${Date.now()}`;
-    const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
     const agora = new Date();
     const chaveMes = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
     const resumoRef = restDoc.ref.collection('metricas_consolidadas').doc(chaveMes);
