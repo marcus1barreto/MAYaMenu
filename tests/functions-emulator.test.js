@@ -1637,8 +1637,8 @@ async function main() {
     await assert.rejects(() => fechar("garcom_outro", "rest_e", 4), /vínculo operacional/i);
     const lib = (uid) => executarLiberarMesa(db, uid, {}, { restauranteId: "rest_e", mesa: 4, comandasIds: ["cli_d"] });
     const liberacoes = await Promise.allSettled([lib("garcom_e"), lib("intruso"), lib("garcom_e"), lib("garcom_off")]);
-    assert.strictEqual(liberacoes[0].status, "fulfilled");
-    assert.strictEqual(liberacoes[2].status, "fulfilled");
+    assert.strictEqual(liberacoes[0].status, "fulfilled", liberacoes[0].status === "rejected" ? String(liberacoes[0].reason?.message || liberacoes[0].reason) : "");
+    assert.strictEqual(liberacoes[2].status, "fulfilled", liberacoes[2].status === "rejected" ? String(liberacoes[2].reason?.message || liberacoes[2].reason) : "");
     assert.strictEqual(liberacoes[1].status, "rejected");
     assert.strictEqual(liberacoes[3].status, "rejected");
     await assert.rejects(() => lib("intruso"), /vínculo operacional/i);
@@ -1777,11 +1777,13 @@ async function main() {
   });
 
   await runTest("Emulador: desativação detecta KDS legado em numeroMesa string", async () => {
-    const { rest } = await seed(db, 9, "cli_kds_legado");
+    const { rest, comanda } = await seed(db, 9, "cli_kds_legado");
     await rest.collection("mesas").doc("9").set({
       numero: 9, ativa: true, statusEstrutural: "livre", qrVersao: 1,
     });
     await executarFecharComanda(db, "garcom_e", {}, { ...base, mesa: 9, clienteId: "cli_kds_legado" });
+    // Remove a comanda encerrada para isolar o bloqueio pelo ticket legado.
+    await comanda.delete();
     await rest.collection("kds_tickets").doc("ticket_legado_9").set({
       mesa: "outra-representacao",
       numeroMesa: "9",
