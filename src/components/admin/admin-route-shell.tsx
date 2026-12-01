@@ -8,6 +8,7 @@ import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 import { AdminDashboard, type ModoPainelAdmin } from "@/components/admin/admin-dashboard";
 import { EstabelecimentoSuspensoView } from "@/components/admin/estabelecimento-suspenso-view";
 import { TemaUsuarioProvider } from "@/context/tema-context";
+import { getStatusPlanoComercial } from "@/lib/licenca-limites";
 import {
   isEmailSuperAdmin,
   isPrivilegedSuperadminPath,
@@ -60,6 +61,19 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
       return;
     }
 
+    // Essencial e acesso expirado só podem entrar no gerencial/cardápio,
+    // mesmo quando alguém tenta abrir /admin/setup ou /admin/operacao diretamente.
+    const planoSemOperacao = Boolean(
+      restaurante &&
+      !ehContaSuperAdmin &&
+      ["essencial", "trial_expired"].includes(getStatusPlanoComercial(restaurante))
+    );
+    const destinoEhGerencial = typeof redirectTarget === "string" && redirectTarget.startsWith("/admin/gerencial");
+    if (planoSemOperacao && (modo !== "gerencial" || redirectRoot || (redirectTarget && !destinoEhGerencial))) {
+      router.replace(destinoEhGerencial ? redirectTarget : "/admin/gerencial");
+      return;
+    }
+
     const destinoAuto =
       isSafeInternalRedirect(redirectTarget) && (!alvoPrivilegiado || ehContaSuperAdmin)
         ? redirectTarget
@@ -91,7 +105,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
         typeof window !== "undefined" ? window.location.search : "";
       router.replace(`/admin/operacao${searchAtual}`);
     }
-  }, [carregando, user, redirectTarget, alvoPrivilegiado, ehContaSuperAdmin, restaurante, redirectRoot, router]);
+  }, [carregando, user, redirectTarget, alvoPrivilegiado, ehContaSuperAdmin, restaurante, redirectRoot, router, modo]);
 
   if (carregando) {
     return (
