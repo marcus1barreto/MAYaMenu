@@ -1190,6 +1190,27 @@ function hashQrCredencial(qrCredencial) {
   return crypto.createHash('sha256').update(String(qrCredencial || '')).digest('hex');
 }
 
+function validarAcessoOperacionalPlano(restData) {
+  const agoraMs = Date.now();
+  const assinatura = restData?.assinatura || {};
+  const fimAssinatura = millisDataAtivacao(assinatura.dataExpiracao);
+  const assinaturaVigente = assinatura.status === 'ativa' && (fimAssinatura === null || fimAssinatura > agoraMs);
+  const planoId = String(assinatura.planoId || '').toLowerCase();
+  if (planoId.includes('essencial') || restData?.plano === 'essencial') {
+    throw new functions.https.HttpsError('failed-precondition', 'O Plano Essencial permite somente a gestão do cardápio digital; a operação de mesas, pedidos, cozinha e garçom exige o Pro.');
+  }
+  const trialRegistrado = restData?.trialFimEm !== undefined && restData?.trialFimEm !== null;
+  if (trialRegistrado) {
+    const fimTrial = millisDataAtivacao(restData.trialFimEm);
+    if (fimTrial === null) throw new functions.https.HttpsError('failed-precondition', 'A validade da avaliação está inconsistente. Entre em contato com o suporte.');
+    const fimPatrocinio = millisDataAtivacao(restData?.patrocinio?.dataExpiracao);
+    const patrocinioVigente = restData?.patrocinio?.ativo === true && (fimPatrocinio === null || fimPatrocinio > agoraMs);
+    if (agoraMs >= fimTrial && !assinaturaVigente && !patrocinioVigente) {
+      throw new functions.https.HttpsError('failed-precondition', 'Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
+    }
+  }
+}
+
 async function verificarPermissaoOperacionalRestaurante(
   firestoreDb,
   restDoc,
@@ -1201,6 +1222,7 @@ async function verificarPermissaoOperacionalRestaurante(
     throw new functions.https.HttpsError('unauthenticated', 'Autenticação necessária.');
   }
   const restData = restDoc.data() || {};
+  if (authToken?.superadmin !== true) validarAcessoOperacionalPlano(restData);
   if (authToken?.superadmin === true || restData.ownerId === authUid) {
     return true;
   }
