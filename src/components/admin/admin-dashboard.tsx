@@ -138,11 +138,6 @@ export function AdminDashboard({
     setAbaAtiva(resolverAbaPorModo(modo, secaoInicial));
   }, [modo, secaoInicial]);
 
-  useEffect(() => {
-    if (statusPlanoComercial === "essencial" || statusPlanoComercial === "trial_expired") {
-      setAbaAtiva("cardapio");
-    }
-  }, [statusPlanoComercial]);
 
   useEffect(() => {
     if (modo === "setup" && secaoInicial === "config") {
@@ -417,6 +412,11 @@ export function AdminDashboard({
   // Controle de Mesas do Salão (sincronizadas com Firestore conforme o limite do plano)
   const { maxMesas, maxItensMenu } = getLimitesLicenca(restaurante);
   const statusPlanoComercial = getStatusPlanoComercial(restaurante);
+  useEffect(() => {
+    if (statusPlanoComercial === "essencial" || statusPlanoComercial === "trial_expired") {
+      setAbaAtiva("cardapio");
+    }
+  }, [statusPlanoComercial]);
   const [mesasKdsAtivas, setMesasKdsAtivas] = useState<number[]>([]);
 
   useEffect(() => {
