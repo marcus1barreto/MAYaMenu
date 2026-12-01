@@ -103,7 +103,7 @@ service cloud.firestore {
       return (override in ['pro', 'free', 'enterprise'])
         || ((override == '' || override == null) && !planoEssencial
           && (trialVigente || assinaturaProVigente || patrocinioVigente
-            || (!trialRegistrado && sub.get('planoId', '') == '' && r.get('plano', 'free') in ['free', 'pro', 'enterprise'])));
+            || (!trialRegistrado && r.get('plano', 'free') in ['free', 'pro', 'enterprise'])));
     }
 
     // Transições operacionais válidas para Pedidos e Tickets KDS
