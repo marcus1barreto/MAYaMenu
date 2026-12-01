@@ -79,8 +79,6 @@ service cloud.firestore {
 
     // Entitlement comercial para operações. Os campos Timestamp são autoritativos;
     // datas ISO permanecem para compatibilidade com clientes e contratos legados.
-    // Entitlement comercial para operações. Os campos Timestamp são autoritativos;
-    // datas ISO permanecem para compatibilidade com clientes e contratos legados.
     function hasOperationalEntitlement(restauranteId) {
       let r = get(/databases/$(database)/documents/restaurantes/$(restauranteId)).data;
       let sub = r.get('assinatura', {});
