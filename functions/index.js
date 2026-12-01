@@ -1196,11 +1196,11 @@ async function executarExpirarAvaliacoesComerciais(firestoreDb, agora = new Date
   const agoraIso = agora.toISOString();
   const snapshot = await firestoreDb.collection('restaurantes')
     .where('trialStatus', '==', 'ativo')
-    .limit(500)
     .get();
   if (snapshot.empty) return { avaliadas: 0, expiradas: 0, bloqueadas: 0 };
 
-  const batch = firestoreDb.batch();
+  let batch = firestoreDb.batch();
+  let writesInBatch = 0;
   let expiradas = 0;
   let bloqueadas = 0;
 
@@ -1236,10 +1236,16 @@ async function executarExpirarAvaliacoesComerciais(firestoreDb, agora = new Date
       bloqueadas++;
     }
     batch.update(doc.ref, atualizacao);
+    writesInBatch++;
     expiradas++;
+    if (writesInBatch === 450) {
+      await batch.commit();
+      batch = firestoreDb.batch();
+      writesInBatch = 0;
+    }
   }
 
-  if (expiradas > 0) await batch.commit();
+  if (writesInBatch > 0) await batch.commit();
   return { avaliadas: snapshot.size, expiradas, bloqueadas };
 }
 
@@ -5266,9 +5272,12 @@ exports.sincronizarVersaoCardapioPublico = onDocumentWritten({
 });
 
 exports.expirarAvaliacoesComerciais = onSchedule({
-  schedule: 'every 5 minutes',
+  schedule: 'every 15 minutes',
   timeZone: 'UTC',
   region: 'us-central1',
+  timeoutSeconds: 300,
+  memory: '512MiB',
+  maxInstances: 1,
 }, async () => {
   const resultado = await executarExpirarAvaliacoesComerciais(getDb());
   if (resultado.expiradas > 0) {
