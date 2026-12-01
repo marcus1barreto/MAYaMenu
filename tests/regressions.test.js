@@ -1217,6 +1217,27 @@ async function main() {
     assert.strictEqual(db._store.get(ipDocPath).tentativas, 2);
   });
 
+  await runTest("Comercial: novos planos, preços públicos e trial de 30 dias", async () => {
+    const catalogo = fs.readFileSync(path.join(__dirname, "..", "src/lib/licenca-service.ts"), "utf8");
+    const backend = fs.readFileSync(path.join(__dirname, "..", "functions/index.js"), "utf8");
+    const landing = fs.readFileSync(path.join(__dirname, "..", "src/app/page.tsx"), "utf8");
+    const precos = fs.readFileSync(path.join(__dirname, "..", "src/app/precos/page.tsx"), "utf8");
+    assert.ok(catalogo.includes("essencial:"));
+    assert.ok(catalogo.includes("maxMesas: 0"));
+    assert.ok(backend.includes("trial_pro_30d"));
+    assert.ok(backend.includes("30 * 24 * 60 * 60 * 1000"));
+    assert.ok(backend.includes("essencial_mensal_v1"));
+    assert.ok(backend.includes("preco: 39.90"));
+    assert.ok(backend.includes("preco: 119.90"));
+    assert.ok(backend.includes("pro_mensal:"));
+    assert.ok(backend.includes("pro_semestral:"));
+    assert.ok(landing.includes("30 dias grátis"));
+    assert.ok(precos.includes("R$ 39,90"));
+    assert.ok(precos.includes("R$ 119,90"));
+    assert.strictEqual(landing.includes("R$ 8,00"), false);
+    assert.strictEqual(precos.includes("R$ 8,00"), false);
+  });
+
   console.log("\n=================================================");
   console.log(`Relatório Final de Regressões: ${passed} Passaram | ${failed} Falharam`);
   console.log("=================================================");

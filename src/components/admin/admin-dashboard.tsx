@@ -149,6 +149,9 @@ export function AdminDashboard({
   const [modalConfigAberto, setModalConfigAberto] = useState(false);
   const [modalProAberto, setModalProAberto] = useState(false);
   const [planoCheckoutSelecionado, setPlanoCheckoutSelecionado] = useState<"essencial_mensal_v1" | "pro_mensal_v2">("essencial_mensal_v1");
+  useEffect(() => {
+    if (modalProAberto && trialProAtivo) setPlanoCheckoutSelecionado("pro_mensal_v2");
+  }, [modalProAberto, trialProAtivo]);
   const [iniciandoCheckout, setIniciandoCheckout] = useState(false);
   const [avisoCheckout, setAvisoCheckout] = useState<{ tipo: "sucesso" | "erro" | "info"; msg: string } | null>(null);
   const [itensCardapio, setItensCardapio] = useState<MenuItem[]>([]);
@@ -1157,7 +1160,7 @@ export function AdminDashboard({
               PLANOS MAYAMENU
             </span>
             <span className="text-neutral-200 font-medium">
-              Experimente todos os recursos Pro por <strong>30 dias grátis</strong>. Depois, escolha Essencial por <strong>R$ 39,90/mês</strong> ou Pro por <strong>R$ 119,90/mês</strong>.
+              Conheça o Essencial por <strong>R$ 39,90/mês</strong> e o Pro por <strong>R$ 119,90/mês</strong>. Novos cadastros começam com <strong>30 dias grátis</strong> de acesso completo ao Pro.
             </span>
           </div>
 

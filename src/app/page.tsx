@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { moduloAtivo } from "@/lib/modules";
 import type { Metadata } from "next";
 import {
   ArrowRight,
@@ -192,7 +193,7 @@ export default function LandingPage() {
                 </span>
                 <span className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  Tarifa flexível em meses fracos
+                  Tarifa Flexível sob consulta comercial
                 </span>
               </div>
             </div>
