@@ -178,6 +178,22 @@ async function main() {
     const ativaPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restAtivoId, mesaAtivaRef);
     assert.strictEqual(ativaPermitida, true);
     assert.strictEqual((await mesaAtivaRef.get()).exists, true);
+
+    const restProId = "pro_direct_table_over_limit";
+    const mesaProRef = db.doc("restaurantes/" + restProId + "/mesas/21");
+    await db.doc("restaurantes/" + restProId).set({ plano: "pro", maxMesas: 20 });
+    await mesaProRef.set({ numero: 21, ativa: true, statusEstrutural: "livre" });
+    const proPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restProId, mesaProRef);
+    assert.strictEqual(proPermitida, false, "Pro não pode exceder 20 mesas por gravação direta");
+    assert.strictEqual((await mesaProRef.get()).exists, false);
+
+    const restEssencialId = "essencial_direct_table";
+    const mesaEssencialRef = db.doc("restaurantes/" + restEssencialId + "/mesas/1");
+    await db.doc("restaurantes/" + restEssencialId).set({ plano: "essencial", maxMesas: 0 });
+    await mesaEssencialRef.set({ numero: 1, ativa: true, statusEstrutural: "livre" });
+    const essencialPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restEssencialId, mesaEssencialRef);
+    assert.strictEqual(essencialPermitida, false, "Essencial não pode criar mesas por gravação direta");
+    assert.strictEqual((await mesaEssencialRef.get()).exists, false);
   });
 
   await runTest("Comercial: avaliação Pro concede 20 mesas por 30 dias e expira sem conversão", async () => {
