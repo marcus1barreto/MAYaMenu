@@ -44,6 +44,7 @@ export interface Restaurante {
   municipio?: string; // Município padronizado (ex: "São Paulo") — semente silenciosa
   modulos?: Partial<TenantModulos>;
   plano?: PlanoTipo; // 'free' legado | 'essencial' | 'pro' | 'enterprise'
+  planoAdminOverride?: PlanoTipo; // alteração administrativa explícita, sem reescrever o contrato original
   trialInicioEm?: string;
   trialFimEm?: string;
   trialStatus?: 'ativo' | 'expirado';
