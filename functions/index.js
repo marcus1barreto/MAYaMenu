@@ -2822,23 +2822,22 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
   const comandaRefs = ids.map((cId) =>
     restDoc.ref.collection('mesas').doc(mesaStr).collection('comandas_abertas').doc(cId)
   );
-  // A chave estável torna a liberação idempotente mesmo quando duas chamadas
-  // concorrentes chegam depois que a primeira já arquivou e removeu as comandas.
-  const hashComandas = crypto.createHash('sha256').update(ids.slice().sort().join('|')).digest('hex').slice(0, 24);
-  const historicoId = `sessao_${mesaStr}_${hashComandas}`;
-  const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
+  // Marcador privado por mesa/conjunto de comandas. Permite reconhecer retries
+  // concorrentes depois que a primeira chamada já removeu os documentos das comandas.
+  // Se uma nova sessão reutilizar os mesmos IDs, a existência de novas comandas faz
+  // o fluxo seguir normalmente e atualizar o marcador para o novo histórico.
+  const hashComandas = crypto.createHash('sha256')
+    .update(JSON.stringify([mesaStr, ids.slice().sort()]))
+    .digest('hex');
+  const idempotenciaRef = restDoc.ref.collection('_liberacoes_idempotentes').doc(hashComandas);
   const agoraServer = admin.firestore.FieldValue.serverTimestamp();
   let resultado = null;
 
   await firestoreDb.runTransaction(async (t) => {
-    const [comandaSnaps, historicoExistenteSnap] = await Promise.all([
+    const [comandaSnaps, idempotenciaSnap] = await Promise.all([
       t.getAll(...comandaRefs),
-      t.get(historicoRef),
+      t.get(idempotenciaRef),
     ]);
-    if (historicoExistenteSnap.exists) {
-      resultado = { sucesso: true, idempotente: true, historicoId };
-      return;
-    }
 
     const pendentes = [];
     let jaRegistradas = 0;
@@ -2856,8 +2855,12 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
     });
 
     if (pendentes.length === 0) {
-      if (jaRegistradas > 0) {
-        resultado = { sucesso: true, idempotente: true };
+      if (idempotenciaSnap.exists || jaRegistradas > 0) {
+        resultado = {
+          sucesso: true,
+          idempotente: true,
+          historicoId: idempotenciaSnap.data()?.historicoId || null,
+        };
         return;
       }
       throw new functions.https.HttpsError('not-found', 'Nenhuma comanda encontrada para liberar.');
@@ -2867,7 +2870,7 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
     let subtotalNaoRecebidoCentavos = 0;
     let abertaEm = null;
     let pagaEm = null;
-    let totalEscritas = 3; // histórico + métrica (+ margem)
+    let totalEscritas = 4; // histórico + métrica + marcador idempotente (+ margem)
     const operacoes = [];
 
     // Leituras de pedidos das comandas pendentes em paralelo (evita N+1 sequencial dentro da transação)
@@ -2921,6 +2924,8 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
     const chaveMes = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
     const resumoRef = restDoc.ref.collection('metricas_consolidadas').doc(chaveMes);
     const quantidade = pendentes.length;
+    const historicoId = `sessao_${mesaStr}_${Date.now()}`;
+    const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
 
     for (const op of operacoes) {
       op.pedidosDocs.forEach((pDoc) => t.delete(pDoc.ref));
@@ -2960,6 +2965,12 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
       },
       { merge: true }
     );
+    t.set(idempotenciaRef, {
+      mesa: Number(mesaStr) || mesaStr,
+      comandasIds: ids,
+      historicoId,
+      atualizadoEm: agoraServer,
+    });
 
     resultado = { sucesso: true, idempotente: false, subtotalTotal, historicoId };
   });
