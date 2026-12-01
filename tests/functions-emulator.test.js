@@ -120,7 +120,7 @@ async function main() {
     };
     await db.doc("restaurantes/" + ids.trial).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado });
     await db.doc("restaurantes/" + ids.pro).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado, assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: futuro } });
-    await db.doc("restaurantes/" + ids.sponsor).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado, patrocinio: { ativo: true, dataExpiracao: futuro } });
+    await db.doc("restaurantes/" + ids.sponsor).set({ plano: "essencial", maxMesas: 0, trialStatus: "ativo", trialFimEm: passado, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracao: futuro }, patrocinio: { ativo: true, dataExpiracao: futuro } });
     await db.doc("restaurantes/" + ids.free).set({ plano: "free", planoAdminOverride: "free", maxMesas: 5, trialStatus: "ativo", trialFimEm: passado });
 
     const resultado = await _internal.executarExpirarAvaliacoesComerciais(db, agora);
@@ -135,7 +135,7 @@ async function main() {
     const pro = (await db.doc("restaurantes/" + ids.pro).get()).data();
     assert.strictEqual(pro.maxMesas, 20, "assinatura Pro ativa preserva operação");
     const sponsor = (await db.doc("restaurantes/" + ids.sponsor).get()).data();
-    assert.strictEqual(sponsor.maxMesas, 20, "patrocínio vigente preserva direitos");
+    assert.strictEqual(sponsor.maxMesas, 20, "patrocínio vigente preserva e restaura direitos Pro");
     const free = (await db.doc("restaurantes/" + ids.free).get()).data();
     assert.strictEqual(free.maxMesas, 5, "concessão Free legada permanece intacta");
   });
