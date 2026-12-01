@@ -37,6 +37,9 @@ export function getStatusPlanoComercial(restaurante?: RestauranteComLicenca | nu
  if(assinaturaVigente&&planoId.includes("essencial"))return "essencial";
  const fimTrial=parseDateToMillis(restaurante?.trialFimEm);
  if(fimTrial!==null)return agoraMs<fimTrial?"trial":"trial_expired";
+ // Assinatura identificada e vencida não pode cair no fallback do campo plano
+ // e reativar indefinidamente um acesso que foi contratado como pré-pago.
+ if(planoId&&!assinaturaVigente)return "trial_expired";
  const planoPersistido=restaurante?.plano??restaurante?.licenca?.plano;
  if(planoPersistido==="essencial")return "essencial";
  if(planoPersistido==="pro"||planoPersistido==="enterprise")return "pro";
