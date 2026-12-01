@@ -12,10 +12,10 @@ service firebase.storage {
 
     function isRestaurantOwner(restauranteId) {
       return isNonAnonymous() && (
-        request.auth.token.superadmin == true
+        request.auth.token.get('superadmin', false) == true
         || (
-          request.auth.token.role == 'owner'
-          && request.auth.token.restauranteId == restauranteId
+          request.auth.token.get('role', '') == 'owner'
+          && request.auth.token.get('restauranteId', '') == restauranteId
         )
         || request.auth.uid == restauranteId
       );

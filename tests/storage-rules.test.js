@@ -46,6 +46,12 @@ async function main() {
         firebase: { sign_in_provider: "password" },
       })
       .storage();
+    const superadminStorage = testEnv
+      .authenticatedContext("admin_global", {
+        superadmin: true,
+        firebase: { sign_in_provider: "password" },
+      })
+      .storage();
     const anonymousStorage = testEnv.unauthenticatedContext().storage();
 
     const menuPath = "restaurantes/rest_a/cardapio/item.jpg";
@@ -53,6 +59,11 @@ async function main() {
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
     await assertSucceeds(uploadBytes(menuRef, jpeg, { contentType: "image/jpeg" }));
+    await assertSucceeds(uploadBytes(
+      ref(superadminStorage, "restaurantes/rest_a/cardapio/admin.jpg"),
+      jpeg,
+      { contentType: "image/jpeg" }
+    ));
     await assertSucceeds(getBytes(ref(anonymousStorage, menuPath)));
     await assertFails(uploadBytes(
       ref(anonSameUidStorage, "restaurantes/rest_a/cardapio/abuso-anonimo.jpg"),
