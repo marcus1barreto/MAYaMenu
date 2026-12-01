@@ -43,7 +43,10 @@ export interface Restaurante {
   uf?: string; // UF padronizada (ex: "SP", "RJ", "MG") — semente silenciosa
   municipio?: string; // Município padronizado (ex: "São Paulo") — semente silenciosa
   modulos?: Partial<TenantModulos>;
-  plano?: PlanoTipo; // 'free' | 'pro' | 'enterprise'
+  plano?: PlanoTipo; // 'free' legado | 'essencial' | 'pro' | 'enterprise'
+  trialInicioEm?: string;
+  trialFimEm?: string;
+  trialStatus?: 'ativo' | 'expirado';
   maxMesas?: number;
   maxPratos?: number;
   maxItensMenu?: number; // Nomenclatura oficial unificada (itens de menu)
@@ -235,7 +238,7 @@ export interface ComandaCliente {
 // Gerência do Sistema (SuperAdmin) & Concessão de Licenças (MAYaRAnas)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type PlanoTipo = 'free' | 'pro' | 'enterprise';
+export type PlanoTipo = 'free' | 'essencial' | 'pro' | 'enterprise';
 
 export interface LimitesPlano {
   maxPratos: number; // mantido para compatibilidade retroativa
