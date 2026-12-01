@@ -39,10 +39,18 @@ export function getStatusPlanoComercial(restaurante?: RestauranteComLicenca | nu
  return "legacy";
 }
 export function getPlanoRestaurante(restaurante?: RestauranteComLicenca | null): PlanoTipo {
+ const override=restaurante?.planoAdminOverride;
+ if(override)return override;
  const status=getStatusPlanoComercial(restaurante);
- if(status==="trial"||status==="pro")return "pro";
+ if(status==="trial")return "pro";
  if(status==="essencial")return "essencial";
  if(status==="trial_expired")return "free";
+ if(status==="pro"){
+  const planoId=restaurante?.assinatura?.planoId?.toLowerCase()||"";
+  const planoPersistido=restaurante?.plano??restaurante?.licenca?.plano;
+  if(planoId.includes("enterprise")||planoPersistido==="enterprise")return "enterprise";
+  return "pro";
+ }
  return restaurante?.plano??restaurante?.licenca?.plano??"free";
 }
 export function getLimitesLicenca(restaurante?: RestauranteComLicenca | null): LimitesPlano {
