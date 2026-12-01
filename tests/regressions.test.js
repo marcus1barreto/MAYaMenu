@@ -953,8 +953,21 @@ async function main() {
         return {
           LIMITES_POR_PLANO: {
             free: { maxPratos: 15, maxMesas: 5 },
+            essencial: { maxPratos: 9999, maxMesas: 0, modulosPermitidos: ["cardapio"] },
             pro: { maxPratos: 60, maxMesas: 30 },
             enterprise: { maxPratos: 999, maxMesas: 999 },
+          },
+        };
+      }
+      if (spec === "@/lib/datas") {
+        return {
+          parseDateToMillis: (value) => {
+            if (value === null || value === undefined) return null;
+            if (typeof value === "number") return Number.isFinite(value) ? value : null;
+            if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.getTime() : null;
+            if (typeof value?.toMillis === "function") return value.toMillis();
+            const millis = new Date(value).getTime();
+            return Number.isFinite(millis) ? millis : null;
           },
         };
       }
