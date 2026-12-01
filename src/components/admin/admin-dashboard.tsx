@@ -1307,7 +1307,7 @@ export function AdminDashboard({
                 href={restaurante?.id ? `/garcom?r=${encodeURIComponent(restaurante.id)}` : "/garcom"}
                 target="_blank"
                 className="relative group bg-card border border-border hover:bg-muted text-emerald-800 font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 shadow-2xs hover:border-emerald-300 transition-all"
-                title={!moduloAtivo("mod.garcom_salao") ? "Disponível na versão Pro" : "Abrir o Terminal de Pedidos e Atendimento do Garçom em nova aba"}
+                title={!moduloAtivo("mod.garcom_salao", planoAtual) ? "Disponível na versão Pro" : "Abrir o Terminal de Pedidos e Atendimento do Garçom em nova aba"}
               >
                 <UtensilsCrossed className="w-4 h-4 text-emerald-700" />
                  <span>Aplicativo do Garçom</span> {/* maiusculado e em pt-BR claro */}
@@ -1512,7 +1512,7 @@ export function AdminDashboard({
                       PRO 🚀
                     </Badge>
                   </span>
-                  {!moduloAtivo("mod.analytics_historico") && getPlanoRestaurante(restaurante) === "free" && (
+                  {!moduloAtivo("mod.analytics_historico", planoAtual) && getPlanoRestaurante(restaurante) === "free" && (
                     <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 top-full mt-1 z-50 whitespace-nowrap rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white shadow-lg">
                       Disponível na versão Pro
                     </span>
@@ -1545,7 +1545,7 @@ export function AdminDashboard({
                 >
                   <Users className="w-4 h-4" />
                   <span>Equipe, PINs &amp; QRs de Setor</span>
-                  {moduloAtivo("core.chef") && (
+                  {moduloAtivo("core.chef", planoAtual) && (
                     <Badge className="bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-xs font-black uppercase px-1.5 py-0">
                       Chef Free
                     </Badge>
