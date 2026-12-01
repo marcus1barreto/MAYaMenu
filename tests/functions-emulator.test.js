@@ -106,6 +106,7 @@ async function main() {
     const persistido = await db.doc("restaurantes/" + ownerUid).get();
     assert.strictEqual(persistido.data().trialFimEm, resultado.trialFimEm);
     assert.strictEqual(persistido.data().maxMesas, 20);
+    assert.strictEqual(persistido.data().trialStatus, "ativo");
     const repetido = await _internal.executarAtivarInstancia(
       db,
       ownerUid,
