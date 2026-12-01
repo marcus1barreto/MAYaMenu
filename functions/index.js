@@ -1275,7 +1275,10 @@ function validarAcessoOperacionalPlano(restData) {
   const assinaturaVigente = Boolean(assinatura.planoId) && !['cancelada', 'suspensa', 'cancelled', 'suspended', 'expirada', 'expired'].includes(statusAssinatura) && (fimAssinatura === null || fimAssinatura > agoraMs);
   const planoOverride = restData?.planoAdminOverride;
   const planoId = String(assinatura.planoId || '').toLowerCase();
-  if (planoOverride === 'essencial' || (!planoOverride && (planoId.includes('essencial') || restData?.plano === 'essencial'))) {
+  const assinaturaProVigente = assinaturaVigente && (planoId.includes('pro') || planoId.includes('enterprise') || planoId.includes('patrocinado'));
+  const fimPatrocinio = millisDataAtivacao(restData?.patrocinio?.dataExpiracao);
+  const patrocinioVigente = restData?.patrocinio?.ativo === true && (fimPatrocinio === null || fimPatrocinio > agoraMs);
+  if (planoOverride === 'essencial' || (!planoOverride && !assinaturaProVigente && !patrocinioVigente && (planoId.includes('essencial') || restData?.plano === 'essencial'))) {
     throw new functions.https.HttpsError('failed-precondition', 'O Plano Essencial permite somente a gestão do cardápio digital; a operação de mesas, pedidos, cozinha e garçom exige o Pro.');
   }
   if (planoOverride === 'pro' || planoOverride === 'free' || planoOverride === 'enterprise') return;
@@ -1283,9 +1286,7 @@ function validarAcessoOperacionalPlano(restData) {
   if (trialRegistrado) {
     const fimTrial = millisDataAtivacao(restData.trialFimEm);
     if (fimTrial === null) throw new functions.https.HttpsError('failed-precondition', 'A validade da avaliação está inconsistente. Entre em contato com o suporte.');
-    const fimPatrocinio = millisDataAtivacao(restData?.patrocinio?.dataExpiracao);
-    const patrocinioVigente = restData?.patrocinio?.ativo === true && (fimPatrocinio === null || fimPatrocinio > agoraMs);
-    if (agoraMs >= fimTrial && !assinaturaVigente && !patrocinioVigente) {
+    if (agoraMs >= fimTrial && !assinaturaProVigente && !patrocinioVigente) {
       throw new functions.https.HttpsError('failed-precondition', 'Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
     }
   }
@@ -1358,9 +1359,10 @@ function validarLimiteMesaLicenciado(restData, numeroMesa) {
   const trialVigente=fimTrial!==null&&agoraMs<fimTrial;
   if(trialRegistrado&&fimTrial===null)throw new functions.https.HttpsError('failed-precondition','A validade da avaliação está inconsistente. Entre em contato com o suporte.');
   const planoOverride=restData?.planoAdminOverride;
-  if(planoOverride==='essencial'||(!planoOverride&&(planoId.includes('essencial')||restData?.plano==='essencial')))throw new functions.https.HttpsError('failed-precondition','O Plano Essencial inclui somente o cardápio digital. Contrate o Pro para habilitar mesas e pedidos.');
-  if(!['pro','free','enterprise'].includes(planoOverride)&&trialRegistrado&&!trialVigente&&!assinaturaVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
-  const limiteInformado=planoOverride==='pro'?20:planoOverride==='free'?Number(restData?.maxMesas??5):(trialVigente&&!assinaturaVigente&&!patrocinioVigente?20:restData?.maxMesas??restData?.licenca?.limites?.maxMesas??restData?.licenca?.maxMesas);
+  const assinaturaProVigente=assinaturaVigente&&(planoId.includes('pro')||planoId.includes('enterprise')||planoId.includes('patrocinado'));
+  if(planoOverride==='essencial'||(!planoOverride&&!assinaturaProVigente&&!patrocinioVigente&&(planoId.includes('essencial')||restData?.plano==='essencial')))throw new functions.https.HttpsError('failed-precondition','O Plano Essencial inclui somente o cardápio digital. Contrate o Pro para habilitar mesas e pedidos.');
+  if(!['pro','free','enterprise'].includes(planoOverride)&&trialRegistrado&&!trialVigente&&!assinaturaProVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
+  const limiteInformado=planoOverride==='pro'?20:planoOverride==='free'?Number(restData?.maxMesas??5):planoOverride==='enterprise'?Number(restData?.maxMesas??999):(patrocinioVigente&&!assinaturaProVigente?Math.max(20,Number(restData?.maxMesas??0)):trialVigente&&!assinaturaProVigente&&!patrocinioVigente?20:restData?.maxMesas??restData?.licenca?.limites?.maxMesas??restData?.licenca?.maxMesas);
   const limiteBase = Number(limiteInformado);
   const extras = Math.max(0, Math.floor(Number(restData?.mesasExtrasContratadas ?? restData?.licenca?.mesasExtrasContratadas ?? 0) || 0));
   const limite = limiteBase + extras;
