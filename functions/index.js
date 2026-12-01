@@ -4283,14 +4283,14 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
       'Use uma conta de proprietário permanente para consumir a licença; sessões anônimas ou B2B não podem assumir a titularidade.'
     );
   }
-  const modoAutoCadastroFree = payload?.modoAutoCadastroFree === true && !payload?.codigo;
-  const codigo = modoAutoCadastroFree
-    ? `FREE-${crypto.randomBytes(6).toString('hex').toUpperCase()}`
+  const modoAutoCadastroTrial = (payload?.modoAutoCadastroTrial === true || payload?.modoAutoCadastroFree === true) && !payload?.codigo;
+  const codigo = modoAutoCadastroTrial
+    ? `TRIAL-${crypto.randomBytes(6).toString('hex').toUpperCase()}`
     : normalizarCodigoAtivacao(payload?.codigo);
   const slug = String(payload?.slug || '').trim().toLowerCase();
   const nome = String(payload?.restauranteNome || '').trim().slice(0, 120);
   const modo = ['com_garcom', 'hibrido', 'balcao'].includes(payload?.modoOperacao) ? payload.modoOperacao : 'hibrido';
-  if ((!modoAutoCadastroFree && !/^[A-Z0-9_-]{4,100}$/.test(codigo)) || !nome || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {
+  if ((!modoAutoCadastroTrial && !/^[A-Z0-9_-]{4,100}$/.test(codigo)) || !nome || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {
     throw new functions.https.HttpsError('invalid-argument', 'Nome, código ou endereço público inválido.');
   }
 
@@ -4352,7 +4352,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
       throw new functions.https.HttpsError('already-exists', 'Este endereço público já está em uso. Escolha outro slug.');
     }
 
-    if (modoAutoCadastroFree) {
+    if (modoAutoCadastroTrial) {
       // Novo cadastro recebe avaliação Pro por 30 dias, sem cobrança ou conversão automática.
       const plano='pro', agora=new Date(), trialFim=new Date(agora.getTime()+30*24*60*60*1000);
       const limites={maxPratos:9999,maxItensMenu:9999,maxMesas:20};
