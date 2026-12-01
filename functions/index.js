@@ -3,6 +3,7 @@ const {
   onDocumentCreated,
   onDocumentWritten,
 } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const admin = require('firebase-admin');
 const { getFirestore } = require('firebase-admin/firestore');
 const crypto = require('crypto');
@@ -143,6 +144,7 @@ exports.setStaffRole = functions.https.onCall(async (data, context) => {
       'Apenas o dono do restaurante ou superadmin pode gerenciar membros da equipe.'
     );
   }
+  if (!isSuperadmin) validarAcessoOperacionalPlano(restData);
 
   const nomeFormatado = String(nome || '').trim() || email.trim().split('@')[0];
   // A senha Firebase nunca é o PIN operacional. Conta nova recebe segredo aleatório
@@ -349,6 +351,7 @@ exports.loginComCracha = functions.https.onCall(async (data, context) => {
   if (!restDoc.exists) {
     throw new functions.https.HttpsError('not-found', 'Restaurante não encontrado.');
   }
+  validarAcessoOperacionalPlano(restDoc.data() || {});
 
   // Busca membro com o crachaToken informado
   const equipeSnap = await restDoc.ref.collection('equipe').where('crachaToken', '==', crachaToken).limit(1).get();
@@ -405,6 +408,7 @@ async function executarLoginComPin(firestoreDb, data, rawRequest) {
   if (!restDoc.exists) {
     throw new functions.https.HttpsError('not-found', 'Restaurante não encontrado.');
   }
+  validarAcessoOperacionalPlano(restDoc.data() || {});
 
   const realRestauranteId = restDoc.id;
   const pinLimpo = String(pin).trim();
@@ -534,6 +538,7 @@ exports.listarEquipePublica = functions.https.onCall(async (data, context) => {
   if (!restDoc.exists) {
     return { membros: [] };
   }
+  validarAcessoOperacionalPlano(restDoc.data() || {});
 
   let q = restDoc.ref.collection('equipe');
   if (role) {
@@ -611,6 +616,7 @@ async function executarGerenciarQrAcessoSetor(firestoreDb, authUid, authToken, p
       'Apenas o proprietário do estabelecimento pode gerenciar os QR codes de setor.'
     );
   }
+  if (!isSuperadmin && acao !== 'revogar' && setor !== 'admin') validarAcessoOperacionalPlano(restDataInicial);
 
   const tokenGerado = acao === 'revogar' ? null : crypto.randomBytes(24).toString('hex');
   const agoraIso = new Date().toISOString();
@@ -738,6 +744,7 @@ async function executarLoginComQrSetor(firestoreDb, data, rawRequest, authApi = 
 
   const realRestauranteId = restDoc.id;
   const restData = restDoc.data() || {};
+  if (setor !== 'admin') validarAcessoOperacionalPlano(restData);
   if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
     throw new functions.https.HttpsError(
       'failed-precondition',
@@ -1190,6 +1197,110 @@ function hashQrCredencial(qrCredencial) {
   return crypto.createHash('sha256').update(String(qrCredencial || '')).digest('hex');
 }
 
+async function executarValidarCriacaoMesaPlano(firestoreDb, restId, mesaRef) {
+  const restSnap = await firestoreDb.doc(`restaurantes/${restId}`).get();
+  if (!restSnap.exists) {
+    await mesaRef.delete();
+    return false;
+  }
+  try {
+    // Também valida o número da mesa: o trigger é a última barreira contra
+    // gravações diretas no Firestore que tentem exceder a capacidade contratada.
+    const mesa = normalizarMesaIdentificador(mesaRef.id);
+    validarLimiteMesaLicenciado(restSnap.data() || {}, mesa.numero);
+    return true;
+  } catch (error) {
+    if (error?.code === 'failed-precondition' || error?.code === 'invalid-argument') {
+      await mesaRef.delete();
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function executarExpirarAvaliacoesComerciais(firestoreDb, agora = new Date()) {
+  const agoraMs = agora.getTime();
+  const agoraIso = agora.toISOString();
+  const snapshot = await firestoreDb.collection('restaurantes')
+    .where('trialStatus', '==', 'ativo')
+    .get();
+  if (snapshot.empty) return { avaliadas: 0, expiradas: 0, bloqueadas: 0 };
+
+  let batch = firestoreDb.batch();
+  let writesInBatch = 0;
+  let expiradas = 0;
+  let bloqueadas = 0;
+
+  for (const doc of snapshot.docs) {
+    const restData = doc.data() || {};
+    const fimTrial = millisDataAtivacao(restData.trialFimEm);
+    if (fimTrial === null || fimTrial > agoraMs) continue;
+
+    const assinatura = restData.assinatura || {};
+    const planoId = String(assinatura.planoId || '').toLowerCase();
+    const assinaturaVigente = assinaturaComercialVigente(assinatura, agoraMs);
+    const assinaturaProVigente = assinaturaVigente &&
+      (planoId.includes('pro') || planoId.includes('enterprise') || planoId.includes('patrocinado'));
+
+    const fimPatrocinio = millisDataAtivacao(restData.patrocinio?.dataExpiracao);
+    const patrocinioVigente = restData.patrocinio?.ativo === true &&
+      (fimPatrocinio === null || fimPatrocinio > agoraMs);
+    const patrocinioConcedePro = patrocinioVigente && restData.planoAdminOverride !== 'essencial';
+    const overrideAdminVigente = ['pro', 'free', 'enterprise'].includes(restData.planoAdminOverride);
+    const enterpriseLegado = restData.plano === 'enterprise' || restData.licenca?.plano === 'enterprise';
+    const manterOperacao = assinaturaProVigente || patrocinioConcedePro || overrideAdminVigente || enterpriseLegado;
+
+    const atualizacao = {
+      trialStatus: 'expirado',
+      trialExpiradoEm: agoraIso,
+      atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    if (!manterOperacao) {
+      atualizacao.maxMesas = 0;
+      bloqueadas++;
+    } else if (patrocinioConcedePro && !assinaturaProVigente && !overrideAdminVigente) {
+      atualizacao.maxMesas = Math.max(20, Number(restData.maxMesas) || 0);
+    }
+    batch.update(doc.ref, atualizacao);
+    writesInBatch++;
+    expiradas++;
+    if (writesInBatch === 450) {
+      await batch.commit();
+      batch = firestoreDb.batch();
+      writesInBatch = 0;
+    }
+  }
+
+  if (writesInBatch > 0) await batch.commit();
+  return { avaliadas: snapshot.size, expiradas, bloqueadas };
+}
+
+function validarAcessoOperacionalPlano(restData) {
+  const agoraMs = Date.now();
+  const assinatura = restData?.assinatura || {};
+  const assinaturaVigente = assinaturaComercialVigente(assinatura, agoraMs);
+  const planoOverride = restData?.planoAdminOverride;
+  const planoId = String(assinatura.planoId || '').toLowerCase();
+  const assinaturaProVigente = assinaturaVigente && (planoId.includes('pro') || planoId.includes('enterprise') || planoId.includes('patrocinado'));
+  const fimPatrocinio = millisDataAtivacao(restData?.patrocinio?.dataExpiracao);
+  const patrocinioVigente = restData?.patrocinio?.ativo === true && (fimPatrocinio === null || fimPatrocinio > agoraMs);
+  if (planoOverride === 'essencial' || (!planoOverride && !assinaturaProVigente && !patrocinioVigente && (planoId.includes('essencial') || restData?.plano === 'essencial'))) {
+    throw new functions.https.HttpsError('failed-precondition', 'O Plano Essencial permite somente a gestão do cardápio digital; a operação de mesas, pedidos, cozinha e garçom exige o Pro.');
+  }
+  if (!planoOverride && assinatura.planoId && !assinaturaVigente && !patrocinioVigente) {
+    throw new functions.https.HttpsError('failed-precondition', 'Sua assinatura pré-paga expirou. Contrate novamente Essencial ou Pro para continuar.');
+  }
+  if (planoOverride === 'pro' || planoOverride === 'free' || planoOverride === 'enterprise') return;
+  const trialRegistrado = restData?.trialFimEm !== undefined && restData?.trialFimEm !== null;
+  if (trialRegistrado) {
+    const fimTrial = millisDataAtivacao(restData.trialFimEm);
+    if (fimTrial === null) throw new functions.https.HttpsError('failed-precondition', 'A validade da avaliação está inconsistente. Entre em contato com o suporte.');
+    if (agoraMs >= fimTrial && !assinaturaProVigente && !patrocinioVigente) {
+      throw new functions.https.HttpsError('failed-precondition', 'Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
+    }
+  }
+}
+
 async function verificarPermissaoOperacionalRestaurante(
   firestoreDb,
   restDoc,
@@ -1201,6 +1312,7 @@ async function verificarPermissaoOperacionalRestaurante(
     throw new functions.https.HttpsError('unauthenticated', 'Autenticação necessária.');
   }
   const restData = restDoc.data() || {};
+  if (authToken?.superadmin !== true) validarAcessoOperacionalPlano(restData);
   if (authToken?.superadmin === true || restData.ownerId === authUid) {
     return true;
   }
@@ -1246,9 +1358,19 @@ function normalizarMesaIdentificador(mesa) {
 }
 
 function validarLimiteMesaLicenciado(restData, numeroMesa) {
-  const limiteInformado = restData?.maxMesas
-    ?? restData?.licenca?.limites?.maxMesas
-    ?? restData?.licenca?.maxMesas;
+  const agoraMs=Date.now(), assinatura=restData?.assinatura||{}, planoId=String(assinatura.planoId||'').toLowerCase();
+  const assinaturaVigente = assinaturaComercialVigente(assinatura, agoraMs);
+  const fimPatrocinio=millisDataAtivacao(restData?.patrocinio?.dataExpiracao);
+  const patrocinioVigente=restData?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs);
+  const fimTrial=millisDataAtivacao(restData?.trialFimEm), trialRegistrado=restData?.trialFimEm!==undefined&&restData?.trialFimEm!==null;
+  const trialVigente=fimTrial!==null&&agoraMs<fimTrial;
+  if(trialRegistrado&&fimTrial===null)throw new functions.https.HttpsError('failed-precondition','A validade da avaliação está inconsistente. Entre em contato com o suporte.');
+  const planoOverride=restData?.planoAdminOverride;
+  const assinaturaProVigente=assinaturaVigente&&(planoId.includes('pro')||planoId.includes('enterprise')||planoId.includes('patrocinado'));
+  if(planoOverride==='essencial'||(!planoOverride&&!assinaturaProVigente&&!patrocinioVigente&&(planoId.includes('essencial')||restData?.plano==='essencial')))throw new functions.https.HttpsError('failed-precondition','O Plano Essencial inclui somente o cardápio digital. Contrate o Pro para habilitar mesas e pedidos.');
+  if(!planoOverride&&assinatura.planoId&&!assinaturaVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Sua assinatura pré-paga expirou. Contrate novamente Essencial ou Pro para continuar.');
+  if(!['pro','free','enterprise'].includes(planoOverride)&&trialRegistrado&&!trialVigente&&!assinaturaProVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
+  const limiteInformado=planoOverride==='pro'?20:planoOverride==='free'?Number(restData?.maxMesas??5):planoOverride==='enterprise'?Number(restData?.maxMesas??999):(patrocinioVigente&&!assinaturaProVigente?Math.max(20,Number(restData?.maxMesas)||0):trialVigente&&!assinaturaProVigente&&!patrocinioVigente?20:restData?.maxMesas??restData?.licenca?.limites?.maxMesas??restData?.licenca?.maxMesas);
   const limiteBase = Number(limiteInformado);
   const extras = Math.max(0, Math.floor(Number(restData?.mesasExtrasContratadas ?? restData?.licenca?.mesasExtrasContratadas ?? 0) || 0));
   const limite = limiteBase + extras;
@@ -2705,11 +2827,19 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
   const comandaRefs = ids.map((cId) =>
     restDoc.ref.collection('mesas').doc(mesaStr).collection('comandas_abertas').doc(cId)
   );
+  // ID determinístico torna a liberação idempotente mesmo depois que as comandas
+  // originais já foram removidas pela primeira transação concorrente.
+  const chaveComandas = [...ids].sort().join('|');
+  const historicoId = `sessao_${mesaStr}_${crypto.createHash('sha256').update(`${restDoc.id}|${mesaStr}|${chaveComandas}`).digest('hex').slice(0, 24)}`;
+  const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
   const agoraServer = admin.firestore.FieldValue.serverTimestamp();
   let resultado = null;
 
   await firestoreDb.runTransaction(async (t) => {
-    const comandaSnaps = await t.getAll(...comandaRefs);
+    const [comandaSnaps, historicoSnap] = await Promise.all([
+      t.getAll(...comandaRefs),
+      t.get(historicoRef),
+    ]);
 
     const pendentes = [];
     let jaRegistradas = 0;
@@ -2727,8 +2857,8 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
     });
 
     if (pendentes.length === 0) {
-      if (jaRegistradas > 0) {
-        resultado = { sucesso: true, idempotente: true };
+      if (jaRegistradas > 0 || historicoSnap.exists) {
+        resultado = { sucesso: true, idempotente: true, historicoId };
         return;
       }
       throw new functions.https.HttpsError('not-found', 'Nenhuma comanda encontrada para liberar.');
@@ -2788,8 +2918,6 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
 
     const subtotalTotal = Number((subtotalRecebidoCentavos / 100).toFixed(2));
     const valorNaoRecebido = Number((subtotalNaoRecebidoCentavos / 100).toFixed(2));
-    const historicoId = `sessao_${mesaStr}_${Date.now()}`;
-    const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
     const agora = new Date();
     const chaveMes = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
     const resumoRef = restDoc.ref.collection('metricas_consolidadas').doc(chaveMes);
@@ -2866,6 +2994,29 @@ function millisDataAtivacao(valor) {
   if (valor instanceof Date) return valor.getTime();
   const ms = Date.parse(String(valor));
   return Number.isFinite(ms) ? ms : null;
+}
+
+function assinaturaComercialVigente(assinatura, agoraMs = Date.now()) {
+  if (!assinatura || typeof assinatura !== 'object') return false;
+
+  const planoId = String(assinatura.planoId || '').trim();
+  const status = String(assinatura.status || '').trim().toLowerCase();
+
+  if (!planoId || status !== 'ativa' || assinatura.ativa === false) {
+    return false;
+  }
+
+  const dataExpiracao = assinatura.dataExpiracao;
+
+  // Ausência de vencimento continua permitida por compatibilidade.
+  if (dataExpiracao === undefined || dataExpiracao === null) {
+    return true;
+  }
+
+  // Data informada precisa ser válida e futura.
+  const fimAssinatura = millisDataAtivacao(dataExpiracao);
+
+  return fimAssinatura !== null && fimAssinatura > agoraMs;
 }
 
 function validarDisponibilidadeAtivacao(dados, codigo) {
@@ -3257,20 +3408,11 @@ function adicionarMesesSemOverflow(dataBase, meses) {
 }
 
 const PLANOS_PRO_PAGAMENTO = Object.freeze({
-  pro_mensal: {
-    id: 'pro_mensal',
-    titulo: 'MAYaMenu PRO - Mensal',
-    preco: 49.90,
-    valorCentavos: 4990,
-    mesesValidade: 1,
-  },
-  pro_semestral: {
-    id: 'pro_semestral',
-    titulo: 'MAYaMenu PRO - Semestral (6 Meses)',
-    preco: 249.00,
-    valorCentavos: 24900,
-    mesesValidade: 6,
-  },
+ essencial_mensal_2026:{id:'essencial_mensal_2026',titulo:'MAYaMenu Essencial - Mensal',descricao:'Cardápio digital PWA e catálogo online.',preco:39.90,valorCentavos:3990,mesesValidade:1,periodicidade:'mensal',plano:'essencial',maxMesas:0,modulosPermitidos:['cardapio']},
+ pro_mensal_2026:{id:'pro_mensal_2026',titulo:'MAYaMenu Pro - Mensal',descricao:'Operação completa do restaurante.',preco:119.90,valorCentavos:11990,mesesValidade:1,periodicidade:'mensal',plano:'pro',maxMesas:20,modulosPermitidos:['cardapio','mesas','kds','garcom','analytics','historico']},
+ // IDs antigos preservados para concluir pagamentos iniciados antes da migração.
+ pro_mensal:{id:'pro_mensal',titulo:'MAYaMenu PRO - Mensal (Legado)',preco:49.90,valorCentavos:4990,mesesValidade:1,periodicidade:'mensal',plano:'pro',maxMesas:20,modulosPermitidos:['cardapio','mesas','kds','garcom','analytics','historico'],legado:true},
+ pro_semestral:{id:'pro_semestral',titulo:'MAYaMenu PRO - Semestral (Legado)',preco:249.00,valorCentavos:24900,mesesValidade:6,periodicidade:'semestral',plano:'pro',maxMesas:20,modulosPermitidos:['cardapio','mesas','kds','garcom','analytics','historico'],legado:true},
 });
 
 const MERCADO_PAGO_WEBHOOK_URL =
@@ -3450,17 +3592,15 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
     }
 
     const agora = new Date();
-    const expiracoesProVigentes = [
-      restData.assinatura?.dataExpiracao,
-      restData.patrocinio?.dataExpiracao,
-    ]
-      .map(millisDataAtivacao)
-      .filter((timestamp) => timestamp !== null && timestamp > agora.getTime());
-    // Um novo pagamento estende a partir do maior direito PRO ainda vigente,
-    // independentemente de ele ter origem paga ou patrocinada.
-    const dataBase = expiracoesProVigentes.length
-      ? new Date(Math.max(...expiracoesProVigentes))
-      : agora;
+    const planoAssinaturaAtual = String(restData.assinatura?.planoId || '').toLowerCase();
+    const assinaturaAtualEhPro = planoAssinaturaAtual.includes('pro') || planoAssinaturaAtual.includes('patrocinado');
+    const expiracoesProVigentes = plano.plano === 'pro'
+      ? [assinaturaAtualEhPro ? restData.assinatura?.dataExpiracao : null, restData.patrocinio?.dataExpiracao]
+          .map(millisDataAtivacao)
+          .filter((timestamp) => timestamp !== null && timestamp > agora.getTime())
+      : [];
+    // Essencial inicia sua própria vigência; Pro só estende direito Pro pago ou patrocinado ainda ativo.
+    const dataBase = expiracoesProVigentes.length ? new Date(Math.max(...expiracoesProVigentes)) : agora;
     const novaDataExpiracao = adicionarMesesSemOverflow(dataBase, plano.mesesValidade).toISOString();
     const valorPago = Number(payment.transaction_amount);
     const metodoPagamento = String(payment.payment_type_id || payment.payment_method_id || 'mercadopago');
@@ -3477,21 +3617,23 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
       paymentId,
       metodoPagamento,
       mesesAdicionados: plano.mesesValidade,
+      periodicidade: plano.periodicidade || (plano.mesesValidade === 6 ? 'semestral' : 'mensal'),
       atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
       contratadoEm: payment.date_approved,
       dataExpiracao: novaDataExpiracao,
       limites: {
-        maxMesas: 20,
+        maxMesas: Number(plano.maxMesas ?? 20),
         maxItensMenu: 9999,
-        modulosPermitidos: ['cardapio', 'mesas', 'kds', 'garcom', 'analytics', 'historico'],
+        modulosPermitidos: Array.isArray(plano.modulosPermitidos) ? plano.modulosPermitidos : ['cardapio', 'mesas', 'kds', 'garcom', 'analytics', 'historico'],
       },
       garantiaAcordo: 'inalteravel',
       status: 'ativa',
     };
 
     tx.update(restRef, {
-      plano: 'pro',
-      maxMesas: 20,
+      plano: plano.plano || 'pro',
+      planoAdminOverride: admin.firestore.FieldValue.delete(),
+      maxMesas: Number(plano.maxMesas ?? 20),
       maxPratos: 9999,
       maxItensMenu: 9999,
       assinatura,
@@ -3521,6 +3663,7 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
       novaDataExpiracao,
       previousState: {
         plano: restData.plano || 'free',
+        planoAdminOverride: restData.planoAdminOverride || null,
         maxMesas: restData.maxMesas ?? null,
         maxPratos: restData.maxPratos ?? null,
         maxItensMenu: restData.maxItensMenu ?? null,
@@ -3734,15 +3877,16 @@ async function executarProcessarEstornoPagamentoPro(firestoreDb, attemptId, paym
         patch.plano = assinaturaAnteriorAtiva
           ? (anterior.plano || 'pro')
           : (planoAnteriorSemAssinatura ? (anterior.plano || 'pro') : 'free');
+        patch.planoAdminOverride = anterior.planoAdminOverride || admin.firestore.FieldValue.delete();
         patch.maxMesas = assinaturaAnteriorAtiva
           ? (anterior.maxMesas ?? 30)
-          : (planoRestaurado === 'pro' ? (anterior.maxMesas ?? 30) : 10);
+          : (planoRestaurado === 'pro' ? (anterior.maxMesas ?? 20) : (anterior.maxMesas ?? 5));
         patch.maxPratos = assinaturaAnteriorAtiva
           ? (anterior.maxPratos ?? 60)
-          : (planoRestaurado === 'pro' ? (anterior.maxPratos ?? 60) : 20);
+          : (planoRestaurado === 'pro' ? (anterior.maxPratos ?? 9999) : (anterior.maxPratos ?? 9999));
         patch.maxItensMenu = assinaturaAnteriorAtiva
           ? (anterior.maxItensMenu ?? 60)
-          : (planoRestaurado === 'pro' ? (anterior.maxItensMenu ?? 60) : 20);
+          : (planoRestaurado === 'pro' ? (anterior.maxItensMenu ?? 9999) : (anterior.maxItensMenu ?? 9999));
         patch.assinatura = assinaturaAnteriorAtiva
           ? assinaturaAnterior
           : admin.firestore.FieldValue.delete();
@@ -3779,8 +3923,8 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
   const restauranteId = String(payload?.restauranteId || '').trim();
   const planoId = String(payload?.planoId || '');
   const plano = PLANOS_PRO_PAGAMENTO[planoId];
-  if (!restauranteId || !plano) {
-    throw new functions.https.HttpsError('invalid-argument', 'Restaurante ou plano inválido.');
+  if (!restauranteId || !plano || plano.legado === true) {
+    throw new functions.https.HttpsError('invalid-argument', 'Restaurante ou plano inválido ou indisponível para novas contratações.');
   }
 
   const restRef = firestoreDb.collection('restaurantes').doc(restauranteId);
@@ -3788,7 +3932,7 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
   if (!restSnap.exists) throw new functions.https.HttpsError('not-found', 'Restaurante não encontrado.');
   const restData = restSnap.data() || {};
   if (restData.ownerId !== authUid) {
-    throw new functions.https.HttpsError('permission-denied', 'Somente o titular pode contratar o Plano PRO.');
+    throw new functions.https.HttpsError('permission-denied', 'Somente o titular pode contratar um plano MAYaMenu.');
   }
   if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
     throw new functions.https.HttpsError('failed-precondition', 'Restaurante suspenso; checkout indisponível.');
@@ -3843,7 +3987,7 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
     items: [{
       id: plano.id,
       title: plano.titulo,
-      description: 'Assinatura MAYaMenu PRO.',
+      description: plano.descricao || ('Assinatura ' + plano.titulo + '.'),
       quantity: 1,
       currency_id: 'BRL',
       unit_price: plano.preco,
@@ -3860,7 +4004,7 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
       pending: baseUrl + '/admin?status_pagamento=pendente&attempt=' + encodeURIComponent(attemptId),
     },
     auto_return: 'approved',
-    statement_descriptor: 'MAYAMENU PRO',
+    statement_descriptor: 'MAYAMENU',
     payment_methods: { installments: 12 },
     expires: true,
     expiration_date_from: new Date(agora).toISOString(),
@@ -4261,14 +4405,14 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
       'Use uma conta de proprietário permanente para consumir a licença; sessões anônimas ou B2B não podem assumir a titularidade.'
     );
   }
-  const modoAutoCadastroFree = payload?.modoAutoCadastroFree === true && !payload?.codigo;
-  const codigo = modoAutoCadastroFree
-    ? `FREE-${crypto.randomBytes(6).toString('hex').toUpperCase()}`
+  const modoAutoCadastroTrial = (payload?.modoAutoCadastroTrial === true || payload?.modoAutoCadastroFree === true) && !payload?.codigo;
+  const codigo = modoAutoCadastroTrial
+    ? `TRIAL-${crypto.randomBytes(6).toString('hex').toUpperCase()}`
     : normalizarCodigoAtivacao(payload?.codigo);
   const slug = String(payload?.slug || '').trim().toLowerCase();
   const nome = String(payload?.restauranteNome || '').trim().slice(0, 120);
   const modo = ['com_garcom', 'hibrido', 'balcao'].includes(payload?.modoOperacao) ? payload.modoOperacao : 'hibrido';
-  if ((!modoAutoCadastroFree && !/^[A-Z0-9_-]{4,100}$/.test(codigo)) || !nome || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {
+  if ((!modoAutoCadastroTrial && !/^[A-Z0-9_-]{4,100}$/.test(codigo)) || !nome || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 60) {
     throw new functions.https.HttpsError('invalid-argument', 'Nome, código ou endereço público inválido.');
   }
 
@@ -4276,13 +4420,14 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
   const existenteAntes = await restRef.get();
   if (existenteAntes.exists) {
     const atual = existenteAntes.data() || {};
-    if (atual.ownerId === authUid && atual.licenca?.id === codigo) {
-      return { ...atual, id: existenteAntes.id, _tipoAtivacao: atual.patrocinio?.ativo ? 'patrocinio' : 'licenca', idempotente: true };
+    const trialJaCriado = modoAutoCadastroTrial && String(atual.licenca?.id || '').startsWith('TRIAL-') && !!atual.trialFimEm;
+    if (atual.ownerId === authUid && (atual.licenca?.id === codigo || trialJaCriado)) {
+      return { ...atual, id: existenteAntes.id, _tipoAtivacao: trialJaCriado ? 'trial' : (atual.patrocinio?.ativo ? 'patrocinio' : 'licenca'), idempotente: true };
     }
     throw new functions.https.HttpsError('already-exists', 'Este usuário já possui um estabelecimento cadastrado.');
   }
 
-  if (!modoAutoCadastroFree) {
+  if (!modoAutoCadastroTrial) {
     // A callable de ativação também aplica o rate limit: não pode ser possível
     // contornar a proteção chamando diretamente a função sem passar pela tela de validação.
     try {
@@ -4314,8 +4459,9 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
     ]);
     if (restSnap.exists) {
       const atual = restSnap.data() || {};
-      if (atual.ownerId === authUid && atual.licenca?.id === codigo) {
-        resultado = { ...atual, id: restSnap.id, _tipoAtivacao: atual.patrocinio?.ativo ? 'patrocinio' : 'licenca', idempotente: true };
+      const trialJaCriado = modoAutoCadastroTrial && String(atual.licenca?.id || '').startsWith('TRIAL-') && !!atual.trialFimEm;
+      if (atual.ownerId === authUid && (atual.licenca?.id === codigo || trialJaCriado)) {
+        resultado = { ...atual, id: restSnap.id, _tipoAtivacao: trialJaCriado ? 'trial' : (atual.patrocinio?.ativo ? 'patrocinio' : 'licenca'), idempotente: true };
         return;
       }
       throw new functions.https.HttpsError('already-exists', 'Este usuário já possui um estabelecimento cadastrado.');
@@ -4330,14 +4476,14 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
       throw new functions.https.HttpsError('already-exists', 'Este endereço público já está em uso. Escolha outro slug.');
     }
 
-    if (modoAutoCadastroFree) {
-      const plano = 'free';
-      const limites = { maxPratos: 9999, maxItensMenu: 9999, maxMesas: 5 };
-      const agora = new Date();
-      const restaurante = {
-        id: authUid, ownerId: authUid, slug, nome, plano,
-        maxMesas: limites.maxMesas, maxPratos: limites.maxPratos,
-        licenca: { id: codigo, plano, limites },
+    if (modoAutoCadastroTrial) {
+      // Novo cadastro recebe avaliação Pro por 30 dias, sem cobrança ou conversão automática.
+      const plano='pro', agora=new Date(), trialFim=new Date(agora.getTime()+30*24*60*60*1000);
+      const limites={maxPratos:9999,maxItensMenu:9999,maxMesas:20};
+      const restaurante={
+        id:authUid,ownerId:authUid,slug,nome,plano,maxMesas:20,maxPratos:9999,maxItensMenu:9999,
+        trialInicioEm:agora.toISOString(),trialFimEm:trialFim.toISOString(),trialStatus:'ativo',
+        licenca:{id:codigo,plano,limites},
         termsAcceptedAt: String(payload?.termsAcceptedAt || agora.toISOString()),
         termsVersion: String(payload?.termsVersion || '1.0.0'),
         configuracoes: {
@@ -4354,7 +4500,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
         slug, ownerId: authUid, restauranteNome: nome,
         criadoEm: admin.firestore.FieldValue.serverTimestamp(),
       });
-      resultado = { ...restaurante, id: authUid, _tipoAtivacao: 'free' };
+      resultado = { ...restaurante, id: authUid, _tipoAtivacao: 'trial' };
       return;
     }
 
@@ -5184,9 +5330,43 @@ exports.sincronizarVersaoCardapioPublico = onDocumentWritten({
   );
 });
 
+exports.validarCriacaoMesaPlano = onDocumentCreated({
+  document: 'restaurantes/{restId}/mesas/{mesaId}',
+  database: 'mayamenu-bd',
+  region: 'us-central1',
+  retry: true,
+}, async (event) => {
+  if (!event.data) return null;
+  const permitida = await executarValidarCriacaoMesaPlano(getDb(), event.params.restId, event.data.ref);
+  if (!permitida) {
+    console.warn('[Comercial] Mesa removida após validação do plano:', event.params.restId, event.params.mesaId);
+  }
+  return null;
+});
+
+exports.expirarAvaliacoesComerciais = onSchedule({
+  schedule: 'every 15 minutes',
+  timeZone: 'UTC',
+  region: 'us-central1',
+  timeoutSeconds: 300,
+  memory: '512MiB',
+  maxInstances: 1,
+}, async () => {
+  const resultado = await executarExpirarAvaliacoesComerciais(getDb());
+  if (resultado.expiradas > 0) {
+    console.info('[Comercial] Avaliações expiradas processadas:', resultado);
+  }
+  return resultado;
+});
+
 exports._internal = {
   normalizarMesaIdentificador,
+  assinaturaComercialVigente,
   validarLimiteMesaLicenciado,
+  validarAcessoOperacionalPlano,
+  executarExpirarAvaliacoesComerciais,
+  executarValidarCriacaoMesaPlano,
+  executarAtivarInstancia,
   validarMembroEquipeParaLogin,
   executarLoginComPin,
   executarGerenciarQrAcessoSetor,

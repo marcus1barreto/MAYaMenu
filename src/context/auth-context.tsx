@@ -244,11 +244,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   ) => {
     setCarregando(true);
     try {
-      // 1. Validação estrita inicial da Licença / Concessão (dispensada no auto-cadastro Free)
+      // 1. Validação inicial da concessão (dispensada na avaliação gratuita de 30 dias)
       const { validarLicencaParaAtivacao, ativarLicencaEInstanciaAtomica } = await import(
         "@/lib/licenca-service"
       );
-      if (codigoLicenca.trim().toUpperCase() !== "FREE_AUTO") {
+      if (!["TRIAL_30D", "FREE_AUTO"].includes(codigoLicenca.trim().toUpperCase())) {
         const validacao = await validarLicencaParaAtivacao(codigoLicenca);
         if (!validacao.valida) {
           throw new Error(validacao.motivo || "Código de concessão inválido ou já utilizado.");

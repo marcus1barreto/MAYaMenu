@@ -2,9 +2,10 @@
 
 import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { moduloAtivo } from "@/lib/modules";
+import { getStatusPlanoComercial } from "@/lib/licenca-limites";
 import { AuthProvider, useAuth } from "@/context/auth-context";
 import { GarcomView } from "@/components/garcom/garcom-view";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
@@ -16,6 +17,13 @@ import { Button } from "@/components/ui/button";
 function GarcomPageContent() {
   const { user, restaurante, role, carregando } = useAuth();
   const [usarLoginAdmin, setUsarLoginAdmin] = useState(false);
+  const [agoraPlano, setAgoraPlano] = useState(0);
+
+  useEffect(() => {
+    setAgoraPlano(Date.now());
+    const intervalo = window.setInterval(() => setAgoraPlano(Date.now()), 60_000);
+    return () => window.clearInterval(intervalo);
+  }, []);
 
   if (!moduloAtivo("mod.garcom_salao")) {
     return (
@@ -25,7 +33,7 @@ function GarcomPageContent() {
             Módulo Garçom disponível na versão PRO
           </h1>
           <p className="text-sm text-neutral-600">
-            Na versão Free, o atendimento é operado diretamente pela Cozinha e pelo Painel Administrativo. Na versão PRO, você libera o terminal dedicado para garçons.
+            Este módulo está temporariamente indisponível neste ambiente.
           </p>
           <div className="flex gap-2 justify-center">
             <Link
@@ -84,6 +92,19 @@ function GarcomPageContent() {
   // Guard de Suspensão de Estabelecimento em Tempo Real
   if (restaurante && (restaurante.suspenso || restaurante.configuracoes?.suspenso)) {
     return <EstabelecimentoSuspensoView restaurante={restaurante} />;
+  }
+
+  const statusPlanoComercial = restaurante ? getStatusPlanoComercial(restaurante, agoraPlano) : "legacy";
+  if (restaurante && ["essencial", "trial_expired"].includes(statusPlanoComercial)) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm text-center space-y-3">
+          <h1 className="text-lg font-black text-neutral-900">Terminal do Garçom indisponível</h1>
+          <p className="text-sm text-neutral-600">O plano atual permite somente o cardápio digital. Contrate o Pro para reativar o atendimento por garçons.</p>
+          <Link href="/admin/gerencial" className="inline-flex items-center justify-center rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white">Voltar ao cardápio</Link>
+        </div>
+      </div>
+    );
   }
 
   return (

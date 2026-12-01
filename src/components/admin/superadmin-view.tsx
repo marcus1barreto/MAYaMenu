@@ -134,7 +134,7 @@ export function SuperAdminView() {
   >([]);
   const [abaAtiva, setAbaAtiva] = useState<"restaurantes" | "ativas" | "vencidas" | "arquivo_morto" | "patrocinadores" | "chamados" | "diagnostico">("restaurantes");
   const [filtro, setFiltro] = useState<string>("");
-  const [planoSelecionado, setPlanoSelecionado] = useState<PlanoTipo>("free");
+  const [planoSelecionado, setPlanoSelecionado] = useState<PlanoTipo>("essencial");
   const [responsavel, setResponsavel] = useState("");
   const [notas, setNotas] = useState("");
   const [validadeHoras, setValidadeHoras] = useState<string>("48");
@@ -413,6 +413,7 @@ export function SuperAdminView() {
             ? {
               ...r,
               plano: novoPlano,
+              planoAdminOverride: novoPlano,
               maxMesas: novosLimites.maxMesas,
               maxPratos: novosLimites.maxPratos,
               licenca: {
@@ -832,7 +833,7 @@ export function SuperAdminView() {
             <div>
               <strong className="block font-bold">Modo Somente Leitura (Sem Permissão de Gravação no Firestore)</strong>
               <span>
-                Para alterar planos de restaurantes (Free/Pro/Enterprise) ou suspender estabelecimentos, identifique-se com a conta administrativa no topo da página.
+                Para alterar planos de restaurantes (Free legado/Essencial/Pro/Enterprise) ou suspender estabelecimentos, identifique-se com a conta administrativa no topo da página.
               </span>
             </div>
           </div>
@@ -977,7 +978,7 @@ export function SuperAdminView() {
                 <span>Estabelecimentos em Operação ({restaurantesFiltrados.length})</span>
               </h2>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Gerencie versões de planos (Free, Pro, Enterprise) e status de operação dos restaurantes ativos em tempo real.
+                Gerencie versões de planos (Free legado, Essencial, Pro, Enterprise) e status de operação dos restaurantes ativos em tempo real.
               </p>
             </div>
 
@@ -1008,6 +1009,12 @@ export function SuperAdminView() {
               {restaurantesFiltrados.map((rest) => {
                 const planoAtual = rest.plano || rest.licenca?.plano || "free";
                 const isSuspenso = !!(rest.suspenso || rest.configuracoes?.suspenso);
+                const trialFimMs = rest.trialFimEm ? new Date(rest.trialFimEm).getTime() : null;
+                const assinaturaAtiva = rest.assinatura?.status === "ativa";
+                const patrocinioAtivo = rest.patrocinio?.ativo === true;
+                const statusTrial = trialFimMs !== null && Number.isFinite(trialFimMs) && !assinaturaAtiva && !patrocinioAtivo && !rest.planoAdminOverride
+                  ? trialFimMs > Date.now() ? "trial" : "expired"
+                  : null;
                 const limites = rest.licenca?.limites || LIMITES_POR_PLANO[planoAtual as PlanoTipo] || LIMITES_POR_PLANO.free;
                 const isItemPending = isPending && pendingRestauranteId === rest.id;
 
@@ -1045,14 +1052,18 @@ export function SuperAdminView() {
                         <Badge
                           className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${isSuspenso
                             ? "bg-red-50 text-red-800 border border-red-300"
-                            : planoAtual === "enterprise"
-                              ? "bg-neutral-900 text-white border border-neutral-900"
-                              : planoAtual === "pro"
-                                ? "bg-amber-50 text-amber-900 border border-amber-300"
-                                : "bg-neutral-100 text-neutral-800 border border-neutral-300"
+                            : statusTrial === "trial"
+                              ? "bg-blue-50 text-blue-800 border border-blue-300"
+                              : statusTrial === "expired"
+                                ? "bg-neutral-100 text-neutral-800 border border-neutral-300"
+                                : planoAtual === "enterprise"
+                                  ? "bg-neutral-900 text-white border border-neutral-900"
+                                  : planoAtual === "pro"
+                                    ? "bg-amber-50 text-amber-900 border border-amber-300"
+                                    : "bg-neutral-100 text-neutral-800 border border-neutral-300"
                             }`}
                         >
-                          {isSuspenso ? "Suspenso" : planoAtual}
+                          {isSuspenso ? "Suspenso" : statusTrial === "trial" ? "Pro • Avaliação" : statusTrial === "expired" ? "Avaliação expirada" : planoAtual}
                         </Badge>
                       </div>
                     </div>
@@ -1064,7 +1075,7 @@ export function SuperAdminView() {
                           Capacidade Mesas
                         </span>
                         <span className="text-sm text-foreground font-bold tabular-nums">
-                          {limites.maxMesas >= 999 ? "Ilimitadas" : `${limites.maxMesas} mesas`}
+                          {limites.maxMesas >= 999 ? "Ilimitadas" : limites.maxMesas === 0 ? "Sem mesas" : `${limites.maxMesas} mesas`}
                         </span>
                       </div>
                       <div>
@@ -1080,7 +1091,7 @@ export function SuperAdminView() {
                     {/* RODAPÉ DO CARD: SEGMENTED CONTROL + SUSPENDER */}
                     <div className="pt-2 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       {/* 1. SEGMENTED CONTROL DE MIGRAÇÃO DE PLANO */}
-                      <div className="grid grid-cols-3 sm:flex bg-muted rounded-xl p-1 border border-border shadow-inner w-full sm:w-auto">
+                      <div className="grid grid-cols-4 sm:flex bg-muted rounded-xl p-1 border border-border shadow-inner w-full sm:w-auto">
                         <button
                           type="button"
                           disabled={isItemPending}
@@ -1090,7 +1101,16 @@ export function SuperAdminView() {
                             : "text-muted-foreground hover:text-foreground"
                             }`}
                         >
-                          FREE
+                          FREE LEGADO
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isItemPending}
+                          onClick={() => handleAlterarPlano(rest.id, "essencial", rest.licenca?.id)}
+                          className={`min-h-11 sm:min-h-9 px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all disabled:opacity-50 ${planoAtual === "essencial" ? "bg-card text-foreground shadow-xs border border-border" : "text-muted-foreground hover:text-foreground"}`}
+                        >
+                          ESSENCIAL
                         </button>
 
                         <button
@@ -1271,8 +1291,8 @@ export function SuperAdminView() {
                     <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Plano & Camada de Concessão
                     </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(["free", "pro", "enterprise"] as PlanoTipo[]).map((p) => {
+                    <div className="grid grid-cols-4 gap-2">
+                      {(["free", "essencial", "pro", "enterprise"] as PlanoTipo[]).map((p) => {
                         const ativo = planoSelecionado === p;
                         return (
                           <button
@@ -1284,7 +1304,7 @@ export function SuperAdminView() {
                               : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
                               }`}
                           >
-                            {p}
+                            {p === "free" ? "FREE LEGADO" : p}
                           </button>
                         );
                       })}
@@ -1300,7 +1320,7 @@ export function SuperAdminView() {
                       <span className="text-foreground font-bold">
                         {LIMITES_POR_PLANO[planoSelecionado].maxMesas >= 999
                           ? "Mesas ilimitadas"
-                          : `${LIMITES_POR_PLANO[planoSelecionado].maxMesas} mesas`}
+                          : LIMITES_POR_PLANO[planoSelecionado].maxMesas === 0 ? "Sem mesas" : `${LIMITES_POR_PLANO[planoSelecionado].maxMesas} mesas`}
                       </span>
                     </div>
 
@@ -1311,8 +1331,9 @@ export function SuperAdminView() {
                         type="button"
                         onClick={() => aplicarPreset("free", "48")}
                         className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted hover:bg-muted/80 text-foreground border border-border transition-colors"
+                        title="Concessão Free legada e temporária; não usar como plano padrão de novos cadastros"
                       >
-                        Free 48h
+                        Free legado 48h
                       </button>
                       <button
                         type="button"
@@ -1616,7 +1637,7 @@ export function SuperAdminView() {
                         <div className="mt-4 pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
                           {/* 1. SEGMENTED CONTROL (Mudança Silenciosa e Rápida) */}
                           <div className="flex bg-muted rounded-lg p-1 border border-border shadow-inner">
-                            {/* Botão FREE */}
+                            {/* Botão FREE LEGADO */}
                             <button
                               type="button"
                               onClick={() => handleAlterarPlano(lic.restauranteId || lic.id, "free", lic.id)}
@@ -1625,7 +1646,16 @@ export function SuperAdminView() {
                                 : "text-muted-foreground hover:text-foreground"
                                 }`}
                             >
-                              FREE
+                              FREE LEGADO
+                            </button>
+
+                            {/* Botão ESSENCIAL */}
+                            <button
+                              type="button"
+                              onClick={() => handleAlterarPlano(lic.restauranteId || lic.id, "essencial", lic.id)}
+                              className={`min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${lic.plano === "essencial" ? "bg-card text-foreground shadow-xs border border-border" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                              ESSENCIAL
                             </button>
 
                             {/* Botão PRO */}

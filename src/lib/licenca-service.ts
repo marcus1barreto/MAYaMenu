@@ -24,6 +24,7 @@ import { sanitizarCelulaCSV } from "@/lib/formatadores";
 import { httpsCallable } from "firebase/functions";
 
 export const LIMITES_POR_PLANO: Record<PlanoTipo, LimitesPlano> = {
+  essencial: { maxPratos: 9999, maxItensMenu: 9999, maxMesas: 0, modulosPermitidos: ['cardapio'] },
   free: {
     maxPratos: 9999,
     maxItensMenu: 9999,
@@ -337,10 +338,10 @@ export async function ativarLicencaEInstanciaAtomica(params: {
 }): Promise<Restaurante> {
   const codigoFormatado = params.codigo.trim().toUpperCase();
   if (!codigoFormatado) throw new Error("Código de ativação obrigatório.");
-  const isFreeAuto = codigoFormatado === "FREE_AUTO";
+  const isTrialAuto = codigoFormatado === "TRIAL_30D" || codigoFormatado === "FREE_AUTO";
   const ativarFn = httpsCallable(functions, "ativarInstanciaBackend");
   const resposta = await ativarFn({
-    ...(isFreeAuto ? { modoAutoCadastroFree: true } : { codigo: codigoFormatado }),
+    ...(isTrialAuto ? { modoAutoCadastroTrial: true } : { codigo: codigoFormatado }),
     slug: params.slug.trim().toLowerCase(),
     restauranteNome: params.restauranteNome.trim(),
     modoOperacao: params.modoOperacao || "hibrido",
@@ -561,8 +562,10 @@ export async function alterarPlanoRestaurante(
   const restRef = doc(db, "restaurantes", restauranteId);
   const patchRest = {
     plano: novoPlano,
+    planoAdminOverride: novoPlano,
     maxMesas: novosLimites.maxMesas,
     maxPratos: novosLimites.maxPratos,
+    maxItensMenu: novosLimites.maxItensMenu,
     licenca: { plano: novoPlano, limites: novosLimites },
     atualizadoEm: serverTimestamp(),
   };

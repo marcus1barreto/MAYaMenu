@@ -968,6 +968,13 @@ async function runTests() {
     await assertSucceeds(
       sessaoCozinhaAtual.doc("restaurantes/rest_a/mesas/1/comandas_abertas/cliente_1/pedidos/ped_1").get()
     );
+
+    // Restaura o fixture para os testes seguintes, que usam garcom_a como garçom.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc("restaurantes/rest_a/equipe/garcom_a").update({
+        role: "garcom",
+      });
+    });
   });
 
   await test("Mesa: estado estrutural inativa só pode ser gravado pelo backend", async () => {
@@ -1074,10 +1081,11 @@ async function runTests() {
     await assertFails(ownerBDb.doc("restaurantes/rest_a/fichas_tecnicas/prato_1").get());
     await assertFails(cozinhaADb.doc("restaurantes/rest_a/fichas_tecnicas/prato_1").delete());
 
-    // Cozinha pode pausar item esgotado e sugerir rascunho pausado, mas não pode alterar preço nem publicar
+    // Cozinha pode pausar item esgotado, mas não altera preços nem cria itens de cardápio;
+    // a criação de itens (inclusive rascunhos) permanece exclusiva do titular/admin.
     await assertSucceeds(cozinhaADb.doc("restaurantes/rest_a/cardapio/prato_1").update({ ativo: false }));
     await assertFails(cozinhaADb.doc("restaurantes/rest_a/cardapio/prato_1").update({ precoBase: 1 }));
-    await assertSucceeds(cozinhaADb.doc("restaurantes/rest_a/cardapio/rascunho_chef").set({
+    await assertFails(cozinhaADb.doc("restaurantes/rest_a/cardapio/rascunho_chef").set({
       nome: "Novo Prato Rascunho",
       precoBase: 0,
       ativo: false,
