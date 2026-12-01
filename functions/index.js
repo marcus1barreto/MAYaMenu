@@ -5216,6 +5216,7 @@ exports._internal = {
   normalizarMesaIdentificador,
   validarLimiteMesaLicenciado,
   validarAcessoOperacionalPlano,
+  executarAtivarInstancia,
   validarMembroEquipeParaLogin,
   executarLoginComPin,
   executarGerenciarQrAcessoSetor,
