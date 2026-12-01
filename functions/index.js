@@ -4358,7 +4358,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
       const limites={maxPratos:9999,maxItensMenu:9999,maxMesas:20};
       const restaurante={
         id:authUid,ownerId:authUid,slug,nome,plano,maxMesas:20,maxPratos:9999,maxItensMenu:9999,
-        trialInicioEm:agora.toISOString(),trialFimEm:trialFim.toISOString(),trialStatus:'ativo',
+        trialInicioEm:agora.toISOString(),trialFimEm:trialFim.toISOString(),
         licenca:{id:codigo,plano,limites},
         termsAcceptedAt: String(payload?.termsAcceptedAt || agora.toISOString()),
         termsVersion: String(payload?.termsVersion || '1.0.0'),
