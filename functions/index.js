@@ -3,6 +3,7 @@ const {
   onDocumentCreated,
   onDocumentWritten,
 } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const admin = require('firebase-admin');
 const { getFirestore } = require('firebase-admin/firestore');
 const crypto = require('crypto');
@@ -1188,6 +1189,58 @@ function validarModificadoresServidor(modificadoresCliente, grupoModificadoresSe
 
 function hashQrCredencial(qrCredencial) {
   return crypto.createHash('sha256').update(String(qrCredencial || '')).digest('hex');
+}
+
+async function executarExpirarAvaliacoesComerciais(firestoreDb, agora = new Date()) {
+  const agoraMs = agora.getTime();
+  const agoraIso = agora.toISOString();
+  const snapshot = await firestoreDb.collection('restaurantes')
+    .where('trialStatus', '==', 'ativo')
+    .limit(500)
+    .get();
+  if (snapshot.empty) return { avaliadas: 0, expiradas: 0, bloqueadas: 0 };
+
+  const batch = firestoreDb.batch();
+  let expiradas = 0;
+  let bloqueadas = 0;
+
+  for (const doc of snapshot.docs) {
+    const restData = doc.data() || {};
+    const fimTrial = millisDataAtivacao(restData.trialFimEm);
+    if (fimTrial === null || fimTrial > agoraMs) continue;
+
+    const assinatura = restData.assinatura || {};
+    const planoId = String(assinatura.planoId || '').toLowerCase();
+    const statusAssinatura = String(assinatura.status || '').toLowerCase();
+    const fimAssinatura = millisDataAtivacao(assinatura.dataExpiracao);
+    const assinaturaVigente = Boolean(planoId) &&
+      !['cancelada', 'suspensa', 'cancelled', 'suspended', 'expirada', 'expired'].includes(statusAssinatura) &&
+      (fimAssinatura === null || fimAssinatura > agoraMs);
+    const assinaturaProVigente = assinaturaVigente &&
+      (planoId.includes('pro') || planoId.includes('enterprise') || planoId.includes('patrocinado'));
+
+    const fimPatrocinio = millisDataAtivacao(restData.patrocinio?.dataExpiracao);
+    const patrocinioVigente = restData.patrocinio?.ativo === true &&
+      (fimPatrocinio === null || fimPatrocinio > agoraMs);
+    const overrideAdminVigente = ['pro', 'free', 'enterprise'].includes(restData.planoAdminOverride);
+    const enterpriseLegado = restData.plano === 'enterprise' || restData.licenca?.plano === 'enterprise';
+    const manterOperacao = assinaturaProVigente || patrocinioVigente || overrideAdminVigente || enterpriseLegado;
+
+    const atualizacao = {
+      trialStatus: 'expirado',
+      trialExpiradoEm: agoraIso,
+      atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    if (!manterOperacao) {
+      atualizacao.maxMesas = 0;
+      bloqueadas++;
+    }
+    batch.update(doc.ref, atualizacao);
+    expiradas++;
+  }
+
+  if (expiradas > 0) await batch.commit();
+  return { avaliadas: snapshot.size, expiradas, bloqueadas };
 }
 
 function validarAcessoOperacionalPlano(restData) {
@@ -4364,7 +4417,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
       const limites={maxPratos:9999,maxItensMenu:9999,maxMesas:20};
       const restaurante={
         id:authUid,ownerId:authUid,slug,nome,plano,maxMesas:20,maxPratos:9999,maxItensMenu:9999,
-        trialInicioEm:agora.toISOString(),trialFimEm:trialFim.toISOString(),
+        trialInicioEm:agora.toISOString(),trialFimEm:trialFim.toISOString(),trialStatus:'ativo',
         licenca:{id:codigo,plano,limites},
         termsAcceptedAt: String(payload?.termsAcceptedAt || agora.toISOString()),
         termsVersion: String(payload?.termsVersion || '1.0.0'),
@@ -5212,10 +5265,23 @@ exports.sincronizarVersaoCardapioPublico = onDocumentWritten({
   );
 });
 
+exports.expirarAvaliacoesComerciais = onSchedule({
+  schedule: 'every 5 minutes',
+  timeZone: 'UTC',
+  region: 'us-central1',
+}, async () => {
+  const resultado = await executarExpirarAvaliacoesComerciais(getDb());
+  if (resultado.expiradas > 0) {
+    console.info('[Comercial] Avaliações expiradas processadas:', resultado);
+  }
+  return resultado;
+});
+
 exports._internal = {
   normalizarMesaIdentificador,
   validarLimiteMesaLicenciado,
   validarAcessoOperacionalPlano,
+  executarExpirarAvaliacoesComerciais,
   executarAtivarInstancia,
   validarMembroEquipeParaLogin,
   executarLoginComPin,
