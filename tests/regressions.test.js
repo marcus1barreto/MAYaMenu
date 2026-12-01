@@ -852,11 +852,11 @@ async function main() {
     assert.strictEqual(db._store.get(historicos[0]).subtotalTotal, 25.8);
     assert.strictEqual(db._store.get(historicos[0]).liberadaPorUid, "garcom_1");
 
-    // Repetir após exclusão da comanda é rejeitado e não duplica histórico nem métrica
-    await assert.rejects(
-      () => executarLiberarMesa(db, "garcom_1", {}, { ...base, comandasIds: ["cli_f"] }),
-      /Nenhuma comanda/i
-    );
+    // Repetir após exclusão da comanda retorna o mesmo resultado idempotente
+    // e não duplica histórico nem métrica (inclui retry após timeout de rede).
+    const l2 = await executarLiberarMesa(db, "garcom_1", {}, { ...base, comandasIds: ["cli_f"] });
+    assert.strictEqual(l2.idempotente, true);
+    assert.strictEqual(l2.historicoId, l1.historicoId);
     assert.strictEqual([...db._store.keys()].filter((k) => k.includes("/historico_sessoes_mesas/")).length, 1);
     const metricasKeys = [...db._store.keys()].filter((k) => k.includes("/metricas_consolidadas/"));
     assert.strictEqual(metricasKeys.length, 1);
