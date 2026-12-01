@@ -13,7 +13,7 @@ import { parseDateToMillis } from "@/lib/datas";
 
 type RestauranteComLicenca = Pick<
   Restaurante,
-  "plano" | "planoAdminOverride" | "maxMesas" | "maxPratos" | "maxItensMenu" | "licenca" | "assinatura" | "patrocinio" | "trialInicioEm" | "trialFimEm" | "trialStatus"
+  "plano" | "planoAdminOverride" | "maxMesas" | "maxPratos" | "maxItensMenu" | "licenca" | "assinatura" | "patrocinio" | "trialInicioEm" | "trialFimEm"
 >;
 
 export type StatusPlanoComercial = "trial" | "trial_expired" | "essencial" | "pro" | "legacy";
