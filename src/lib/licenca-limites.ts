@@ -1,11 +1,13 @@
 // src/lib/licenca-limites.ts
 // Fonte única para ler plano e limites (mesas / itens de menu) de um restaurante.
 //
-// Origem dos dados respeitando o Princípio de Grandfathering (Acordo Imutável):
-//   1. restaurante.assinatura.limites → snapshot do contrato assinado (fonte soberana)
-//   2. restaurante.licenca.limites   → limites da licença/voucher
-//   3. restaurante.maxItensMenu / restaurante.maxPratos → denormalizado no restaurante
-//   4. LIMITES_POR_PLANO[plano]       → padrão de fallback
+// Precedência comercial:
+//   1. Override explícito do SuperAdmin.
+//   2. Contrato Pro/Enterprise vigente ou patrocínio B2B vigente.
+//   3. Contrato Essencial vigente.
+//   4. Janela de avaliação (datas criadas no backend).
+//   5. Plano/licença legados e snapshots existentes, preservados por grandfathering.
+// Os limites do contrato assinado continuam soberanos, exceto por override administrativo explícito.
 
 import type { PlanoTipo, LimitesPlano, Restaurante } from "@/types";
 import { LIMITES_POR_PLANO } from "@/lib/licenca-service";
