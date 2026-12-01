@@ -24,10 +24,17 @@ import { sanitizarCelulaCSV } from "@/lib/formatadores";
 import { httpsCallable } from "firebase/functions";
 
 export const LIMITES_POR_PLANO: Record<PlanoTipo, LimitesPlano> = {
+  // Free mantido somente para concessões e estabelecimentos legados.
   free: {
     maxPratos: 9999,
     maxItensMenu: 9999,
     maxMesas: 5,
+  },
+  essencial: {
+    maxPratos: 9999,
+    maxItensMenu: 9999,
+    maxMesas: 0,
+    modulosPermitidos: ["cardapio"],
   },
   pro: {
     maxPratos: 9999,

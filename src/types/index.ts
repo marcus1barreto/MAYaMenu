@@ -235,12 +235,12 @@ export interface ComandaCliente {
 // Gerência do Sistema (SuperAdmin) & Concessão de Licenças (MAYaRAnas)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type PlanoTipo = 'free' | 'pro' | 'enterprise';
+export type PlanoTipo = 'free' | 'essencial' | 'pro' | 'enterprise';
 
 export interface LimitesPlano {
   maxPratos: number; // mantido para compatibilidade retroativa
   maxItensMenu?: number; // nomenclatura oficial unificada
-  maxMesas: number;  // ex: 10 no free, 30 no pro, 999 no enterprise
+  maxMesas: number;  // Free legado: 5; Essencial: 0; Pro: 20; Enterprise: 999
   modulosPermitidos?: string[];
 }
 
@@ -255,7 +255,7 @@ export interface AssinaturaContrato {
   contratadoEm: string; // ISO String
   dataExpiracao?: string; // ISO String da validade atual
   valorContratado: number;
-  periodicidade: "mensal" | "semestral" | "anual" | "vitalicio" | "patrocinado";
+  periodicidade: "trial" | "mensal" | "semestral" | "anual" | "vitalicio" | "patrocinado";
   limites: {
     maxMesas: number;
     maxItensMenu: number;
@@ -263,6 +263,7 @@ export interface AssinaturaContrato {
   };
   garantiaAcordo: "inalteravel";
   status: "ativa" | "em_carencia" | "suspensa" | "cancelada";
+  trialIniciadoEm?: string;
 }
 
 /**
