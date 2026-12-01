@@ -1287,6 +1287,9 @@ function validarAcessoOperacionalPlano(restData) {
   if (planoOverride === 'essencial' || (!planoOverride && !assinaturaProVigente && !patrocinioVigente && (planoId.includes('essencial') || restData?.plano === 'essencial'))) {
     throw new functions.https.HttpsError('failed-precondition', 'O Plano Essencial permite somente a gestão do cardápio digital; a operação de mesas, pedidos, cozinha e garçom exige o Pro.');
   }
+  if (!planoOverride && assinatura.planoId && !assinaturaVigente && !patrocinioVigente) {
+    throw new functions.https.HttpsError('failed-precondition', 'Sua assinatura pré-paga expirou. Contrate novamente Essencial ou Pro para continuar.');
+  }
   if (planoOverride === 'pro' || planoOverride === 'free' || planoOverride === 'enterprise') return;
   const trialRegistrado = restData?.trialFimEm !== undefined && restData?.trialFimEm !== null;
   if (trialRegistrado) {
@@ -1367,6 +1370,7 @@ function validarLimiteMesaLicenciado(restData, numeroMesa) {
   const planoOverride=restData?.planoAdminOverride;
   const assinaturaProVigente=assinaturaVigente&&(planoId.includes('pro')||planoId.includes('enterprise')||planoId.includes('patrocinado'));
   if(planoOverride==='essencial'||(!planoOverride&&!assinaturaProVigente&&!patrocinioVigente&&(planoId.includes('essencial')||restData?.plano==='essencial')))throw new functions.https.HttpsError('failed-precondition','O Plano Essencial inclui somente o cardápio digital. Contrate o Pro para habilitar mesas e pedidos.');
+  if(!planoOverride&&assinatura.planoId&&!assinaturaVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Sua assinatura pré-paga expirou. Contrate novamente Essencial ou Pro para continuar.');
   if(!['pro','free','enterprise'].includes(planoOverride)&&trialRegistrado&&!trialVigente&&!assinaturaProVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
   const limiteInformado=planoOverride==='pro'?20:planoOverride==='free'?Number(restData?.maxMesas??5):planoOverride==='enterprise'?Number(restData?.maxMesas??999):(patrocinioVigente&&!assinaturaProVigente?Math.max(20,Number(restData?.maxMesas)||0):trialVigente&&!assinaturaProVigente&&!patrocinioVigente?20:restData?.maxMesas??restData?.licenca?.limites?.maxMesas??restData?.licenca?.maxMesas);
   const limiteBase = Number(limiteInformado);
