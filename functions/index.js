@@ -4304,7 +4304,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
     throw new functions.https.HttpsError('already-exists', 'Este usuário já possui um estabelecimento cadastrado.');
   }
 
-  if (!modoAutoCadastroFree) {
+  if (!modoAutoCadastroTrial) {
     // A callable de ativação também aplica o rate limit: não pode ser possível
     // contornar a proteção chamando diretamente a função sem passar pela tela de validação.
     try {
