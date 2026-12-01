@@ -1101,7 +1101,7 @@ export function SuperAdminView() {
                             : "text-muted-foreground hover:text-foreground"
                             }`}
                         >
-                          FREE
+                          FREE LEGADO
                         </button>
 
                         <button
