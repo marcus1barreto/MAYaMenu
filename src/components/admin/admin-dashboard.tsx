@@ -1212,57 +1212,29 @@ export function AdminDashboard({
           </div>
         </div>
 
-        {/* SELETOR PRINCIPAL DE ROTAS: OPERAÇÃO | GERENCIAL | SETUP */}
-        <nav
-          aria-label="Alternar área do painel"
-          className="order-3 lg:order-none w-full lg:w-auto grid grid-cols-3 lg:flex items-center gap-1 p-1 bg-muted/70 border border-border rounded-2xl shadow-2xs"
-        >
-          <Link
-            href="/admin/operacao"
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-              modo === "operacao"
-                ? "bg-card text-foreground shadow-xs border border-border/80"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span>Operação</span>
-            {mesas.filter((m) => m.status !== "livre").length > 0 && (
-              <Badge className="bg-amber-500 text-neutral-950 text-xs font-black px-1.5 py-0 h-4">
-                {mesas.filter((m) => m.status !== "livre").length}
-              </Badge>
-            )}
+        {/* SELETOR PRINCIPAL DE ROTAS: áreas operacionais somente para avaliação Pro/Pro */}
+        <nav aria-label="Alternar área do painel" className={`order-3 lg:order-none w-full lg:w-auto grid items-center gap-1 p-1 bg-muted/70 border border-border rounded-2xl shadow-2xs ${planoComOperacao ? "grid-cols-3 lg:flex" : "grid-cols-1"}`}>
+          {planoComOperacao && (
+            <Link href="/admin/operacao" className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${modo === "operacao" ? "bg-card text-foreground shadow-xs border border-border/80" : "text-muted-foreground hover:text-foreground"}`}>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" /><span>Operação</span>
+              {mesas.filter((m) => m.status !== "livre").length > 0 && <Badge className="bg-amber-500 text-neutral-950 text-xs font-black px-1.5 py-0 h-4">{mesas.filter((m) => m.status !== "livre").length}</Badge>}
+            </Link>
+          )}
+          <Link href="/admin/gerencial" className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${modo === "gerencial" ? "bg-card text-foreground shadow-xs border border-border/80" : "text-muted-foreground hover:text-foreground"}`}>
+            <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" /><span>Cardápio &amp; Gerencial</span>
           </Link>
-
-          <Link
-            href="/admin/gerencial"
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-              modo === "gerencial"
-                ? "bg-card text-foreground shadow-xs border border-border/80"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            <span>Gerencial</span>
-          </Link>
-
-          <Link
-            href="/admin/setup"
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-              modo === "setup"
-                ? "bg-card text-foreground shadow-xs border border-border/80"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-primary shrink-0" />
-            <span>Setup</span>
-          </Link>
+          {planoComOperacao && (
+            <Link href="/admin/setup" className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${modo === "setup" ? "bg-card text-foreground shadow-xs border border-border/80" : "text-muted-foreground hover:text-foreground"}`}>
+              <SlidersHorizontal className="w-3.5 h-3.5 text-primary shrink-0" /><span>Setup</span>
+            </Link>
+          )}
         </nav>
 
         {/* AÇÕES CONTEXTUAIS DA ROTA ATUAL */}
         <div className="flex flex-wrap items-center gap-2">
           {modo === "operacao" && (
             <>
+              {planoComOperacao && (
               <Button
                 type="button"
                 onClick={() => setScannerBalcaoAberto(true)}
@@ -1272,6 +1244,7 @@ export function AdminDashboard({
                 <QrCode className="w-4 h-4 text-neutral-950" />
                 <span className="hidden sm:inline">Escanear Comanda</span>
               </Button>
+              )}
 
               {planoComOperacao && (
               <Link
@@ -1303,7 +1276,7 @@ export function AdminDashboard({
               </Link>
 
               <Link
-                href={`${urlPublica}?mesa=1`}
+                href={planoComOperacao ? `${urlPublica}?mesa=1` : urlPublica}
                 target="_blank"
                 className="bg-card border border-border hover:bg-muted text-foreground font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 transition-colors"
                 title="Visualizar o cardápio digital como cliente"
