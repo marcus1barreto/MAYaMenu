@@ -3756,13 +3756,13 @@ async function executarProcessarEstornoPagamentoPro(firestoreDb, attemptId, paym
         patch.planoAdminOverride = anterior.planoAdminOverride || admin.firestore.FieldValue.delete();
         patch.maxMesas = assinaturaAnteriorAtiva
           ? (anterior.maxMesas ?? 30)
-          : (planoRestaurado === 'pro' ? (anterior.maxMesas ?? 30) : 10);
+          : (planoRestaurado === 'pro' ? (anterior.maxMesas ?? 20) : (anterior.maxMesas ?? 5));
         patch.maxPratos = assinaturaAnteriorAtiva
           ? (anterior.maxPratos ?? 60)
-          : (planoRestaurado === 'pro' ? (anterior.maxPratos ?? 60) : 20);
+          : (planoRestaurado === 'pro' ? (anterior.maxPratos ?? 9999) : (anterior.maxPratos ?? 9999));
         patch.maxItensMenu = assinaturaAnteriorAtiva
           ? (anterior.maxItensMenu ?? 60)
-          : (planoRestaurado === 'pro' ? (anterior.maxItensMenu ?? 60) : 20);
+          : (planoRestaurado === 'pro' ? (anterior.maxItensMenu ?? 9999) : (anterior.maxItensMenu ?? 9999));
         patch.assinatura = assinaturaAnteriorAtiva
           ? assinaturaAnterior
           : admin.firestore.FieldValue.delete();
