@@ -79,6 +79,193 @@ async function main() {
     assert.throws(() => validarLimite({ licenca: { limites: { maxMesas: 0 } } }, 1), /limite de mesas da licença ausente/i);
   });
 
+  await runTest("Comercial: novo cadastro recebe avaliação Pro de 30 dias pelo backend", async () => {
+    const ownerUid = "trial_owner_" + Date.now();
+    const slug = "trial-auto-" + Date.now();
+    const resultado = await _internal.executarAtivarInstancia(
+      db,
+      ownerUid,
+      { email: ownerUid + "@example.test", firebase: { sign_in_provider: "password" } },
+      {
+        modoAutoCadastroTrial: true,
+        slug,
+        restauranteNome: "Restaurante em Avaliação",
+        modoOperacao: "hibrido",
+        termsAcceptedAt: new Date().toISOString(),
+        termsVersion: "1.0.0",
+      },
+      { ip: "127.0.0.1", headers: {} }
+    );
+    assert.strictEqual(resultado._tipoAtivacao, "trial");
+    assert.strictEqual(resultado.plano, "pro");
+    assert.strictEqual(resultado.maxMesas, 20);
+    assert.match(resultado.licenca.id, /^TRIAL-/);
+    const inicio = Date.parse(resultado.trialInicioEm);
+    const fim = Date.parse(resultado.trialFimEm);
+    assert.strictEqual(fim - inicio, 30 * 24 * 60 * 60 * 1000);
+    const persistido = await db.doc("restaurantes/" + ownerUid).get();
+    assert.strictEqual(persistido.data().trialFimEm, resultado.trialFimEm);
+    assert.strictEqual(persistido.data().maxMesas, 20);
+    assert.strictEqual(persistido.data().trialStatus, "ativo");
+    const repetido = await _internal.executarAtivarInstancia(
+      db,
+      ownerUid,
+      { email: ownerUid + "@example.test", firebase: { sign_in_provider: "password" } },
+      { modoAutoCadastroTrial: true, slug, restauranteNome: "Restaurante em Avaliação", modoOperacao: "hibrido" },
+      { ip: "127.0.0.1", headers: {} }
+    );
+    assert.strictEqual(repetido.idempotente, true);
+    assert.strictEqual(repetido.trialFimEm, resultado.trialFimEm, "retry não reinicia os 30 dias");
+  });
+
+  await runTest("Comercial: job de expiração bloqueia mesas sem converter para Essencial e preserva direitos pagos/patrocinados", async () => {
+    const agora = new Date();
+    const passado = new Date(agora.getTime() - 60000).toISOString();
+    const futuro = new Date(agora.getTime() + 86400000).toISOString();
+    const ids = {
+      trial: "trial_job_expired",
+      pro: "trial_job_paid_pro",
+      sponsor: "trial_job_sponsored",
+      free: "trial_job_legacy_free",
+    };
+    await db.doc("restaurantes/" + ids.trial).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado });
+    await db.doc("restaurantes/" + ids.pro).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado, assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: futuro } });
+    await db.doc("restaurantes/" + ids.sponsor).set({ plano: "essencial", maxMesas: 0, trialStatus: "ativo", trialFimEm: passado, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracao: futuro }, patrocinio: { ativo: true, dataExpiracao: futuro } });
+    await db.doc("restaurantes/" + ids.free).set({ plano: "free", planoAdminOverride: "free", maxMesas: 5, trialStatus: "ativo", trialFimEm: passado });
+
+    const resultado = await _internal.executarExpirarAvaliacoesComerciais(db, agora);
+    assert.strictEqual(resultado.expiradas, 4);
+    assert.strictEqual(resultado.bloqueadas, 1);
+
+    const trial = (await db.doc("restaurantes/" + ids.trial).get()).data();
+    assert.strictEqual(trial.plano, "pro", "não converte automaticamente para Essencial");
+    assert.strictEqual(trial.maxMesas, 0);
+    assert.strictEqual(trial.trialStatus, "expirado");
+
+    const pro = (await db.doc("restaurantes/" + ids.pro).get()).data();
+    assert.strictEqual(pro.maxMesas, 20, "assinatura Pro ativa preserva operação");
+    const sponsor = (await db.doc("restaurantes/" + ids.sponsor).get()).data();
+    assert.strictEqual(sponsor.maxMesas, 20, "patrocínio vigente preserva e restaura direitos Pro");
+    const free = (await db.doc("restaurantes/" + ids.free).get()).data();
+    assert.strictEqual(free.maxMesas, 5, "concessão Free legada permanece intacta");
+  });
+
+  await runTest("Comercial: mesa gravada diretamente é removida após expiração do trial", async () => {
+    const restId = "trial_direct_table_expired";
+    const mesaRef = db.doc("restaurantes/" + restId + "/mesas/21");
+    await db.doc("restaurantes/" + restId).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialInicioEm: new Date(Date.now() - 31 * 86400000).toISOString(),
+      trialFimEm: new Date(Date.now() - 1000).toISOString(),
+      trialStatus: "ativo",
+    });
+    await mesaRef.set({ numero: 21, ativa: true, statusEstrutural: "livre" });
+    const permitida = await _internal.executarValidarCriacaoMesaPlano(db, restId, mesaRef);
+    assert.strictEqual(permitida, false);
+    assert.strictEqual((await mesaRef.get()).exists, false);
+
+    const restAtivoId = "trial_direct_table_active";
+    const mesaAtivaRef = db.doc("restaurantes/" + restAtivoId + "/mesas/1");
+    await db.doc("restaurantes/" + restAtivoId).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialInicioEm: new Date().toISOString(),
+      trialFimEm: new Date(Date.now() + 86400000).toISOString(),
+      trialStatus: "ativo",
+    });
+    await mesaAtivaRef.set({ numero: 1, ativa: true, statusEstrutural: "livre" });
+    const ativaPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restAtivoId, mesaAtivaRef);
+    assert.strictEqual(ativaPermitida, true);
+    assert.strictEqual((await mesaAtivaRef.get()).exists, true);
+
+    const restProId = "pro_direct_table_over_limit";
+    const mesaProRef = db.doc("restaurantes/" + restProId + "/mesas/21");
+    await db.doc("restaurantes/" + restProId).set({ plano: "pro", maxMesas: 20 });
+    await mesaProRef.set({ numero: 21, ativa: true, statusEstrutural: "livre" });
+    const proPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restProId, mesaProRef);
+    assert.strictEqual(proPermitida, false, "Pro não pode exceder 20 mesas por gravação direta");
+    assert.strictEqual((await mesaProRef.get()).exists, false);
+
+    const restEssencialId = "essencial_direct_table";
+    const mesaEssencialRef = db.doc("restaurantes/" + restEssencialId + "/mesas/1");
+    await db.doc("restaurantes/" + restEssencialId).set({ plano: "essencial", maxMesas: 0 });
+    await mesaEssencialRef.set({ numero: 1, ativa: true, statusEstrutural: "livre" });
+    const essencialPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restEssencialId, mesaEssencialRef);
+    assert.strictEqual(essencialPermitida, false, "Essencial não pode criar mesas por gravação direta");
+    assert.strictEqual((await mesaEssencialRef.get()).exists, false);
+  });
+
+  await runTest("Comercial: avaliação Pro concede 20 mesas por 30 dias e expira sem conversão", async () => {
+    const validarLimite = _internal.validarLimiteMesaLicenciado;
+    const validarAcesso = _internal.validarAcessoOperacionalPlano;
+    const trialFimFuturo = new Date(Date.now() + 86400000);
+    const trialFimPassado = new Date(Date.now() - 1000);
+    const trialAtivo = { plano: "pro", maxMesas: 20, trialInicioEm: new Date().toISOString(), trialFimEm: trialFimFuturo.toISOString(), trialFimAt: trialFimFuturo };
+    const trialExpirado = { ...trialAtivo, trialFimEm: trialFimPassado.toISOString(), trialFimAt: trialFimPassado };
+    assert.strictEqual(validarLimite(trialAtivo, 20), 20);
+    assert.doesNotThrow(() => validarAcesso(trialAtivo));
+    assert.throws(() => validarLimite(trialExpirado, 1), /período de avaliação terminou/i);
+    assert.throws(() => validarAcesso(trialExpirado), /período de avaliação terminou/i);
+    assert.doesNotThrow(() => validarAcesso({ plano: "free", maxMesas: 5 }), "Free legado permanece compatível");
+
+    const expirado = {
+      plano: "pro",
+      maxMesas: 20,
+      assinatura: {
+        status: "ativa",
+        planoId: "pro_mensal_2026",
+        dataExpiracao: new Date(Date.now() - 1000).toISOString(),
+      },
+    };
+    assert.throws(() => validarLimite(expirado, 1), /assinatura pré-paga expirou/i);
+    assert.throws(() => validarAcesso(expirado), /assinatura pré-paga expirou/i);
+    const expiradoComPatrocinio = {
+      ...expirado,
+      patrocinio: { ativo: true, dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+    };
+    assert.doesNotThrow(() => validarLimite(expiradoComPatrocinio, 20), "patrocínio vigente mantém direitos Pro");
+    assert.doesNotThrow(() => validarAcesso(expiradoComPatrocinio), "patrocínio vigente mantém operação");
+  });
+
+  await runTest("Comercial: Essencial bloqueia login operacional por PIN no backend", async () => {
+    const restId = "essencial_login_blocked";
+    await db.doc("restaurantes/" + restId).set({
+      plano: "essencial",
+      maxMesas: 0,
+      assinatura: {
+        status: "ativa",
+        planoId: "essencial_mensal_2026",
+        dataExpiracao: new Date(Date.now() + 86400000).toISOString(),
+      },
+    });
+    await assert.rejects(
+      () => _internal.executarLoginComPin(
+        db,
+        { restauranteId: restId, colaboradorId: "garcom_essencial", pin: "1234" },
+        { headers: {}, socket: { remoteAddress: "127.0.0.1" } }
+      ),
+      /Plano Essencial/i
+    );
+  });
+
+  await runTest("Comercial: Essencial mantém catálogo, mas bloqueia operação e mesas no servidor", async () => {
+    const validarLimite = _internal.validarLimiteMesaLicenciado;
+    const validarAcesso = _internal.validarAcessoOperacionalPlano;
+    const essencial = { plano: "essencial", maxMesas: 0, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracao: new Date(Date.now() + 86400000).toISOString() } };
+    assert.throws(() => validarLimite(essencial, 1), /Plano Essencial/i);
+    assert.throws(() => validarAcesso(essencial), /Plano Essencial/i);
+    assert.doesNotThrow(() => validarAcesso({ plano: "pro", assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: new Date(Date.now() + 86400000).toISOString() } }));
+    const essencialPatrocinado = {
+      plano: "essencial",
+      maxMesas: 0,
+      assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+      patrocinio: { ativo: true, dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+    };
+    assert.doesNotThrow(() => validarAcesso(essencialPatrocinado), "patrocínio vigente preserva direito Pro");
+    assert.strictEqual(validarLimite(essencialPatrocinado, 20), 20);
+  });
+
   await runTest("Emulador: login PIN aplica rate limit atômico por IP, colaborador e tenant", async () => {
     const restRef = db.doc("restaurantes/rest_pin_rate_atomic");
     const salt = crypto.randomBytes(16).toString("hex");
@@ -216,6 +403,49 @@ async function main() {
       else process.env.MAYAMENU_APP_URL = oldAppUrl;
       if (oldLiveMode === undefined) delete process.env.MERCADO_PAGO_LIVE_MODE;
       else process.env.MERCADO_PAGO_LIVE_MODE = oldLiveMode;
+    }
+  });
+
+  await runTest("Mercado Pago: novos preços Essencial e Pro são definidos no servidor", async () => {
+    const oldFetch = global.fetch;
+    const oldToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+    const oldAppUrl = process.env.MAYAMENU_APP_URL;
+    const oldLiveMode = process.env.MERCADO_PAGO_LIVE_MODE;
+    const payloads = [];
+    try {
+      process.env.MERCADO_PAGO_ACCESS_TOKEN = "TEST-token-comercial";
+      process.env.MAYAMENU_APP_URL = "https://app.mayamenu.test";
+      process.env.MERCADO_PAGO_LIVE_MODE = "false";
+      global.fetch = async (_url, options) => {
+        payloads.push(JSON.parse(options.body));
+        return new Response(JSON.stringify({
+          id: "pref-comercial-" + payloads.length,
+          init_point: "https://checkout.live.test",
+          sandbox_init_point: "https://checkout.sandbox.test",
+          collector_id: 12345,
+        }), { status: 201, headers: { "content-type": "application/json" } });
+      };
+      const planos = [
+        { id: "essencial_mensal_2026", owner: "owner_essencial_price", rest: "rest_essencial_price", cents: 3990, price: 39.90 },
+        { id: "pro_mensal_2026", owner: "owner_pro_price", rest: "rest_pro_price", cents: 11990, price: 119.90 },
+      ];
+      for (const item of planos) {
+        await db.doc("restaurantes/" + item.rest).set({ ownerId: item.owner, nome: "Restaurante " + item.id, plano: "free" });
+        const result = await executarCriarPreferenciaProBackend(db, {
+          uid: item.owner,
+          token: { email: item.owner + "@example.test", firebase: { sign_in_provider: "password" } },
+        }, { restauranteId: item.rest, planoId: item.id });
+        assert.strictEqual(result.sucesso, true);
+        assert.strictEqual(payloads[payloads.length - 1].items[0].unit_price, item.price);
+        const attempt = await db.doc("pagamentos_pro/" + result.attemptId).get();
+        assert.strictEqual(attempt.data().valorCentavos, item.cents);
+        assert.strictEqual(attempt.data().planoId, item.id);
+      }
+    } finally {
+      global.fetch = oldFetch;
+      if (oldToken === undefined) delete process.env.MERCADO_PAGO_ACCESS_TOKEN; else process.env.MERCADO_PAGO_ACCESS_TOKEN = oldToken;
+      if (oldAppUrl === undefined) delete process.env.MAYAMENU_APP_URL; else process.env.MAYAMENU_APP_URL = oldAppUrl;
+      if (oldLiveMode === undefined) delete process.env.MERCADO_PAGO_LIVE_MODE; else process.env.MERCADO_PAGO_LIVE_MODE = oldLiveMode;
     }
   });
 
@@ -1352,8 +1582,9 @@ async function main() {
     const args = [db, "garcom_e", {}, { ...base, mesa: 2, comandasIds: ["cli_b"] }];
     const settled = await Promise.allSettled(Array.from({ length: 8 }, () => executarLiberarMesa(...args)));
     const fulfilled = settled.filter((r) => r.status === "fulfilled").map((r) => r.value);
-    assert.strictEqual(fulfilled.length, 1);
-    assert.strictEqual(fulfilled[0].idempotente, false);
+    assert.strictEqual(fulfilled.length, 8);
+    assert.strictEqual(fulfilled.filter((r) => r.idempotente === false).length, 1);
+    assert.strictEqual(fulfilled.filter((r) => r.idempotente === true).length, 7);
     const hist = await rest.collection("historico_sessoes_mesas").where("mesa", "==", 2).get();
     assert.strictEqual(hist.size, 1);
     assert.strictEqual(hist.docs[0].data().subtotalTotal, 30);
@@ -1398,7 +1629,7 @@ async function main() {
     ];
     const r = await Promise.allSettled(chamadas);
     const ok = r.slice(0, 4);
-    assert.ok(ok.every((x) => x.status === "fulfilled"));
+    assert.ok(ok.every((x) => x.status === "fulfilled"), `fechamentos autorizados falharam: ${ok.map((x, i) => `${i}:${x.status}${x.status === "rejected" ? `:${x.reason?.code || ""}:${x.reason?.message || x.reason}` : ""}`).join(" | ")}`);
     assert.strictEqual(ok.filter((x) => x.value.idempotente === false).length, 1);
     assert.ok(r.slice(4).every((x) => x.status === "rejected"), "chamadas não autorizadas/inválidas devem ser rejeitadas");
     assert.strictEqual((await comanda.get()).data().status, "pago");
@@ -1554,6 +1785,7 @@ async function main() {
       numero: 9, ativa: true, statusEstrutural: "livre", qrVersao: 1,
     });
     await executarFecharComanda(db, "garcom_e", {}, { ...base, mesa: 9, clienteId: "cli_kds_legado" });
+    await executarLiberarMesa(db, "garcom_e", {}, { ...base, mesa: 9, comandasIds: ["cli_kds_legado"] });
     await rest.collection("kds_tickets").doc("ticket_legado_9").set({
       mesa: "outra-representacao",
       numeroMesa: "9",

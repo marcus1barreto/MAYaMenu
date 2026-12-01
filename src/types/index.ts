@@ -43,7 +43,13 @@ export interface Restaurante {
   uf?: string; // UF padronizada (ex: "SP", "RJ", "MG") — semente silenciosa
   municipio?: string; // Município padronizado (ex: "São Paulo") — semente silenciosa
   modulos?: Partial<TenantModulos>;
-  plano?: PlanoTipo; // 'free' | 'pro' | 'enterprise'
+  plano?: PlanoTipo; // 'free' legado | 'essencial' | 'pro' | 'enterprise'
+  planoAdminOverride?: PlanoTipo; // alteração administrativa explícita, sem reescrever o contrato original
+  trialInicioEm?: string;
+  trialFimEm?: string;
+  trialFimAt?: Timestamp;
+  trialStatus?: 'ativo' | 'expirado';
+  trialExpiradoEm?: string;
   maxMesas?: number;
   maxPratos?: number;
   maxItensMenu?: number; // Nomenclatura oficial unificada (itens de menu)
@@ -60,6 +66,7 @@ export interface Restaurante {
     patrocinadorNome: string;
     loteId: string;
     dataExpiracao: string;
+    dataExpiracaoAt?: Timestamp;
     itensInjetados: string[];
     slots?: Array<{
       patrocinadorId: string;
@@ -235,7 +242,7 @@ export interface ComandaCliente {
 // Gerência do Sistema (SuperAdmin) & Concessão de Licenças (MAYaRAnas)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type PlanoTipo = 'free' | 'pro' | 'enterprise';
+export type PlanoTipo = 'free' | 'essencial' | 'pro' | 'enterprise';
 
 export interface LimitesPlano {
   maxPratos: number; // mantido para compatibilidade retroativa
@@ -254,6 +261,7 @@ export interface AssinaturaContrato {
   versao: string; // Versão do termo/acordo (Ex: "1.0.0")
   contratadoEm: string; // ISO String
   dataExpiracao?: string; // ISO String da validade atual
+  dataExpiracaoAt?: Timestamp; // Timestamp para comparação nas regras do Firestore
   valorContratado: number;
   periodicidade: "mensal" | "semestral" | "anual" | "vitalicio" | "patrocinado";
   limites: {

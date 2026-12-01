@@ -1,161 +1,17 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { BotaoFalarEspecialista } from "@/components/suporte/botao-falar-especialista";
-
-export const metadata = {
-  title: "Planos & Preços",
-  description: "Conheça o Plano Gratuito e o Plano Pro do MAYaMenu, com foco em mesas e cardápio sem limite de itens.",
-};
-
-export default function PrecosPage() {
-  return (
-    <div className="min-h-screen bg-white text-neutral-900 antialiased">
-      <header className="border-b border-neutral-200 bg-white/90 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-xs font-bold text-neutral-600 hover:text-neutral-950 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Voltar ao Início</span>
-          </Link>
-          <Link
-            href="/admin"
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors"
-          >
-            Acessar Painel
-          </Link>
-        </div>
-      </header>
-
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-12">
-        <div className="text-center space-y-3">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Planos & Preços Transparentes</span>
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-neutral-950">
-            Cresça no ritmo do seu salão
-          </h1>
-          <p className="text-sm sm:text-base text-neutral-600 max-w-2xl mx-auto">
-            Sem limite de itens no cardápio. Comece grátis com 5 mesas e amplie quando precisar por apenas{" "}
-            <strong className="text-neutral-950">R$ 8,00/mês por mesa extra</strong> — isso dá só{" "}
-            <strong className="text-rose-600">27 centavos por dia cada mesa extra</strong> para ter cozinha, QR Code, comandas e Pix sob controle total!
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-3xl border border-neutral-200 bg-white p-6 sm:p-8 shadow-sm flex flex-col justify-between space-y-6">
-            <div className="space-y-4">
-              <span className="inline-flex px-2.5 py-0.5 rounded-full bg-neutral-100 border border-neutral-300 text-xs font-bold uppercase tracking-wider text-neutral-800">
-                Plano FREE
-              </span>
-              <div className="text-4xl font-extrabold text-neutral-950 tabular-nums">Grátis</div>
-              <p className="text-sm text-neutral-600">
-                Ideal para começar a digitalizar seu atendimento sem custos fixos.
-              </p>
-              <ul className="space-y-2.5 text-sm text-neutral-700">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span className="tabular-nums">Até 5 mesas (+ extras por R$ 8,00/mês — 27 centavos/dia por mesa)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Cardápio sem limite de itens</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>QR Code dinâmico, KDS Cozinha e Pix direto</span>
-                </li>
-              </ul>
-            </div>
-            <Link
-              href="/admin"
-              className="w-full min-h-11 py-3 px-5 rounded-xl border border-neutral-300 hover:bg-neutral-50 text-neutral-900 font-bold text-sm flex items-center justify-center gap-2 transition-colors"
-            >
-              <span>Começar Grátis</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-          <div className="rounded-3xl border-2 border-primary bg-white p-6 sm:p-8 shadow-xl flex flex-col justify-between space-y-6">
-            <div className="space-y-4">
-              <span className="inline-flex px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-xs font-bold uppercase tracking-wider text-amber-900">
-                Plano PRO
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="text-4xl font-extrabold text-neutral-950 tabular-nums">R$ 49,90</span>
-                <span className="text-sm text-neutral-600 tabular-nums">/mês (ou R$ 249,00/semestre)</span>
-              </div>
-              <p className="text-sm text-neutral-600">
-                Para salões em crescimento com equipe, garçons e relatórios completos.
-              </p>
-              <ul className="space-y-2.5 text-sm text-neutral-700">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span className="tabular-nums">Até 20 mesas (+ extras por R$ 8,00/mês — 27 centavos/dia por mesa)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Cardápio sem limite de itens</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>Módulo Garçom, Taxa de Serviço e Analytics completo</span>
-                </li>
-              </ul>
-            </div>
-            <Link
-              href="/admin"
-              className="w-full min-h-11 py-3 px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm flex items-center justify-center gap-2 transition-colors"
-            >
-              <span>Contratar no Painel Admin</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
-
-        <div className="rounded-3xl border border-neutral-200 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div>
-            <h2 className="text-base font-black text-neutral-950">
-              Ficou com dúvida sobre mesas extras, impressora ou versão PRO?
-            </h2>
-            <p className="text-xs sm:text-sm text-neutral-600 mt-0.5">
-              Tire dúvidas instantâneas na nossa Central de Ajuda com IA — se precisar de atendimento humano ou proposta comercial, você abre um chamado direto por e-mail ao final (ou escreva para{" "}
-              <a
-                href="mailto:comercial@mayamenu.com.br?subject=Comercial%20MAYaMenu"
-                className="font-semibold text-rose-600 hover:underline"
-              >
-                comercial@mayamenu.com.br
-              </a>
-              ).
-            </p>
-          </div>
-          <BotaoFalarEspecialista origem="pagina_precos" />
-        </div>
-      </main>
-
-      <footer className="border-t border-neutral-200 bg-neutral-50 py-8 px-4 sm:px-6 text-xs text-neutral-600">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="font-semibold text-neutral-800">
-            MAYaMenu por MAYaRAnas Sistemas • CNPJ 70.099.118/0001-02
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-5 font-semibold">
-            <Link href="/manual" className="hover:text-rose-600 transition-colors">
-              Manual & FAQ
-            </Link>
-            <Link href="/termos-de-uso" className="hover:text-rose-600 transition-colors">
-              Termos de Uso
-            </Link>
-            <Link href="/politica-de-privacidade" className="hover:text-rose-600 transition-colors">
-              Privacidade (LGPD)
-            </Link>
-            <Link href="/" className="hover:text-rose-600 transition-colors">
-              Início
-            </Link>
-          </div>
-        </div>
-      </footer>
-    </div>
-  );
-}
+export const metadata={title:"Planos & Preços | MAYaMenu",description:"Experimente o MAYaMenu Pro por 30 dias. Depois, escolha Essencial por R$ 39,90/mês ou Pro por R$ 119,90/mês."};
+const Check=({children}:{children:ReactNode})=><li className="flex items-start gap-2 text-sm text-neutral-700"><CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5"/><span>{children}</span></li>;
+export default function PrecosPage(){return <div className="min-h-screen bg-white text-neutral-900 antialiased">
+<header className="border-b border-neutral-200 bg-white/90"><div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between"><Link href="/" className="inline-flex items-center gap-2 text-xs font-bold text-neutral-600"><ArrowLeft className="w-4 h-4"/> Voltar ao Início</Link><Link href="/admin" className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">Acessar Painel</Link></div></header>
+<main className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-10">
+<div className="text-center space-y-3"><span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700"><Sparkles className="w-3.5 h-3.5"/> 30 dias para experimentar</span><h1 className="text-3xl sm:text-5xl font-black">Comece com tudo. Escolha depois.</h1><p className="text-sm sm:text-base text-neutral-600 max-w-2xl mx-auto">Experimente gratuitamente todos os recursos do Pro por 30 dias. Ao final, escolha Essencial ou Pro. Sem cobrança automática e sem conversão de plano.</p></div>
+<div className="rounded-3xl border border-rose-200 bg-rose-50/60 p-6 sm:p-8 text-center"><div className="text-xs font-black uppercase text-rose-700">Avaliação gratuita</div><div className="text-4xl font-black mt-2">30 dias grátis</div><p className="text-sm text-neutral-600 mt-2">Acesso a todos os recursos do Pro durante o período de avaliação, sem compromisso.</p><Link href="/admin" className="inline-flex mt-5 items-center gap-2 rounded-xl bg-rose-600 text-white font-bold px-6 py-3 text-sm">Começar avaliação <ArrowRight className="w-4 h-4"/></Link></div>
+<div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+<section className="rounded-3xl border border-neutral-200 bg-white p-6 sm:p-8 shadow-sm flex flex-col justify-between gap-6"><div className="space-y-4"><span className="inline-flex px-2.5 py-1 rounded-full bg-neutral-100 border border-neutral-300 text-xs font-bold uppercase">Essencial</span><div><span className="text-4xl font-black">R$ 39,90</span><span className="text-sm text-neutral-600"> / mês</span></div><p className="text-sm text-neutral-600">Para estabelecimentos que precisam de um cardápio digital profissional. Tarifa flexível: mensal, pré-paga e sem renovação automática.</p><ul className="space-y-3"><Check>Cardápio digital PWA e catálogo online</Check><Check>Cadastro e organização de produtos</Check><Check>Compartilhamento por link</Check><Check>Sem operação de mesas, comandas ou pedidos</Check></ul></div><Link href="/admin" className="w-full rounded-xl border border-neutral-300 text-neutral-900 font-bold text-sm py-3 text-center">Escolher Essencial no painel</Link></section>
+<section className="rounded-3xl border-2 border-rose-600 bg-white p-6 sm:p-8 shadow-xl flex flex-col justify-between gap-6"><div className="space-y-4"><span className="inline-flex px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 uppercase">Pro • Operação completa</span><div><span className="text-4xl font-black">R$ 119,90</span><span className="text-sm text-neutral-600"> / mês</span></div><p className="text-sm text-neutral-600">Para operar o restaurante com equipe, salão e cozinha integrados. Tarifa flexível: mensal, pré-paga e sem renovação automática.</p><ul className="space-y-3"><Check>Até 20 mesas</Check><Check>Pedidos, comandas e operação do salão</Check><Check>Monitor da cozinha (KDS)</Check><Check>Aplicativo do garçom e gestão de equipe</Check><Check>Relatórios e histórico operacional</Check><Check>Cardápio sem limite de itens</Check></ul></div><Link href="/admin" className="w-full rounded-xl bg-rose-600 text-white font-bold text-sm py-3 text-center">Escolher Pro no painel</Link></section>
+</div><p className="text-center text-xs text-neutral-500">A avaliação termina após 30 dias. Para continuar usando recursos operacionais, é necessário contratar um plano. Nenhuma cobrança é feita automaticamente.</p>
+<div className="rounded-3xl border border-neutral-200 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><h2 className="text-base font-black">Precisa de condições especiais?</h2><p className="text-xs text-neutral-600 mt-1">Fale com a equipe comercial: comercial@mayamenu.com.br.</p></div><BotaoFalarEspecialista origem="pagina_precos"/></div>
+</main><footer className="border-t border-neutral-200 bg-neutral-50 py-8 px-4 sm:px-6 text-xs text-neutral-600"><div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4"><div className="font-semibold">MAYaMenu por MAYaRAnas Sistemas • CNPJ 70.099.118/0001-02</div><div className="flex gap-5 font-semibold"><Link href="/manual">Manual & FAQ</Link><Link href="/termos-de-uso">Termos de Uso</Link><Link href="/politica-de-privacidade">Privacidade (LGPD)</Link></div></div></footer></div>}

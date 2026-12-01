@@ -1,10 +1,10 @@
-# MAYaMenu — Manual Rápido de Pré-Lançamento (Versão Free até 5 Mesas)
+# MAYaMenu — Manual Rápido de Operação (Avaliação Pro e Planos)
 
-Bem-vindo ao pré-lançamento do **MAYaMenu**! Esta versão enxuta foi desenhada para você colocar seu cardápio digital e pedidos na mesa funcionando em menos de 5 minutos, gratuitamente, com **até 5 mesas**, **QR Code**, **Cozinha ao vivo**, **Solicitação de atendimento** e **Pix**.
+Bem-vindo ao **MAYaMenu**! Todo novo estabelecimento começa com **30 dias de avaliação Pro**, com acesso aos recursos de operação completa e até **20 mesas**. Ao final, o titular escolhe expressamente entre Essencial (cardápio digital, sem operação de mesas/pedidos) e Pro (operação completa). Não há cobrança automática nem conversão automática.
 
 ---
 
-## 1. Criar sua conta (Plano Free)
+## 1. Criar sua conta (Avaliação Pro por 30 dias)
 1. Acesse **`/admin`** e clique na aba **Criar Conta**.
 2. Preencha o nome do estabelecimento, o endereço público (`/r/seu-restaurante`), um **e-mail real** (usado para recuperação de senha) e uma senha.
 3. Aceite os termos e finalize. Você já entra direto no painel administrativo.
@@ -17,8 +17,8 @@ Bem-vindo ao pré-lançamento do **MAYaMenu**! Esta versão enxuta foi desenhada
 
 ---
 
-## 3. Gerar os QR Codes (até 5 mesas)
-1. Na aba **Mesas & Salão**, ative de 1 até **5 mesas**.
+## 3. Gerar os QR Codes (até 20 mesas durante a avaliação Pro ou no plano Pro)
+1. Na aba **Mesas & Salão**, ative de 1 até **20 mesas**. Esse recurso está disponível durante a avaliação Pro e na contratação do Pro; o Essencial inclui somente o cardápio digital.
 2. Gere e imprima o **QR Code** de cada mesa.
 3. O cliente escaneia o QR Code com a câmera do celular, abre o cardápio em `/r/seu-restaurante` e já faz o pedido direto da mesa.
 
@@ -38,5 +38,5 @@ Bem-vindo ao pré-lançamento do **MAYaMenu**! Esta versão enxuta foi desenhada
 ---
 
 ## Dúvidas ou Feedback
-Este aplicativo está em **teste de lançamento**. Caso encontre qualquer dificuldade ou queira sugerir melhorias, escreva para **`suporte@mayamenu.com.br`**.
+A avaliação gratuita dura 30 dias. Depois, contrate Essencial por **R$ 39,90/mês** (cardápio digital e catálogo) ou Pro por **R$ 119,90/mês** (operação completa com até 20 mesas). A tarifa é mensal, pré-paga e sem renovação automática. Concessões Free antigas permanecem válidas conforme seus termos. Caso encontre qualquer dificuldade, escreva para **`suporte@mayamenu.com.br`**.
 

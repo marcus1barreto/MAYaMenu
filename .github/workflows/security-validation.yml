@@ -49,6 +49,12 @@ jobs:
       - name: Install Cloud Functions dependencies
         run: npm ci --prefix functions --no-audit --no-fund
 
+      - name: Setup Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Validate Cloud Functions syntax
         run: |
           node --check functions/index.js
@@ -59,6 +65,9 @@ jobs:
 
       - name: Run unit and security regression tests
         run: npm run test:unit
+
+      - name: Firestore, Storage and Functions emulator tests
+        run: npm run test:rules
 
       - name: Production build
         run: npm run build

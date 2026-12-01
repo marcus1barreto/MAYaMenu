@@ -101,6 +101,21 @@ async function runTests() {
       plano: "free",
       maxMesas: 20,
     });
+
+    // Cenários comerciais com Timestamp comparável a request.time nas Rules.
+    const futuro = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const passado = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    for (const [id, ownerId, data] of [
+      ["rest_trial_ativo", "owner_trial_ativo", { plano: "pro", trialFimEm: futuro.toISOString(), trialFimAt: futuro, trialStatus: "ativo", maxMesas: 20 }],
+      ["rest_trial_expirado", "owner_trial_expirado", { plano: "pro", trialFimEm: passado.toISOString(), trialFimAt: passado, trialStatus: "expirado", maxMesas: 20 }],
+      ["rest_essencial", "owner_essencial", { plano: "essencial", maxMesas: 0, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracaoAt: futuro } }],
+      ["rest_pro_pago", "owner_pro_pago", { plano: "pro", maxMesas: 20, assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracaoAt: futuro } }],
+      ["rest_pro_expirado", "owner_pro_expirado", { plano: "pro", maxMesas: 20, assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracaoAt: passado } }],
+      ["rest_sponsor_essencial", "owner_sponsor_essencial", { plano: "essencial", maxMesas: 20, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracaoAt: futuro }, patrocinio: { ativo: true, dataExpiracaoAt: futuro } }],
+    ]) {
+      await db.doc("restaurantes/" + id).set({ ownerId, ...data });
+      await db.doc("restaurantes/" + id + "/mesas/1").set({ numero: 1, ativa: true, statusEstrutural: "livre" });
+    }
     await db.doc("restaurantes_publicos/rest_a").set({
       restauranteId: "rest_a", slug: "rest-a", nome: "Restaurante A", suspenso: false,
       configuracoes: { corPrimaria: "#E11D48", tema: "light", modoOperacao: "hibrido" },
@@ -360,6 +375,25 @@ async function runTests() {
     await assertFails(sponsorADb.doc("patrocinadores/pat_a/catalogo_master/item_a").get());
     // Restaura o tenant para os testes subsequentes; o contexto antigo continua inválido.
     await assertSucceeds(adminDb.doc("patrocinadores/pat_a").update({ ativo: true, authVersion: 0 }));
+  });
+
+  await test("Entitlement comercial: trial ativo e Pro pago permitem operações; trial expirado e Essencial bloqueiam", async () => {
+    const cases = [
+      ["owner_trial_ativo", "rest_trial_ativo", true],
+      ["owner_trial_expirado", "rest_trial_expirado", false],
+      ["owner_essencial", "rest_essencial", false],
+      ["owner_pro_pago", "rest_pro_pago", true],
+      ["owner_sponsor_essencial", "rest_sponsor_essencial", true],
+    ];
+    for (const [uid, restId, permitido] of cases) {
+      const db = testEnv.authenticatedContext(uid, { role: "owner", restauranteId: restId }).firestore();
+      const write = db.doc("restaurantes/" + restId + "/mesas/1").update({ ativa: false });
+      if (permitido) await assertSucceeds(write); else await assertFails(write);
+    }
+    const essencialDb = testEnv.authenticatedContext("owner_essencial", { role: "owner", restauranteId: "rest_essencial" }).firestore();
+    await assertSucceeds(essencialDb.doc("restaurantes/rest_essencial/cardapio/item_essencial").set({ nome: "Item", precoBase: 10, ativo: true }));
+    const adminDb = testEnv.authenticatedContext("admin_uid", { superadmin: true }).firestore();
+    await assertSucceeds(adminDb.doc("restaurantes/rest_trial_expirado/mesas/1").update({ ativa: false }));
   });
 
   // 1. ISOLAMENTO DE MESAS
@@ -968,6 +1002,13 @@ async function runTests() {
     await assertSucceeds(
       sessaoCozinhaAtual.doc("restaurantes/rest_a/mesas/1/comandas_abertas/cliente_1/pedidos/ped_1").get()
     );
+
+    // Restaura o fixture para os testes seguintes, que usam garcom_a como garçom.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc("restaurantes/rest_a/equipe/garcom_a").update({
+        role: "garcom",
+      });
+    });
   });
 
   await test("Mesa: estado estrutural inativa só pode ser gravado pelo backend", async () => {
@@ -1074,10 +1115,11 @@ async function runTests() {
     await assertFails(ownerBDb.doc("restaurantes/rest_a/fichas_tecnicas/prato_1").get());
     await assertFails(cozinhaADb.doc("restaurantes/rest_a/fichas_tecnicas/prato_1").delete());
 
-    // Cozinha pode pausar item esgotado e sugerir rascunho pausado, mas não pode alterar preço nem publicar
+    // Cozinha pode pausar item esgotado, mas não altera preços nem cria itens de cardápio;
+    // a criação de itens (inclusive rascunhos) permanece exclusiva do titular/admin.
     await assertSucceeds(cozinhaADb.doc("restaurantes/rest_a/cardapio/prato_1").update({ ativo: false }));
     await assertFails(cozinhaADb.doc("restaurantes/rest_a/cardapio/prato_1").update({ precoBase: 1 }));
-    await assertSucceeds(cozinhaADb.doc("restaurantes/rest_a/cardapio/rascunho_chef").set({
+    await assertFails(cozinhaADb.doc("restaurantes/rest_a/cardapio/rascunho_chef").set({
       nome: "Novo Prato Rascunho",
       precoBase: 0,
       ativo: false,

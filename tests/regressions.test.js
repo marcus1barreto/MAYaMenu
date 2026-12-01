@@ -852,11 +852,10 @@ async function main() {
     assert.strictEqual(db._store.get(historicos[0]).subtotalTotal, 25.8);
     assert.strictEqual(db._store.get(historicos[0]).liberadaPorUid, "garcom_1");
 
-    // Repetir após exclusão da comanda é rejeitado e não duplica histórico nem métrica
-    await assert.rejects(
-      () => executarLiberarMesa(db, "garcom_1", {}, { ...base, comandasIds: ["cli_f"] }),
-      /Nenhuma comanda/i
-    );
+    // Repetir após exclusão da comanda retorna sucesso idempotente e não duplica histórico/métrica.
+    const l2 = await executarLiberarMesa(db, "garcom_1", {}, { ...base, comandasIds: ["cli_f"] });
+    assert.strictEqual(l2.idempotente, true);
+    assert.strictEqual(l2.historicoId, l1.historicoId);
     assert.strictEqual([...db._store.keys()].filter((k) => k.includes("/historico_sessoes_mesas/")).length, 1);
     const metricasKeys = [...db._store.keys()].filter((k) => k.includes("/metricas_consolidadas/"));
     assert.strictEqual(metricasKeys.length, 1);
@@ -953,8 +952,20 @@ async function main() {
         return {
           LIMITES_POR_PLANO: {
             free: { maxPratos: 15, maxMesas: 5 },
-            pro: { maxPratos: 60, maxMesas: 30 },
-            enterprise: { maxPratos: 999, maxMesas: 999 },
+            essencial: { maxPratos: 999, maxMesas: 0, maxItensMenu: 999, modulosPermitidos: ["cardapio"] },
+            pro: { maxPratos: 60, maxMesas: 30, maxItensMenu: 60 },
+            enterprise: { maxPratos: 999, maxMesas: 999, maxItensMenu: 999 },
+          },
+        };
+      }
+      if (spec === "@/lib/datas") {
+        return {
+          parseDateToMillis: (value) => {
+            if (value === undefined || value === null || value === "") return null;
+            if (typeof value?.toMillis === "function") return value.toMillis();
+            if (value instanceof Date) return value.getTime();
+            const parsed = Date.parse(value);
+            return Number.isFinite(parsed) ? parsed : null;
           },
         };
       }
