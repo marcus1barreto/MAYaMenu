@@ -1164,7 +1164,7 @@ export function AdminDashboard({
     <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors duration-200">
       {(statusPlanoComercial === "trial" || statusPlanoComercial === "trial_expired" || statusPlanoComercial === "legacy" || statusPlanoComercial === "essencial") && (
         <div className="bg-neutral-950 text-white border-b border-neutral-800 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
-          <span className="font-medium">{statusPlanoComercial === "trial" ? "Avaliação Pro ativa por 30 dias. Ao final, escolha Essencial ou Pro; não haverá cobrança automática." : statusPlanoComercial === "trial_expired" ? "Sua avaliação terminou. Escolha Essencial ou Pro para continuar; nenhum valor será cobrado automaticamente." : "Conheça os planos atuais do MAYaMenu."}</span>
+          <span className="font-medium">{statusPlanoComercial === "trial" ? "Avaliação Pro ativa por 30 dias. Ao final, escolha Essencial ou Pro; não haverá cobrança automática." : statusPlanoComercial === "trial_expired" ? "Seu acesso expirou. Contrate Essencial ou Pro para continuar; nenhum valor será cobrado automaticamente." : "Conheça os planos atuais do MAYaMenu."}</span>
           <button type="button" onClick={() => setModalProAberto(true)} className="rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-white font-bold">{statusPlanoComercial === "trial" ? "Ver planos" : statusPlanoComercial === "essencial" ? "Conhecer o Pro" : "Escolher plano"}</button>
         </div>
       )}
@@ -1193,7 +1193,7 @@ export function AdminDashboard({
               ) : (
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    {statusPlanoComercial === "essencial" ? "Plano Essencial" : statusPlanoComercial === "trial_expired" ? "Avaliação encerrada" : "Plano legado"}
+                    {statusPlanoComercial === "essencial" ? "Plano Essencial" : statusPlanoComercial === "trial_expired" ? "Acesso expirado" : "Plano legado"}
                   </span>
                   {modo !== "operacao" && (
                     <button
