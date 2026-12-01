@@ -1064,7 +1064,7 @@ export function SuperAdminView() {
                           Capacidade Mesas
                         </span>
                         <span className="text-sm text-foreground font-bold tabular-nums">
-                          {limites.maxMesas >= 999 ? "Ilimitadas" : `${limites.maxMesas} mesas`}
+                          {limites.maxMesas >= 999 ? "Ilimitadas" : limites.maxMesas === 0 ? "Sem mesas" : `${limites.maxMesas} mesas`}
                         </span>
                       </div>
                       <div>
@@ -1309,7 +1309,7 @@ export function SuperAdminView() {
                       <span className="text-foreground font-bold">
                         {LIMITES_POR_PLANO[planoSelecionado].maxMesas >= 999
                           ? "Mesas ilimitadas"
-                          : `${LIMITES_POR_PLANO[planoSelecionado].maxMesas} mesas`}
+                          : LIMITES_POR_PLANO[planoSelecionado].maxMesas === 0 ? "Sem mesas" : `${LIMITES_POR_PLANO[planoSelecionado].maxMesas} mesas`}
                       </span>
                     </div>
 
