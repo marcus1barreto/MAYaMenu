@@ -1194,7 +1194,8 @@ function validarAcessoOperacionalPlano(restData) {
   const agoraMs = Date.now();
   const assinatura = restData?.assinatura || {};
   const fimAssinatura = millisDataAtivacao(assinatura.dataExpiracao);
-  const assinaturaVigente = assinatura.status === 'ativa' && (fimAssinatura === null || fimAssinatura > agoraMs);
+  const statusAssinatura = String(assinatura.status || '').toLowerCase();
+  const assinaturaVigente = Boolean(assinatura.planoId) && !['cancelada', 'suspensa', 'cancelled', 'suspended', 'expirada', 'expired'].includes(statusAssinatura) && (fimAssinatura === null || fimAssinatura > agoraMs);
   const planoOverride = restData?.planoAdminOverride;
   const planoId = String(assinatura.planoId || '').toLowerCase();
   if (planoOverride === 'essencial' || (!planoOverride && (planoId.includes('essencial') || restData?.plano === 'essencial'))) {
@@ -1272,7 +1273,8 @@ function normalizarMesaIdentificador(mesa) {
 function validarLimiteMesaLicenciado(restData, numeroMesa) {
   const agoraMs=Date.now(), assinatura=restData?.assinatura||{}, planoId=String(assinatura.planoId||'').toLowerCase();
   const fimAssinatura=millisDataAtivacao(assinatura.dataExpiracao);
-  const assinaturaVigente=assinatura.status==='ativa'&&(fimAssinatura===null||fimAssinatura>agoraMs);
+  const statusAssinatura=String(assinatura.status||'').toLowerCase();
+  const assinaturaVigente=Boolean(assinatura.planoId)&&!['cancelada','suspensa','cancelled','suspended','expirada','expired'].includes(statusAssinatura)&&(fimAssinatura===null||fimAssinatura>agoraMs);
   const fimPatrocinio=millisDataAtivacao(restData?.patrocinio?.dataExpiracao);
   const patrocinioVigente=restData?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs);
   const fimTrial=millisDataAtivacao(restData?.trialFimEm), trialRegistrado=restData?.trialFimEm!==undefined&&restData?.trialFimEm!==null;
