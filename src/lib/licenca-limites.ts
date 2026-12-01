@@ -13,7 +13,7 @@ import { parseDateToMillis } from "@/lib/datas";
 
 type RestauranteComLicenca = Pick<
   Restaurante,
-  "plano" | "planoAdminOverride" | "maxMesas" | "maxPratos" | "maxItensMenu" | "licenca" | "assinatura" | "patrocinio" | "trialInicioEm" | "trialFimEm" | "trialStatus"
+  "plano" | "planoAdminOverride" | "maxMesas" | "maxPratos" | "maxItensMenu" | "licenca" | "assinatura" | "patrocinio" | "trialInicioEm" | "trialFimEm" | "trialFimAt" | "trialStatus"
 >;
 
 export type StatusPlanoComercial = "trial" | "trial_expired" | "essencial" | "pro" | "legacy";
@@ -24,13 +24,13 @@ export function getStatusPlanoComercial(restaurante?: RestauranteComLicenca | nu
  if (override === "free") return "legacy";
  const planoId=restaurante?.assinatura?.planoId?.toLowerCase()||"";
  const assinaturaAtiva=restaurante?.assinatura?.status==="ativa";
- const fimAssinatura=parseDateToMillis(restaurante?.assinatura?.dataExpiracao);
+ const fimAssinatura=parseDateToMillis(restaurante?.assinatura?.dataExpiracaoAt ?? restaurante?.assinatura?.dataExpiracao);
  const assinaturaVigente=assinaturaAtiva&&(fimAssinatura===null||fimAssinatura>agoraMs);
  if(assinaturaVigente&&planoId.includes("essencial"))return "essencial";
  if(assinaturaVigente&&(planoId.includes("pro")||planoId.includes("patrocinado")||planoId.includes("enterprise")))return "pro";
- const fimPatrocinio=parseDateToMillis(restaurante?.patrocinio?.dataExpiracao);
+ const fimPatrocinio=parseDateToMillis(restaurante?.patrocinio?.dataExpiracaoAt ?? restaurante?.patrocinio?.dataExpiracao);
  if(restaurante?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs))return "pro";
- const fimTrial=parseDateToMillis(restaurante?.trialFimEm);
+ const fimTrial=parseDateToMillis(restaurante?.trialFimAt ?? restaurante?.trialFimEm);
  if(fimTrial!==null)return agoraMs<fimTrial?"trial":"trial_expired";
  if(restaurante?.plano==="essencial")return "essencial";
  if(restaurante?.plano==="pro"||restaurante?.plano==="enterprise")return "pro";

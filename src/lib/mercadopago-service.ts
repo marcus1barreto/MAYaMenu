@@ -4,6 +4,8 @@
 import { httpsCallable } from "firebase/functions";
 import { functions } from "@/lib/firebase";
 
+type PlanoCheckoutId = "essencial_mensal_2026" | "pro_mensal_2026" | "pro_mensal" | "pro_semestral";
+
 export interface PreferenciaMercadoPagoResult {
   sucesso: boolean;
   attemptId?: string;
@@ -21,10 +23,10 @@ export interface ConfirmacaoPagamentoProResult {
 
 export async function criarPreferenciaMercadoPago(params: {
   restauranteId: string;
-  planoId: "pro_mensal" | "pro_semestral";
+  planoId: PlanoCheckoutId;
 }): Promise<PreferenciaMercadoPagoResult> {
   const callable = httpsCallable<
-    { restauranteId: string; planoId: "pro_mensal" | "pro_semestral" },
+    { restauranteId: string; planoId: PlanoCheckoutId },
     PreferenciaMercadoPagoResult
   >(functions, "criarPreferenciaProBackend");
   const result = await callable(params);

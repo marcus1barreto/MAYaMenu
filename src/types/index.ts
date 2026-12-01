@@ -47,6 +47,7 @@ export interface Restaurante {
   planoAdminOverride?: PlanoTipo; // alteração administrativa explícita, sem reescrever o contrato original
   trialInicioEm?: string;
   trialFimEm?: string;
+  trialFimAt?: Timestamp;
   trialStatus?: 'ativo' | 'expirado';
   maxMesas?: number;
   maxPratos?: number;
@@ -64,6 +65,7 @@ export interface Restaurante {
     patrocinadorNome: string;
     loteId: string;
     dataExpiracao: string;
+    dataExpiracaoAt?: Timestamp;
     itensInjetados: string[];
     slots?: Array<{
       patrocinadorId: string;
@@ -258,6 +260,7 @@ export interface AssinaturaContrato {
   versao: string; // Versão do termo/acordo (Ex: "1.0.0")
   contratadoEm: string; // ISO String
   dataExpiracao?: string; // ISO String da validade atual
+  dataExpiracaoAt?: Timestamp; // Campo temporal autoritativo para regras do Firestore
   valorContratado: number;
   periodicidade: "mensal" | "semestral" | "anual" | "vitalicio" | "patrocinado";
   limites: {
