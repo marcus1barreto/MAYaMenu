@@ -1240,9 +1240,10 @@ async function executarExpirarAvaliacoesComerciais(firestoreDb, agora = new Date
     const fimPatrocinio = millisDataAtivacao(restData.patrocinio?.dataExpiracao);
     const patrocinioVigente = restData.patrocinio?.ativo === true &&
       (fimPatrocinio === null || fimPatrocinio > agoraMs);
+    const patrocinioConcedePro = patrocinioVigente && restData.planoAdminOverride !== 'essencial';
     const overrideAdminVigente = ['pro', 'free', 'enterprise'].includes(restData.planoAdminOverride);
     const enterpriseLegado = restData.plano === 'enterprise' || restData.licenca?.plano === 'enterprise';
-    const manterOperacao = assinaturaProVigente || patrocinioVigente || overrideAdminVigente || enterpriseLegado;
+    const manterOperacao = assinaturaProVigente || patrocinioConcedePro || overrideAdminVigente || enterpriseLegado;
 
     const atualizacao = {
       trialStatus: 'expirado',
@@ -1252,6 +1253,8 @@ async function executarExpirarAvaliacoesComerciais(firestoreDb, agora = new Date
     if (!manterOperacao) {
       atualizacao.maxMesas = 0;
       bloqueadas++;
+    } else if (patrocinioConcedePro && !assinaturaProVigente && !overrideAdminVigente) {
+      atualizacao.maxMesas = Math.max(20, Number(restData.maxMesas) || 0);
     }
     batch.update(doc.ref, atualizacao);
     writesInBatch++;
