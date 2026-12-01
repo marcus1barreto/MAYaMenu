@@ -338,7 +338,7 @@ export async function ativarLicencaEInstanciaAtomica(params: {
 }): Promise<Restaurante> {
   const codigoFormatado = params.codigo.trim().toUpperCase();
   if (!codigoFormatado) throw new Error("Código de ativação obrigatório.");
-  const isTrialAuto = codigoFormatado === "TRIAL_30D";
+  const isTrialAuto = codigoFormatado === "TRIAL_30D" || codigoFormatado === "FREE_AUTO";
   const ativarFn = httpsCallable(functions, "ativarInstanciaBackend");
   const resposta = await ativarFn({
     ...(isTrialAuto ? { modoAutoCadastroTrial: true } : { codigo: codigoFormatado }),
