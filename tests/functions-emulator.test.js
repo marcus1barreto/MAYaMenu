@@ -79,6 +79,65 @@ async function main() {
     assert.throws(() => validarLimite({ licenca: { limites: { maxMesas: 0 } } }, 1), /limite de mesas da licença ausente/i);
   });
 
+  await runTest("Comercial: assinatura exige estado ativo e validade consistente", async () => {
+    const validarAssinatura = _internal.assinaturaComercialVigente;
+    const futuro = new Date(Date.now() + 86400000).toISOString();
+
+    assert.strictEqual(validarAssinatura({
+      status: "ativa",
+      planoId: "pro_mensal_2026",
+      dataExpiracao: futuro,
+    }), true, "compatibilidade com assinatura ativa sem campo ativa");
+
+    assert.strictEqual(validarAssinatura({
+      status: "ativa",
+      ativa: true,
+      planoId: "plan_b2b_patrocinado_v1",
+      dataExpiracao: futuro,
+    }), true, "assinatura B2B renovada");
+
+    assert.strictEqual(validarAssinatura({
+      status: "ativa",
+      planoId: "plan_b2b_patrocinado_v1",
+      dataExpiracao: futuro,
+    }), true, "ativação B2B inicial sem campo ativa");
+
+    assert.strictEqual(validarAssinatura({
+      status: "pending",
+      planoId: "pro_mensal_2026",
+      dataExpiracao: futuro,
+    }), false);
+
+    assert.strictEqual(validarAssinatura({
+      planoId: "pro_mensal_2026",
+      dataExpiracao: futuro,
+    }), false, "status ausente não concede direitos");
+
+    assert.strictEqual(validarAssinatura({
+      status: "ativa",
+      ativa: false,
+      planoId: "pro_mensal_2026",
+      dataExpiracao: futuro,
+    }), false);
+
+    assert.strictEqual(validarAssinatura({
+      status: "ativa",
+      planoId: "pro_mensal_2026",
+      dataExpiracao: "data-invalida",
+    }), false);
+
+    assert.strictEqual(validarAssinatura({
+      status: "ativa",
+      planoId: "pro_mensal_2026",
+      dataExpiracao: new Date(Date.now() - 1000).toISOString(),
+    }), false);
+
+    assert.strictEqual(validarAssinatura({
+      status: "ativa",
+      planoId: "pro_mensal_2026",
+    }), true, "ausência de vencimento permanece compatível");
+  });
+
   await runTest("Comercial: novo cadastro recebe avaliação Pro de 30 dias pelo backend", async () => {
     const ownerUid = "trial_owner_" + Date.now();
     const slug = "trial-auto-" + Date.now();
@@ -150,6 +209,106 @@ async function main() {
     assert.strictEqual(free.maxMesas, 5, "concessão Free legada permanece intacta");
   });
 
+  await runTest("Comercial: job de expiração bloqueia assinatura pending, data inválida e vencida, e preserva Enterprise/override Pro", async () => {
+    const agora = new Date();
+    const passado = new Date(agora.getTime() - 60000).toISOString();
+    const futuro = new Date(agora.getTime() + 86400000).toISOString();
+    const ids = {
+      pending: "trial_job_pending_sig",
+      dataInvalida: "trial_job_invalid_date_sig",
+      vencida: "trial_job_expired_sig",
+      enterprise: "trial_job_legacy_enterprise",
+      overridePro: "trial_job_override_pro",
+      proVigente: "trial_job_active_pro_v2",
+      sponsor: "trial_job_active_sponsor_v2",
+    };
+
+    await db.doc("restaurantes/" + ids.pending).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialStatus: "ativo",
+      trialFimEm: passado,
+      assinatura: { status: "pending", planoId: "pro_mensal_2026", dataExpiracao: futuro },
+    });
+    await db.doc("restaurantes/" + ids.dataInvalida).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialStatus: "ativo",
+      trialFimEm: passado,
+      assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: "data-invalida" },
+    });
+    await db.doc("restaurantes/" + ids.vencida).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialStatus: "ativo",
+      trialFimEm: passado,
+      assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: passado },
+    });
+    await db.doc("restaurantes/" + ids.enterprise).set({
+      plano: "enterprise",
+      maxMesas: 999,
+      trialStatus: "ativo",
+      trialFimEm: passado,
+    });
+    await db.doc("restaurantes/" + ids.overridePro).set({
+      plano: "pro",
+      planoAdminOverride: "pro",
+      maxMesas: 20,
+      trialStatus: "ativo",
+      trialFimEm: passado,
+    });
+    await db.doc("restaurantes/" + ids.proVigente).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialStatus: "ativo",
+      trialFimEm: passado,
+      assinatura: { status: "ativa", ativa: true, planoId: "pro_mensal_2026", dataExpiracao: futuro },
+    });
+    await db.doc("restaurantes/" + ids.sponsor).set({
+      plano: "essencial",
+      maxMesas: 0,
+      trialStatus: "ativo",
+      trialFimEm: passado,
+      patrocinio: { ativo: true, dataExpiracao: futuro },
+    });
+
+    const resultado = await _internal.executarExpirarAvaliacoesComerciais(db, agora);
+    assert.strictEqual(resultado.expiradas, 7);
+    assert.strictEqual(resultado.bloqueadas, 3);
+
+    for (const id of [ids.pending, ids.dataInvalida, ids.vencida]) {
+      const snap = (await db.doc("restaurantes/" + id).get()).data();
+      assert.strictEqual(snap.trialStatus, "expirado", `trialStatus expirado para ${id}`);
+      assert.strictEqual(snap.trialExpiradoEm, agora.toISOString(), `trialExpiradoEm preenchido para ${id}`);
+      assert.ok(snap.atualizadoEm, `atualizadoEm preenchido para ${id}`);
+      assert.strictEqual(snap.maxMesas, 0, `maxMesas zerado para ${id}`);
+    }
+
+    const enterprise = (await db.doc("restaurantes/" + ids.enterprise).get()).data();
+    assert.strictEqual(enterprise.trialStatus, "expirado");
+    assert.strictEqual(enterprise.trialExpiradoEm, agora.toISOString());
+    assert.ok(enterprise.atualizadoEm);
+    assert.strictEqual(enterprise.maxMesas, 999, "Enterprise legado preserva capacidade");
+
+    const overridePro = (await db.doc("restaurantes/" + ids.overridePro).get()).data();
+    assert.strictEqual(overridePro.trialStatus, "expirado");
+    assert.strictEqual(overridePro.trialExpiradoEm, agora.toISOString());
+    assert.ok(overridePro.atualizadoEm);
+    assert.strictEqual(overridePro.maxMesas, 20, "override administrativo pro preserva capacidade");
+
+    const proVigente = (await db.doc("restaurantes/" + ids.proVigente).get()).data();
+    assert.strictEqual(proVigente.trialStatus, "expirado");
+    assert.strictEqual(proVigente.trialExpiradoEm, agora.toISOString());
+    assert.ok(proVigente.atualizadoEm);
+    assert.strictEqual(proVigente.maxMesas, 20, "assinatura Pro vigente preserva capacidade");
+
+    const sponsor = (await db.doc("restaurantes/" + ids.sponsor).get()).data();
+    assert.strictEqual(sponsor.trialStatus, "expirado");
+    assert.strictEqual(sponsor.trialExpiradoEm, agora.toISOString());
+    assert.ok(sponsor.atualizadoEm);
+    assert.strictEqual(sponsor.maxMesas, 20, "patrocínio ativo preserva/restaura capacidade Pro");
+  });
+
   await runTest("Comercial: mesa gravada diretamente é removida após expiração do trial", async () => {
     const restId = "trial_direct_table_expired";
     const mesaRef = db.doc("restaurantes/" + restId + "/mesas/21");
@@ -218,6 +377,33 @@ async function main() {
     };
     assert.throws(() => validarLimite(expirado, 1), /assinatura pré-paga expirou/i);
     assert.throws(() => validarAcesso(expirado), /assinatura pré-paga expirou/i);
+
+    const pendente = {
+      plano: "pro",
+      maxMesas: 20,
+      assinatura: {
+        status: "pending",
+        planoId: "pro_mensal_2026",
+        dataExpiracao: new Date(Date.now() + 86400000).toISOString(),
+      },
+    };
+
+    assert.throws(() => validarLimite(pendente, 1), /assinatura pré-paga expirou/i);
+    assert.throws(() => validarAcesso(pendente), /assinatura pré-paga expirou/i);
+
+    const dataInvalida = {
+      plano: "pro",
+      maxMesas: 20,
+      assinatura: {
+        status: "ativa",
+        planoId: "pro_mensal_2026",
+        dataExpiracao: "data-invalida",
+      },
+    };
+
+    assert.throws(() => validarLimite(dataInvalida, 1), /assinatura pré-paga expirou/i);
+    assert.throws(() => validarAcesso(dataInvalida), /assinatura pré-paga expirou/i);
+
     const expiradoComPatrocinio = {
       ...expirado,
       patrocinio: { ativo: true, dataExpiracao: new Date(Date.now() + 86400000).toISOString() },

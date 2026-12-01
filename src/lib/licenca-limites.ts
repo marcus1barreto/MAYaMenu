@@ -19,18 +19,41 @@ type RestauranteComLicenca = Pick<
 >;
 
 export type StatusPlanoComercial = "trial" | "trial_expired" | "essencial" | "pro" | "legacy";
+
+export function assinaturaComercialVigente(
+ assinatura?: (Restaurante["assinatura"] & { ativa?: boolean }) | null,
+ agoraMs = Date.now()
+): boolean {
+ if (!assinatura || typeof assinatura !== "object") return false;
+
+ const planoId = String(assinatura.planoId || "").trim();
+ const status = String(assinatura.status || "").trim().toLowerCase();
+
+ if (!planoId || status !== "ativa" || assinatura.ativa === false) {
+  return false;
+ }
+
+ const dataExpiracao = assinatura.dataExpiracao;
+
+ // Ausência de vencimento continua permitida por compatibilidade.
+ if (dataExpiracao === undefined || dataExpiracao === null) {
+  return true;
+ }
+
+ // Data informada precisa ser válida e futura.
+ const fimAssinatura = parseDateToMillis(dataExpiracao);
+ return fimAssinatura !== null && fimAssinatura > agoraMs;
+}
+
 export function getStatusPlanoComercial(restaurante?: RestauranteComLicenca | null, agoraMs = Date.now()): StatusPlanoComercial {
  const override = restaurante?.planoAdminOverride;
  if (override === "essencial") return "essencial";
  if (override === "pro" || override === "enterprise") return "pro";
  if (override === "free") return "legacy";
- const planoId=restaurante?.assinatura?.planoId?.toLowerCase()||"";
- const statusAssinatura=String(restaurante?.assinatura?.status||"").toLowerCase();
- const assinaturaAtiva=Boolean(planoId)&&!["cancelada","suspensa","cancelled","suspended","expirada","expired"].includes(statusAssinatura);
- const fimAssinatura=parseDateToMillis(restaurante?.assinatura?.dataExpiracao);
- const assinaturaVigente=assinaturaAtiva&&(fimAssinatura===null||fimAssinatura>agoraMs);
- const assinaturaProVigente=assinaturaVigente&&(planoId.includes("pro")||planoId.includes("patrocinado")||planoId.includes("enterprise"));
- if(assinaturaProVigente)return "pro";
+ const planoId = String(restaurante?.assinatura?.planoId || "").trim().toLowerCase();
+ const assinaturaVigente = assinaturaComercialVigente(restaurante?.assinatura, agoraMs);
+ const assinaturaProVigente = assinaturaVigente && (planoId.includes("pro") || planoId.includes("patrocinado") || planoId.includes("enterprise"));
+ if (assinaturaProVigente) return "pro";
  const fimPatrocinio=parseDateToMillis(restaurante?.patrocinio?.dataExpiracao);
  const patrocinioVigente=restaurante?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs);
  if(patrocinioVigente)return "pro";
@@ -66,10 +89,9 @@ export function getLimitesLicenca(restaurante?: RestauranteComLicenca | null): L
  const padrao=LIMITES_POR_PLANO[getPlanoRestaurante(restaurante)];
  if(override){const l=LIMITES_POR_PLANO[override];return {maxMesas:l.maxMesas,maxPratos:l.maxPratos,maxItensMenu:l.maxItensMenu,modulosPermitidos:l.modulosPermitidos};}
  if(status==="trial_expired"||status==="essencial")return {maxMesas:0,maxPratos:9999,maxItensMenu:9999,modulosPermitidos:["cardapio"]};
- const planoId=restaurante?.assinatura?.planoId?.toLowerCase()||"";
- const statusAssinatura=String(restaurante?.assinatura?.status||"").toLowerCase();
- const fimAssinatura=parseDateToMillis(restaurante?.assinatura?.dataExpiracao);
- const assinaturaProVigente=Boolean(planoId)&&(planoId.includes("pro")||planoId.includes("enterprise")||planoId.includes("patrocinado"))&&!["cancelada","suspensa","cancelled","suspended","expirada","expired"].includes(statusAssinatura)&&(fimAssinatura===null||fimAssinatura>Date.now());
+ const planoId = String(restaurante?.assinatura?.planoId || "").trim().toLowerCase();
+ const assinaturaVigente = assinaturaComercialVigente(restaurante?.assinatura);
+ const assinaturaProVigente = assinaturaVigente && (planoId.includes("pro") || planoId.includes("enterprise") || planoId.includes("patrocinado"));
  const fimPatrocinio=parseDateToMillis(restaurante?.patrocinio?.dataExpiracao);
  const patrocinioVigente=restaurante?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>Date.now());
  const maxMesasPersistido=restaurante?.assinatura?.limites?.maxMesas??restaurante?.licenca?.limites?.maxMesas??restaurante?.maxMesas??padrao.maxMesas;

@@ -1238,11 +1238,7 @@ async function executarExpirarAvaliacoesComerciais(firestoreDb, agora = new Date
 
     const assinatura = restData.assinatura || {};
     const planoId = String(assinatura.planoId || '').toLowerCase();
-    const statusAssinatura = String(assinatura.status || '').toLowerCase();
-    const fimAssinatura = millisDataAtivacao(assinatura.dataExpiracao);
-    const assinaturaVigente = Boolean(planoId) &&
-      !['cancelada', 'suspensa', 'cancelled', 'suspended', 'expirada', 'expired'].includes(statusAssinatura) &&
-      (fimAssinatura === null || fimAssinatura > agoraMs);
+    const assinaturaVigente = assinaturaComercialVigente(assinatura, agoraMs);
     const assinaturaProVigente = assinaturaVigente &&
       (planoId.includes('pro') || planoId.includes('enterprise') || planoId.includes('patrocinado'));
 
@@ -1282,9 +1278,7 @@ async function executarExpirarAvaliacoesComerciais(firestoreDb, agora = new Date
 function validarAcessoOperacionalPlano(restData) {
   const agoraMs = Date.now();
   const assinatura = restData?.assinatura || {};
-  const fimAssinatura = millisDataAtivacao(assinatura.dataExpiracao);
-  const statusAssinatura = String(assinatura.status || '').toLowerCase();
-  const assinaturaVigente = Boolean(assinatura.planoId) && !['cancelada', 'suspensa', 'cancelled', 'suspended', 'expirada', 'expired'].includes(statusAssinatura) && (fimAssinatura === null || fimAssinatura > agoraMs);
+  const assinaturaVigente = assinaturaComercialVigente(assinatura, agoraMs);
   const planoOverride = restData?.planoAdminOverride;
   const planoId = String(assinatura.planoId || '').toLowerCase();
   const assinaturaProVigente = assinaturaVigente && (planoId.includes('pro') || planoId.includes('enterprise') || planoId.includes('patrocinado'));
@@ -1365,9 +1359,7 @@ function normalizarMesaIdentificador(mesa) {
 
 function validarLimiteMesaLicenciado(restData, numeroMesa) {
   const agoraMs=Date.now(), assinatura=restData?.assinatura||{}, planoId=String(assinatura.planoId||'').toLowerCase();
-  const fimAssinatura=millisDataAtivacao(assinatura.dataExpiracao);
-  const statusAssinatura=String(assinatura.status||'').toLowerCase();
-  const assinaturaVigente=Boolean(assinatura.planoId)&&!['cancelada','suspensa','cancelled','suspended','expirada','expired'].includes(statusAssinatura)&&(fimAssinatura===null||fimAssinatura>agoraMs);
+  const assinaturaVigente = assinaturaComercialVigente(assinatura, agoraMs);
   const fimPatrocinio=millisDataAtivacao(restData?.patrocinio?.dataExpiracao);
   const patrocinioVigente=restData?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs);
   const fimTrial=millisDataAtivacao(restData?.trialFimEm), trialRegistrado=restData?.trialFimEm!==undefined&&restData?.trialFimEm!==null;
@@ -3002,6 +2994,29 @@ function millisDataAtivacao(valor) {
   if (valor instanceof Date) return valor.getTime();
   const ms = Date.parse(String(valor));
   return Number.isFinite(ms) ? ms : null;
+}
+
+function assinaturaComercialVigente(assinatura, agoraMs = Date.now()) {
+  if (!assinatura || typeof assinatura !== 'object') return false;
+
+  const planoId = String(assinatura.planoId || '').trim();
+  const status = String(assinatura.status || '').trim().toLowerCase();
+
+  if (!planoId || status !== 'ativa' || assinatura.ativa === false) {
+    return false;
+  }
+
+  const dataExpiracao = assinatura.dataExpiracao;
+
+  // Ausência de vencimento continua permitida por compatibilidade.
+  if (dataExpiracao === undefined || dataExpiracao === null) {
+    return true;
+  }
+
+  // Data informada precisa ser válida e futura.
+  const fimAssinatura = millisDataAtivacao(dataExpiracao);
+
+  return fimAssinatura !== null && fimAssinatura > agoraMs;
 }
 
 function validarDisponibilidadeAtivacao(dados, codigo) {
@@ -5346,6 +5361,7 @@ exports.expirarAvaliacoesComerciais = onSchedule({
 
 exports._internal = {
   normalizarMesaIdentificador,
+  assinaturaComercialVigente,
   validarLimiteMesaLicenciado,
   validarAcessoOperacionalPlano,
   executarExpirarAvaliacoesComerciais,

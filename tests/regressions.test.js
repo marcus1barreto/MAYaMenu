@@ -952,10 +952,10 @@ async function main() {
       if (spec === "@/lib/licenca-service") {
         return {
           LIMITES_POR_PLANO: {
-            free: { maxPratos: 15, maxMesas: 5 },
-            essencial: { maxPratos: 999, maxMesas: 0, maxItensMenu: 999, modulosPermitidos: ["cardapio"] },
-            pro: { maxPratos: 60, maxMesas: 30, maxItensMenu: 60 },
-            enterprise: { maxPratos: 999, maxMesas: 999, maxItensMenu: 999 },
+            free: { maxPratos: 9999, maxItensMenu: 9999, maxMesas: 5 },
+            essencial: { maxPratos: 9999, maxItensMenu: 9999, maxMesas: 0, modulosPermitidos: ["cardapio"] },
+            pro: { maxPratos: 9999, maxItensMenu: 9999, maxMesas: 20 },
+            enterprise: { maxPratos: 9999, maxItensMenu: 9999, maxMesas: 999 },
           },
         };
       }
@@ -1006,6 +1006,129 @@ async function main() {
       }),
       "enterprise"
     );
+
+    const { assinaturaComercialVigente, getStatusPlanoComercial, getLimitesLicenca } = mod.exports;
+    const futuro = new Date(Date.now() + 86400000).toISOString();
+    const passado = new Date(Date.now() - 1000).toISOString();
+
+    assert.strictEqual(
+      assinaturaComercialVigente({ status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: futuro }),
+      true
+    );
+    assert.strictEqual(
+      assinaturaComercialVigente({ status: "ativa", planoId: "plan_b2b_patrocinado_v1" }),
+      true
+    );
+    assert.strictEqual(
+      assinaturaComercialVigente({ status: "pending", planoId: "pro_mensal_2026", dataExpiracao: futuro }),
+      false
+    );
+    assert.strictEqual(
+      assinaturaComercialVigente({ planoId: "pro_mensal_2026", dataExpiracao: futuro }),
+      false
+    );
+    assert.strictEqual(
+      assinaturaComercialVigente({ status: "ativa", ativa: false, planoId: "pro_mensal_2026", dataExpiracao: futuro }),
+      false
+    );
+    assert.strictEqual(
+      assinaturaComercialVigente({ status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: "data-invalida" }),
+      false
+    );
+    assert.strictEqual(
+      assinaturaComercialVigente({ status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: passado }),
+      false
+    );
+
+    // Status e limites rejeitam assinatura pending, ativa:false, data inválida ou vencida
+    for (const assinaturaInvalida of [
+      { status: "pending", planoId: "pro_mensal_2026", dataExpiracao: futuro },
+      { planoId: "pro_mensal_2026", dataExpiracao: futuro },
+      { status: "ativa", ativa: false, planoId: "pro_mensal_2026", dataExpiracao: futuro },
+      { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: "data-invalida" },
+      { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: passado },
+    ]) {
+      const rest = { plano: "pro", maxMesas: 20, assinatura: assinaturaInvalida };
+      assert.strictEqual(getStatusPlanoComercial(rest), "trial_expired");
+      assert.strictEqual(getLimitesLicenca(rest).maxMesas, 0);
+    }
+
+    // Exceções legítimas preservadas mesmo com assinatura inválida/pendente
+    assert.strictEqual(
+      getStatusPlanoComercial({
+        plano: "pro",
+        maxMesas: 20,
+        assinatura: { status: "pending", planoId: "pro_mensal_2026", dataExpiracao: futuro },
+        patrocinio: { ativo: true, dataExpiracao: futuro },
+      }),
+      "pro"
+    );
+    assert.strictEqual(
+      getStatusPlanoComercial({
+        plano: "pro",
+        planoAdminOverride: "pro",
+        maxMesas: 20,
+        assinatura: { status: "pending", planoId: "pro_mensal_2026", dataExpiracao: futuro },
+      }),
+      "pro"
+    );
+    assert.strictEqual(getPlanoRestaurante({ plano: "enterprise", maxMesas: 999 }), "enterprise");
+    assert.strictEqual(getPlanoRestaurante({ plano: "free", maxMesas: 5 }), "free");
+
+    // Cobertura explícita de status e limites para legados, overrides e patrocínio ativo
+    const enterpriseLegado = { plano: "enterprise" };
+    assert.strictEqual(getStatusPlanoComercial(enterpriseLegado), "pro");
+    assert.deepStrictEqual(getLimitesLicenca(enterpriseLegado), {
+      maxMesas: 999,
+      maxPratos: 9999,
+      maxItensMenu: 9999,
+      modulosPermitidos: undefined,
+    });
+
+    const freeLegado = { plano: "free" };
+    assert.strictEqual(getStatusPlanoComercial(freeLegado), "legacy");
+    assert.deepStrictEqual(getLimitesLicenca(freeLegado), {
+      maxMesas: 5,
+      maxPratos: 9999,
+      maxItensMenu: 9999,
+      modulosPermitidos: undefined,
+    });
+
+    const overrideFree = { plano: "pro", maxMesas: 20, planoAdminOverride: "free" };
+    assert.strictEqual(getStatusPlanoComercial(overrideFree), "legacy");
+    assert.deepStrictEqual(getLimitesLicenca(overrideFree), {
+      maxMesas: 5,
+      maxPratos: 9999,
+      maxItensMenu: 9999,
+      modulosPermitidos: undefined,
+    });
+
+    const overridePro = { plano: "free", maxMesas: 5, planoAdminOverride: "pro" };
+    assert.strictEqual(getStatusPlanoComercial(overridePro), "pro");
+    assert.deepStrictEqual(getLimitesLicenca(overridePro), {
+      maxMesas: 20,
+      maxPratos: 9999,
+      maxItensMenu: 9999,
+      modulosPermitidos: undefined,
+    });
+
+    const overrideEssencial = { plano: "pro", maxMesas: 20, planoAdminOverride: "essencial" };
+    assert.strictEqual(getStatusPlanoComercial(overrideEssencial), "essencial");
+    assert.deepStrictEqual(getLimitesLicenca(overrideEssencial), {
+      maxMesas: 0,
+      maxPratos: 9999,
+      maxItensMenu: 9999,
+      modulosPermitidos: ["cardapio"],
+    });
+
+    const patrocinadoComPending = {
+      plano: "essencial",
+      maxMesas: 0,
+      assinatura: { status: "pending", planoId: "pro_mensal_2026", dataExpiracao: futuro },
+      patrocinio: { ativo: true, dataExpiracao: futuro },
+    };
+    assert.strictEqual(getStatusPlanoComercial(patrocinadoComPending), "pro");
+    assert.strictEqual(getLimitesLicenca(patrocinadoComPending).maxMesas, 20);
   });
 
   await runTest("Onda 2 (P1-09, P1-14, P1-15): reabertura limpa pedidos legados, cancelamento recalcula subtotal e fechamento grava ledger atômico", async () => {
