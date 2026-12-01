@@ -8,9 +8,9 @@ palavrasChave: plano, essencial, pro, avaliação, trial, preço, valor, mercado
 # Planos, Cobrança, Pix e Vouchers de Patrocínio
 
 ## Planos e Modelo Comercial
-- **Avaliação Pro:** todo novo estabelecimento recebe 30 dias de acesso aos recursos Pro, sem cobrança e sem compromisso.
-- **Essencial — R$ 39,90/mês:** cardápio digital PWA e catálogo online. Não inclui mesas, comandas, pedidos, cozinha ou operação de garçom.
-- **Pro — R$ 119,90/mês:** operação completa do restaurante com até 20 mesas, pedidos, comandas, cozinha/KDS, equipe, garçom e relatórios.
+- **Avaliação Pro:** todo novo estabelecimento recebe 30 dias de acesso aos recursos Pro, sem fidelidade ou multa, sem cobrança automática.
+- **Essencial — R$ 39,90/mês:** cardápio digital PWA com QR Code, link direto para WhatsApp, categorias e itens ilimitados, identidade visual da casa e suporte padrão. Não inclui mesas, comandas, pedidos, cozinha ou operação de garçom.
+- **Pro — R$ 119,90/mês:** tudo do Essencial, mais operação completa com até 20 mesas, salão, terminal do garçom, KDS em tempo real, fechamento com Pix dinâmico, impressão térmica USB, relatórios e elegibilidade ao ecossistema de patrocínio B2B.
 - Ao fim dos 30 dias, o titular deve escolher e contratar Essencial ou Pro. Não há cobrança automática nem conversão automática para Essencial; os recursos operacionais ficam bloqueados até a contratação.
 - A tarifa mensal é flexível e pré-paga, sem renovação automática. Pagamentos são processados via **Mercado Pago** (Pix ou cartão).
 - Concessões Free antigas permanecem válidas conforme os termos originais; não são oferecidas como plano gratuito permanente para novos cadastros.
