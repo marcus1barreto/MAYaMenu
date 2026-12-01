@@ -61,7 +61,7 @@ const FAQS_SUPERADMIN: SuperAdminFaq[] = [
   },
   {
     categoria: "planos",
-    pergunta: "O que ocorre quando um restaurante no Plano Gratuito atinge o limite de 5 mesas?",
+    pergunta: "Quais são os planos atuais e o que acontece ao fim da avaliação gratuita?",
     resposta:
       "O Essencial custa R$ 39,90/mês e oferece somente cardápio digital PWA e catálogo, sem mesas, comandas ou pedidos. O Pro custa R$ 119,90/mês e inclui operação completa com até 20 mesas. Novos cadastros recebem 30 dias de avaliação Pro; ao final, precisam escolher expressamente um plano. Não há cobrança ou conversão automática. Concessões Free antigas permanecem identificadas como legado.",
   },
@@ -365,6 +365,14 @@ export function SuperAdminHelpView() {
                 <td className="p-4 text-neutral-500 font-bold">Não</td>
                 <td className="p-4 text-neutral-500 font-bold">Não</td>
                 <td className="p-4 text-neutral-600">Cardápio digital e catálogo online</td>
+              </tr>
+              <tr className="hover:bg-neutral-50/60">
+                <td className="p-4 font-bold text-neutral-900 flex items-center gap-2"><Badge variant="outline" className="border-neutral-300 bg-neutral-100 text-neutral-700 font-bold">FREE LEGADO</Badge></td>
+                <td className="p-4 font-semibold tabular-nums">Sem limite</td>
+                <td className="p-4 font-semibold tabular-nums">Até 5 mesas</td>
+                <td className="p-4 text-neutral-500 font-bold">Conforme concessão</td>
+                <td className="p-4 text-neutral-500 font-bold">Conforme concessão</td>
+                <td className="p-4 text-neutral-600">Somente concessões antigas expressamente concedidas</td>
               </tr>
               <tr className="hover:bg-neutral-50/60">
                 <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">
