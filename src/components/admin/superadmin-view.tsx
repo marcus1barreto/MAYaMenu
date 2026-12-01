@@ -134,7 +134,7 @@ export function SuperAdminView() {
   >([]);
   const [abaAtiva, setAbaAtiva] = useState<"restaurantes" | "ativas" | "vencidas" | "arquivo_morto" | "patrocinadores" | "chamados" | "diagnostico">("restaurantes");
   const [filtro, setFiltro] = useState<string>("");
-  const [planoSelecionado, setPlanoSelecionado] = useState<PlanoTipo>("free");
+  const [planoSelecionado, setPlanoSelecionado] = useState<PlanoTipo>("essencial");
   const [responsavel, setResponsavel] = useState("");
   const [notas, setNotas] = useState("");
   const [validadeHoras, setValidadeHoras] = useState<string>("48");
@@ -1271,8 +1271,8 @@ export function SuperAdminView() {
                     <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Plano & Camada de Concessão
                     </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(["free", "pro", "enterprise"] as PlanoTipo[]).map((p) => {
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {(["free", "essencial", "pro", "enterprise"] as PlanoTipo[]).map((p) => {
                         const ativo = planoSelecionado === p;
                         return (
                           <button
@@ -1284,7 +1284,7 @@ export function SuperAdminView() {
                               : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
                               }`}
                           >
-                            {p}
+                            {p === "free" ? "Free legado" : p}
                           </button>
                         );
                       })}
@@ -1312,7 +1312,7 @@ export function SuperAdminView() {
                         onClick={() => aplicarPreset("free", "48")}
                         className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted hover:bg-muted/80 text-foreground border border-border transition-colors"
                       >
-                        Free 48h
+                        Free legado 48h
                       </button>
                       <button
                         type="button"

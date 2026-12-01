@@ -78,7 +78,7 @@ const ARTIGOS_FALLBACK: ArtigoHelp[] = [
     modulos: ["cardapioDigital", "pedidosMesaKds", "importadorIa"],
     palavrasChave: ["free", "pro", "cardapio", "ia", "pix", "kds", "pin", "voucher"],
     conteudo:
-      "# MAYaMenu\n- Plano Free: até 5 mesas grátis, cardápio digital, KDS, receitas da equipe e Pix direto sem taxa.\n- Mesas adicionais: R$ 8,00/mesa/mês.\n- Importador de Cardápio com IA em /admin/gerencial aceita fotos (JPG, PNG, WEBP) ou PDF até 8 MB com revisão humana obrigatória.\n- Impressoras térmicas USB 58mm/80mm ESC/POS via Chrome/Edge.\n- Para demandas comerciais, cobrança ou suporte humano, abra um ticket por e-mail em Falar com Especialista.",
+      "# MAYaMenu\n- Free Trial: 30 dias grátis com acesso completo a todos os recursos Pro, sem fidelidade ou multa.\n- Plano Essencial: R$ 39,90/mês — cardápio digital PWA com QR Code, link para WhatsApp, categorias e itens ilimitados, identidade visual e suporte padrão.\n- Plano Pro: R$ 119,90/mês — inclui o Essencial, gestão de salão e mesas, terminal do garçom, KDS em tempo real, Pix dinâmico, impressão térmica USB e elegibilidade ao patrocínio B2B.\n- Free permanece apenas para concessões explícitas e contas legadas.\n- Tarifa Flexível: condições específicas devem ser consultadas com a equipe comercial.\n- Importador de Cardápio com IA em /admin/gerencial aceita fotos (JPG, PNG, WEBP) ou PDF até 8 MB com revisão humana obrigatória.\n- Impressoras térmicas USB 58mm/80mm ESC/POS via Chrome/Edge.\n- Para demandas comerciais, cobrança ou suporte humano, abra um ticket por e-mail em Falar com Especialista.",
   },
 ];
 
