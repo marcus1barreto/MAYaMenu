@@ -4386,8 +4386,9 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
   const existenteAntes = await restRef.get();
   if (existenteAntes.exists) {
     const atual = existenteAntes.data() || {};
-    if (atual.ownerId === authUid && atual.licenca?.id === codigo) {
-      return { ...atual, id: existenteAntes.id, _tipoAtivacao: atual.patrocinio?.ativo ? 'patrocinio' : 'licenca', idempotente: true };
+    const trialJaCriado = modoAutoCadastroTrial && String(atual.licenca?.id || '').startsWith('TRIAL-') && !!atual.trialFimEm;
+    if (atual.ownerId === authUid && (atual.licenca?.id === codigo || trialJaCriado)) {
+      return { ...atual, id: existenteAntes.id, _tipoAtivacao: trialJaCriado ? 'trial' : (atual.patrocinio?.ativo ? 'patrocinio' : 'licenca'), idempotente: true };
     }
     throw new functions.https.HttpsError('already-exists', 'Este usuário já possui um estabelecimento cadastrado.');
   }
@@ -4424,8 +4425,9 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
     ]);
     if (restSnap.exists) {
       const atual = restSnap.data() || {};
-      if (atual.ownerId === authUid && atual.licenca?.id === codigo) {
-        resultado = { ...atual, id: restSnap.id, _tipoAtivacao: atual.patrocinio?.ativo ? 'patrocinio' : 'licenca', idempotente: true };
+      const trialJaCriado = modoAutoCadastroTrial && String(atual.licenca?.id || '').startsWith('TRIAL-') && !!atual.trialFimEm;
+      if (atual.ownerId === authUid && (atual.licenca?.id === codigo || trialJaCriado)) {
+        resultado = { ...atual, id: restSnap.id, _tipoAtivacao: trialJaCriado ? 'trial' : (atual.patrocinio?.ativo ? 'patrocinio' : 'licenca'), idempotente: true };
         return;
       }
       throw new functions.https.HttpsError('already-exists', 'Este usuário já possui um estabelecimento cadastrado.');
