@@ -147,7 +147,7 @@ export function AdminDashboard({
   const [modalConfigAberto, setModalConfigAberto] = useState(false);
   const [modalProAberto, setModalProAberto] = useState(false);
   const [planoCheckoutSelecionado, setPlanoCheckoutSelecionado] = useState<"essencial_mensal_2026" | "pro_mensal_2026">("essencial_mensal_2026");
-  const [agoraPlano, setAgoraPlano] = useState(() => Date.now());
+  const [agoraPlano, setAgoraPlano] = useState(0);
   const [iniciandoCheckout, setIniciandoCheckout] = useState(false);
   const [avisoCheckout, setAvisoCheckout] = useState<{ tipo: "sucesso" | "erro" | "info"; msg: string } | null>(null);
   const [itensCardapio, setItensCardapio] = useState<MenuItem[]>([]);
@@ -417,6 +417,7 @@ export function AdminDashboard({
   const moduloGarcomAtivo = moduloAtivo("mod.garcom_salao") && planoComOperacao;
   const moduloAnalyticsAtivo = moduloAtivo("mod.analytics_historico") && (statusPlanoComercial === "trial" || statusPlanoComercial === "pro");
   useEffect(() => {
+    setAgoraPlano(Date.now());
     const intervalo = window.setInterval(() => setAgoraPlano(Date.now()), 60_000);
     return () => window.clearInterval(intervalo);
   }, []);
