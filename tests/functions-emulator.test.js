@@ -79,6 +79,35 @@ async function main() {
     assert.throws(() => validarLimite({ licenca: { limites: { maxMesas: 0 } } }, 1), /limite de mesas da licença ausente/i);
   });
 
+  await runTest("Comercial: novo cadastro recebe avaliação Pro de 30 dias pelo backend", async () => {
+    const ownerUid = "trial_owner_" + Date.now();
+    const slug = "trial-auto-" + Date.now();
+    const resultado = await _internal.executarAtivarInstancia(
+      db,
+      ownerUid,
+      { email: ownerUid + "@example.test", firebase: { sign_in_provider: "password" } },
+      {
+        modoAutoCadastroTrial: true,
+        slug,
+        restauranteNome: "Restaurante em Avaliação",
+        modoOperacao: "hibrido",
+        termsAcceptedAt: new Date().toISOString(),
+        termsVersion: "1.0.0",
+      },
+      { ip: "127.0.0.1", headers: {} }
+    );
+    assert.strictEqual(resultado._tipoAtivacao, "trial");
+    assert.strictEqual(resultado.plano, "pro");
+    assert.strictEqual(resultado.maxMesas, 20);
+    assert.match(resultado.licenca.id, /^TRIAL-/);
+    const inicio = Date.parse(resultado.trialInicioEm);
+    const fim = Date.parse(resultado.trialFimEm);
+    assert.strictEqual(fim - inicio, 30 * 24 * 60 * 60 * 1000);
+    const persistido = await db.doc("restaurantes/" + ownerUid).get();
+    assert.strictEqual(persistido.data().trialFimEm, resultado.trialFimEm);
+    assert.strictEqual(persistido.data().maxMesas, 20);
+  });
+
   await runTest("Comercial: avaliação Pro concede 20 mesas por 30 dias e expira sem conversão", async () => {
     const validarLimite = _internal.validarLimiteMesaLicenciado;
     const validarAcesso = _internal.validarAcessoOperacionalPlano;
