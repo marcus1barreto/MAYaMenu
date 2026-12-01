@@ -203,7 +203,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
       // 3. Aciona a transição do Cartão de Concessão Digital
       setConcessaoEmitida({
         restauranteNome: nomeRestaurante.trim(),
-        codigoLicenca: codVoucher || "FREE",
+        codigoLicenca: codVoucher || "TRIAL-30D",
         slug: slugFinal,
         whatsapp: whatsapp.trim(),
       });
