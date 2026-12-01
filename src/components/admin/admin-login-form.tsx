@@ -512,7 +512,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             >
               <span>
                 {submetendo
-                  ? "Criando avaliação..."
+                  ? patrocinioValidado ? "Ativando acesso patrocinado..." : "Criando avaliação..."
                   : patrocinioValidado
                   ? "Ativar Meu Acesso Patrocinado Plus"
                   : "Começar avaliação gratuita por 30 dias"}
