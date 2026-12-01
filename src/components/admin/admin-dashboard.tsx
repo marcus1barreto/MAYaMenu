@@ -412,6 +412,9 @@ export function AdminDashboard({
   // Controle de Mesas do Salão (sincronizadas com Firestore conforme o limite do plano)
   const { maxMesas, maxItensMenu } = getLimitesLicenca(restaurante);
   const statusPlanoComercial = getStatusPlanoComercial(restaurante);
+  const planoComOperacao = statusPlanoComercial === "trial" || statusPlanoComercial === "pro";
+  const moduloGarcomAtivo = moduloAtivo("mod.garcom_salao") && planoComOperacao;
+  const moduloAnalyticsAtivo = moduloAtivo("mod.analytics_historico") && planoComOperacao;
   useEffect(() => {
     if (statusPlanoComercial === "essencial" || statusPlanoComercial === "trial_expired") {
       setAbaAtiva("cardapio");
@@ -1270,6 +1273,7 @@ export function AdminDashboard({
                 <span className="hidden sm:inline">Escanear Comanda</span>
               </Button>
 
+              {planoComOperacao && (
               <Link
                 href={restaurante?.id ? `/cozinha?r=${encodeURIComponent(restaurante.id)}` : "/cozinha"}
                 target="_blank"
@@ -1279,17 +1283,18 @@ export function AdminDashboard({
                 <span>KDS Cozinha</span>
                 <ExternalLink className="w-3 h-3 opacity-60" />
               </Link>
+              )}
 
               <Link
-                href={restaurante?.id ? `/garcom?r=${encodeURIComponent(restaurante.id)}` : "/garcom"}
+                href={moduloGarcomAtivo ? (restaurante?.id ? `/garcom?r=${encodeURIComponent(restaurante.id)}` : "/garcom") : "/precos"}
                 target="_blank"
                 className="relative group bg-card border border-border hover:bg-muted text-emerald-800 font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 shadow-2xs hover:border-emerald-300 transition-all"
-                title={!moduloAtivo("mod.garcom_salao") ? "Disponível na versão Pro" : "Abrir o Terminal de Pedidos e Atendimento do Garçom em nova aba"}
+                title={!moduloGarcomAtivo ? "Disponível no plano Pro" : "Abrir o Terminal de Pedidos e Atendimento do Garçom em nova aba"}
               >
                 <UtensilsCrossed className="w-4 h-4 text-emerald-700" />
                  <span>Aplicativo do Garçom</span> {/* maiusculado e em pt-BR claro */}
                  {/* substituições planeja`das: exp. KdsView, GarcomView, terminologia KDS, garçom e turnos a seguir */}
-                  {!moduloAtivo("mod.garcom_salao") && (
+                  {!moduloGarcomAtivo && (
                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-xs font-bold uppercase text-amber-900">
                      Apenas PRO
                    </span>
@@ -1475,7 +1480,8 @@ export function AdminDashboard({
 
                 <button
                   type="button"
-                  onClick={() => setAbaAtiva("analytics")}
+                  onClick={() => { if (moduloAnalyticsAtivo) setAbaAtiva("analytics"); }}
+                  disabled={!moduloAnalyticsAtivo}
                   className={`py-2 px-3.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 relative group whitespace-nowrap ${
                     abaAtiva === "analytics"
                       ? "bg-primary/10 text-primary border border-primary/25 shadow-2xs"
@@ -1489,7 +1495,7 @@ export function AdminDashboard({
                       PRO 🚀
                     </Badge>
                   </span>
-                  {!moduloAtivo("mod.analytics_historico") && getPlanoRestaurante(restaurante) === "free" && (
+                  {!moduloAnalyticsAtivo && (
                     <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 top-full mt-1 z-50 whitespace-nowrap rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white shadow-lg">
                       Disponível na versão Pro
                     </span>
