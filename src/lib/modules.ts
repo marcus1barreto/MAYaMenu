@@ -1,14 +1,13 @@
 /**
  * Registro central de módulos (Feature Flags) do MAYaMenu.
  *
- * Em modo pré-lançamento (`PRELAUNCH_MODE = true`), apenas o núcleo essencial
- * fica exposto (Free até 5 mesas, QR Code, Cozinha, Atendimento e Pix),
- * mantendo os demais módulos preservados para ativação gradual.
- *
- * Para reativar todos os módulos, defina NEXT_PUBLIC_PRELAUNCH_MODE=false.
+ * O catálogo de módulos fica ativo por padrão. A disponibilidade comercial é
+ * controlada pelo plano e validada também no backend.
+ * Para desativar módulos globalmente em uma homologação fechada, defina
+ * NEXT_PUBLIC_PRELAUNCH_MODE=true.
  */
 export const PRELAUNCH_MODE =
-  process.env.NEXT_PUBLIC_PRELAUNCH_MODE !== "false";
+  process.env.NEXT_PUBLIC_PRELAUNCH_MODE === "true";
 
 export type ModuloId =
   | "core.auth"
@@ -29,7 +28,7 @@ export const MODULOS_ATIVOS: Record<ModuloId, boolean> = {
   "core.cardapio": true,
   "core.mesas_qr": true,
   "core.cozinha": true,
-  "core.chef": true, // Módulo Chef: colaborador da cozinha (PIN/Crachá + KDS) liberado por padrão no Free
+  "core.chef": true, // O acesso efetivo é limitado pelo plano e pelas permissões do backend
   "core.atendimento": true,
   "core.pagamento_pix": true,
   "mod.garcom_salao": !PRELAUNCH_MODE,
