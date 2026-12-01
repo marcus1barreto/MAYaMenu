@@ -1302,7 +1302,7 @@ export function AdminDashboard({
 
           {modo === "gerencial" && (
             <Link
-              href={`${urlPublica}?mesa=1`}
+              href={planoComOperacao ? `${urlPublica}?mesa=1` : urlPublica}
               target="_blank"
               className="bg-card border border-border hover:bg-muted text-foreground font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 transition-colors"
               title="Visualizar o cardápio publicado para os clientes"
