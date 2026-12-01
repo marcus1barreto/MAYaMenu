@@ -1152,7 +1152,7 @@ export function AdminDashboard({
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors duration-200">
-      {/* TARJA BLACK FREEDAY EXIBIDA APENAS EM GERENCIAL E SETUP (NÃO POLUI O CAIXA/OPERAÇÃO) */}
+      {/* OFERTA DE PLANOS EXIBIDA APENAS EM GERENCIAL E SETUP */}
       {modo !== "operacao" && planoAtual !== "pro" && planoAtual !== "enterprise" && !restaurante?.patrocinio?.ativo && (
         <div className="bg-neutral-950 text-white border-b border-neutral-800 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shadow-xs z-30">
           <div className="flex items-center gap-2 mx-auto sm:mx-0 flex-wrap justify-center">

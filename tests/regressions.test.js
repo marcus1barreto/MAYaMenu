@@ -1238,6 +1238,15 @@ async function main() {
     assert.strictEqual(precos.includes("R$ 8,00"), false);
   });
 
+  await runTest("Comercial: módulos exclusivos do Pro respeitam o plano efetivo", async () => {
+    const modulos = fs.readFileSync(path.join(__dirname, "..", "src/lib/modules.ts"), "utf8");
+    assert.ok(modulos.includes('"core.chef"'));
+    assert.ok(modulos.includes('"core.atendimento"'));
+    assert.ok(modulos.includes('"mod.garcom_salao"'));
+    assert.ok(modulos.includes('plano === "pro" || plano === "enterprise"'));
+    assert.ok(modulos.includes('plano === "essencial"'));
+  });
+
   console.log("\n=================================================");
   console.log(`Relatório Final de Regressões: ${passed} Passaram | ${failed} Falharam`);
   console.log("=================================================");

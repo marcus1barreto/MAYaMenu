@@ -20,35 +20,6 @@ function GarcomPageContent() {
 
   if (carregando) {
     return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm text-center space-y-4">
-          <h1 className="text-lg font-black text-neutral-900">
-            Módulo Garçom disponível na versão PRO
-          </h1>
-          <p className="text-sm text-neutral-600">
-            O terminal dedicado para garçons faz parte do Plano Pro. No Essencial, o cardápio digital direciona o cliente para o WhatsApp.
-          </p>
-          <div className="flex gap-2 justify-center">
-            <Link
-              href="/admin"
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
-            >
-              Ir para o Admin
-            </Link>
-            <Link
-              href="/cozinha"
-              className="px-4 py-2 rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-800 text-xs font-bold"
-            >
-              Ir para a Cozinha
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (carregando) {
-    return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center text-neutral-900">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-rose-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-rose-600/20">

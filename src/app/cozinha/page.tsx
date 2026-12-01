@@ -3,6 +3,7 @@
 import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AuthProvider, useAuth } from "@/context/auth-context";
 import { KdsView } from "@/components/admin/kds-view";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
