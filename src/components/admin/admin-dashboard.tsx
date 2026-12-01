@@ -139,6 +139,12 @@ export function AdminDashboard({
   }, [modo, secaoInicial]);
 
   useEffect(() => {
+    if (statusPlanoComercial === "essencial" || statusPlanoComercial === "trial_expired") {
+      setAbaAtiva("cardapio");
+    }
+  }, [statusPlanoComercial]);
+
+  useEffect(() => {
     if (modo === "setup" && secaoInicial === "config") {
       setModalConfigAberto(true);
     }
@@ -1147,10 +1153,10 @@ export function AdminDashboard({
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col transition-colors duration-200">
-      {modo !== "operacao" && (statusPlanoComercial === "trial" || statusPlanoComercial === "trial_expired" || statusPlanoComercial === "legacy") && (
+      {(statusPlanoComercial === "trial" || statusPlanoComercial === "trial_expired" || statusPlanoComercial === "legacy" || statusPlanoComercial === "essencial") && (
         <div className="bg-neutral-950 text-white border-b border-neutral-800 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
           <span className="font-medium">{statusPlanoComercial === "trial" ? "Avaliação Pro ativa por 30 dias. Ao final, escolha Essencial ou Pro; não haverá cobrança automática." : statusPlanoComercial === "trial_expired" ? "Sua avaliação terminou. Escolha Essencial ou Pro para continuar; nenhum valor será cobrado automaticamente." : "Conheça os planos atuais do MAYaMenu."}</span>
-          <button type="button" onClick={() => setModalProAberto(true)} className="rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-white font-bold">{statusPlanoComercial === "trial" ? "Ver planos" : "Escolher plano"}</button>
+          <button type="button" onClick={() => setModalProAberto(true)} className="rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-white font-bold">{statusPlanoComercial === "trial" ? "Ver planos" : statusPlanoComercial === "essencial" ? "Conhecer o Pro" : "Escolher plano"}</button>
         </div>
       )}
 
