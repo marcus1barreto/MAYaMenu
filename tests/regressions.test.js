@@ -1236,6 +1236,15 @@ async function main() {
     assert.ok(precos.includes("R$ 119,90"));
     assert.strictEqual(landing.includes("R$ 8,00"), false);
     assert.strictEqual(precos.includes("R$ 8,00"), false);
+    const validarLimiteMesa = _internal.validarLimiteMesaLicenciado;
+    assert.strictEqual(validarLimiteMesa({
+      maxMesas: 20,
+      assinatura: { planoId: "trial_pro_30d", dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+    }, 20), 20);
+    assert.throws(() => validarLimiteMesa({
+      maxMesas: 20,
+      assinatura: { planoId: "trial_pro_30d", dataExpiracao: new Date(Date.now() - 1000).toISOString() },
+    }, 1), /limite de mesas da licença ausente/i);
   });
 
   await runTest("Comercial: módulos exclusivos do Pro respeitam o plano efetivo", async () => {
