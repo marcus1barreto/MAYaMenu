@@ -3287,11 +3287,11 @@ function adicionarMesesSemOverflow(dataBase, meses) {
 }
 
 const PLANOS_PRO_PAGAMENTO = Object.freeze({
- essencial_mensal_2026:{id:'essencial_mensal_2026',titulo:'MAYaMenu Essencial - Mensal',descricao:'Cardápio digital PWA e catálogo online.',preco:39.90,valorCentavos:3990,mesesValidade:1,plano:'essencial',maxMesas:0,modulosPermitidos:['cardapio']},
- pro_mensal_2026:{id:'pro_mensal_2026',titulo:'MAYaMenu Pro - Mensal',descricao:'Operação completa do restaurante.',preco:119.90,valorCentavos:11990,mesesValidade:1,plano:'pro',maxMesas:20,modulosPermitidos:['cardapio','mesas','kds','garcom','analytics','historico']},
+ essencial_mensal_2026:{id:'essencial_mensal_2026',titulo:'MAYaMenu Essencial - Mensal',descricao:'Cardápio digital PWA e catálogo online.',preco:39.90,valorCentavos:3990,mesesValidade:1,periodicidade:'mensal',plano:'essencial',maxMesas:0,modulosPermitidos:['cardapio']},
+ pro_mensal_2026:{id:'pro_mensal_2026',titulo:'MAYaMenu Pro - Mensal',descricao:'Operação completa do restaurante.',preco:119.90,valorCentavos:11990,mesesValidade:1,periodicidade:'mensal',plano:'pro',maxMesas:20,modulosPermitidos:['cardapio','mesas','kds','garcom','analytics','historico']},
  // IDs antigos preservados para concluir pagamentos iniciados antes da migração.
- pro_mensal:{id:'pro_mensal',titulo:'MAYaMenu PRO - Mensal (Legado)',preco:49.90,valorCentavos:4990,mesesValidade:1,plano:'pro',maxMesas:20,modulosPermitidos:['cardapio','mesas','kds','garcom','analytics','historico'],legado:true},
- pro_semestral:{id:'pro_semestral',titulo:'MAYaMenu PRO - Semestral (Legado)',preco:249.00,valorCentavos:24900,mesesValidade:6,plano:'pro',maxMesas:20,modulosPermitidos:['cardapio','mesas','kds','garcom','analytics','historico'],legado:true},
+ pro_mensal:{id:'pro_mensal',titulo:'MAYaMenu PRO - Mensal (Legado)',preco:49.90,valorCentavos:4990,mesesValidade:1,periodicidade:'mensal',plano:'pro',maxMesas:20,modulosPermitidos:['cardapio','mesas','kds','garcom','analytics','historico'],legado:true},
+ pro_semestral:{id:'pro_semestral',titulo:'MAYaMenu PRO - Semestral (Legado)',preco:249.00,valorCentavos:24900,mesesValidade:6,periodicidade:'semestral',plano:'pro',maxMesas:20,modulosPermitidos:['cardapio','mesas','kds','garcom','analytics','historico'],legado:true},
 });
 
 const MERCADO_PAGO_WEBHOOK_URL =
@@ -3490,6 +3490,7 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
       paymentId,
       metodoPagamento,
       mesesAdicionados: plano.mesesValidade,
+      periodicidade: plano.periodicidade || (plano.mesesValidade === 6 ? 'semestral' : 'mensal'),
       atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
       contratadoEm: payment.date_approved,
       dataExpiracao: novaDataExpiracao,
