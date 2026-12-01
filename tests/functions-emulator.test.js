@@ -108,6 +108,38 @@ async function main() {
     assert.strictEqual(persistido.data().maxMesas, 20);
   });
 
+  await runTest("Comercial: job de expiração bloqueia mesas sem converter para Essencial e preserva direitos pagos/patrocinados", async () => {
+    const agora = new Date();
+    const passado = new Date(agora.getTime() - 60000).toISOString();
+    const futuro = new Date(agora.getTime() + 86400000).toISOString();
+    const ids = {
+      trial: "trial_job_expired",
+      pro: "trial_job_paid_pro",
+      sponsor: "trial_job_sponsored",
+      free: "trial_job_legacy_free",
+    };
+    await db.doc("restaurantes/" + ids.trial).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado });
+    await db.doc("restaurantes/" + ids.pro).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado, assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: futuro } });
+    await db.doc("restaurantes/" + ids.sponsor).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado, patrocinio: { ativo: true, dataExpiracao: futuro } });
+    await db.doc("restaurantes/" + ids.free).set({ plano: "free", planoAdminOverride: "free", maxMesas: 5, trialStatus: "ativo", trialFimEm: passado });
+
+    const resultado = await _internal.executarExpirarAvaliacoesComerciais(db, agora);
+    assert.strictEqual(resultado.expiradas, 4);
+    assert.strictEqual(resultado.bloqueadas, 1);
+
+    const trial = (await db.doc("restaurantes/" + ids.trial).get()).data();
+    assert.strictEqual(trial.plano, "pro", "não converte automaticamente para Essencial");
+    assert.strictEqual(trial.maxMesas, 0);
+    assert.strictEqual(trial.trialStatus, "expirado");
+
+    const pro = (await db.doc("restaurantes/" + ids.pro).get()).data();
+    assert.strictEqual(pro.maxMesas, 20, "assinatura Pro ativa preserva operação");
+    const sponsor = (await db.doc("restaurantes/" + ids.sponsor).get()).data();
+    assert.strictEqual(sponsor.maxMesas, 20, "patrocínio vigente preserva direitos");
+    const free = (await db.doc("restaurantes/" + ids.free).get()).data();
+    assert.strictEqual(free.maxMesas, 5, "concessão Free legada permanece intacta");
+  });
+
   await runTest("Comercial: avaliação Pro concede 20 mesas por 30 dias e expira sem conversão", async () => {
     const validarLimite = _internal.validarLimiteMesaLicenciado;
     const validarAcesso = _internal.validarAcessoOperacionalPlano;
