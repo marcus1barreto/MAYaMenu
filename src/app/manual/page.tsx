@@ -88,16 +88,16 @@ const FAQS: FaqItem[] = [
   {
     id: "limites-planos",
     categoria: "financeiro",
-    pergunta: "Como funcionam os limites de pratos e mesas nos diferentes planos?",
+    pergunta: "Quais são os planos e o que cada um oferece?",
     resposta:
-      "O Plano Gratuito inclui até 5 mesas (com possibilidade de contratar mesas extras por R$ 8,00/mês por mesa — apenas 27 centavos por dia por mesa extra!) e não possui limite de itens no cardápio. O Plano Pro amplia a operação para até 20 mesas (também com mesas extras por R$ 8,00/mês e sem limite de itens), além de liberar recursos avançados de equipe e gestão.",
+      "O Essencial custa R$ 39,90/mês e oferece cardápio digital PWA e catálogo, sem mesas, comandas ou pedidos. O Pro custa R$ 119,90/mês e inclui operação completa com até 20 mesas, pedidos, cozinha, garçom e relatórios. Todo novo cadastro começa com 30 dias de avaliação Pro. Ao final, o estabelecimento escolhe expressamente Essencial ou Pro; sem cobrança automática e sem conversão automática. A tarifa mensal é flexível, pré-paga e sem renovação automática. Concessões Free antigas permanecem válidas conforme seus termos.",
   },
   {
     id: "plano-gratuito-sem-pegadinha",
     categoria: "financeiro",
-    pergunta: "O Plano Gratuito tem data de expiração ou cobrança automática?",
+    pergunta: "A avaliação gratuita tem data de expiração ou cobrança automática?",
     resposta:
-      "Não. O Plano Gratuito do MAYaMenu é gratuito por tempo indeterminado e não exige cartão de crédito para começar (5 mesas e cardápio sem limite de itens). A contratação de mesas extras (R$ 8,00/mês por mesa — 27 centavos/dia) ou migração para o Plano Pro é totalmente opcional.",
+      "Sim. A avaliação dura 30 dias e libera temporariamente os recursos do Pro. Ao terminar, os recursos operacionais são bloqueados até a contratação expressa de Essencial ou Pro. Não há cobrança automática, conversão automática ou penalidade por não contratar. O cardápio e catálogo podem continuar no Essencial.",
   },
   {
     id: "taxas-pix",
@@ -623,19 +623,19 @@ export default function ManualPage() {
               </p>
             </div>
 
-            {/* TRANSPARÊNCIA DO PLANO GRATUITO */}
+            {/* TRANSPARÊNCIA DA AVALIAÇÃO E DOS PLANOS */}
             <div className="p-6 rounded-3xl bg-neutral-50 border border-neutral-200/90 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 bg-amber-100 text-amber-800 rounded-xl">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-neutral-900">Termos do Plano Gratuito</h3>
-                  <span className="text-xs text-neutral-500">Sem renovação automática, sem pegadinhas</span>
+                  <h3 className="text-sm font-black text-neutral-900">Termos da Avaliação e dos Planos</h3>
+                  <span className="text-xs text-neutral-500">30 dias grátis • Sem cobrança automática</span>
                 </div>
               </div>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                O Plano Gratuito não bloqueia funcionalidades essenciais de salão nem insere anúncios no cardápio de seus clientes. Planos superiores são contratados exclusivamente por decisão do estabelecimento.
+                A avaliação Pro dura 30 dias e não gera cobrança automática. Ao final, o estabelecimento escolhe entre Essencial (cardápio digital e catálogo) e Pro (operação completa até 20 mesas). Nenhum plano é ativado nem cobrado sem contratação expressa. Concessões Free antigas permanecem restritas aos estabelecimentos que já as receberam.
               </p>
             </div>
 

@@ -48,6 +48,7 @@ export function CartaoConcessaoModal({
   const [copiado, setCopiado] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [mostrarAjustes, setMostrarAjustes] = useState(false);
+  const ehAvaliacao = codigoLicenca === "TRIAL-30D";
 
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "https://mayamenu.com.br";
   const urlCardapio = `${baseUrl}/r/${slug}`;
@@ -65,7 +66,7 @@ export function CartaoConcessaoModal({
 
     const texto = `Parabéns! Sua conta MAYaMenu (${planoNome}) está ativa!\n\n` +
       `Estabelecimento: ${restauranteNome}\n` +
-      `Chave de Acesso: ${codigoLicenca}\n` +
+      (ehAvaliacao ? "Acesso: Avaliação Pro gratuita por 30 dias\n" : `Chave de Acesso: ${codigoLicenca}\n`) +
       `Cardápio Digital: ${urlCardapio}?mesa=1\n` +
       `Manual de Instruções e FAQ: ${urlManual}\n\n` +
       `Guarde esta mensagem. Você pode acessar seu painel a qualquer momento usando seu e-mail e senha cadastrados.`;
@@ -94,13 +95,13 @@ export function CartaoConcessaoModal({
         <div className="bg-primary p-5 sm:p-6 text-primary-foreground text-center shrink-0">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold uppercase tracking-wider mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            Emissão de Concessão Digital
+            {ehAvaliacao ? "Avaliação gratuita iniciada" : "Emissão de Concessão Digital"}
           </div>
           <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight text-white">
             Seu Passe de Acesso está Pronto!
           </DialogTitle>
           <DialogDescription className="text-xs text-rose-100 max-w-md mx-auto mt-1">
-            Receba sua credencial digital. O MAYaMenu está configurado e pronto para o primeiro pedido do salão.
+            {ehAvaliacao ? "Sua avaliação Pro está ativa por 30 dias, sem cobrança automática. O MAYaMenu está pronto para começar." : "Receba sua credencial digital. O MAYaMenu está configurado e pronto para o primeiro pedido do salão."}
           </DialogDescription>
         </div>
 
@@ -144,22 +145,18 @@ export function CartaoConcessaoModal({
               <div className="sm:col-span-2 space-y-2.5 text-xs">
                 <div>
                   <span className="text-xs uppercase font-semibold text-neutral-300 block">
-                    Chave de Concessão Oficial
+                    {ehAvaliacao ? "Avaliação gratuita ativa" : "Chave de Concessão Oficial"}
                   </span>
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <code className="text-sm font-mono font-bold text-rose-300 bg-rose-950/60 px-2.5 py-1 rounded border border-rose-800/60 break-all">
-                      {codigoLicenca}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={handleCopiarCodigo}
-                      aria-label="Copiar chave de concessão"
-                      className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-neutral-900 border border-neutral-700 text-neutral-200 hover:text-white hover:border-neutral-500 transition-colors"
-                      title="Copiar Código"
-                    >
-                      {copiado ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                    </button>
-                  </div>
+                  {ehAvaliacao ? (
+                    <p className="text-xs text-neutral-200 mt-1">Acesso completo ao Pro por 30 dias. Entre no painel com o e-mail e a senha cadastrados.</p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <code className="text-sm font-mono font-bold text-rose-300 bg-rose-950/60 px-2.5 py-1 rounded border border-rose-800/60 break-all">{codigoLicenca}</code>
+                      <button type="button" onClick={handleCopiarCodigo} aria-label="Copiar chave de concessão" className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-neutral-900 border border-neutral-700 text-neutral-200 hover:text-white hover:border-neutral-500 transition-colors" title="Copiar Código">
+                        {copiado ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div>

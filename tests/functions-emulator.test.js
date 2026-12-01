@@ -79,6 +79,106 @@ async function main() {
     assert.throws(() => validarLimite({ licenca: { limites: { maxMesas: 0 } } }, 1), /limite de mesas da licença ausente/i);
   });
 
+  await runTest("Comercial: novo cadastro recebe avaliação Pro de 30 dias pelo backend", async () => {
+    const ownerUid = "trial_owner_" + Date.now();
+    const slug = "trial-auto-" + Date.now();
+    const resultado = await _internal.executarAtivarInstancia(
+      db,
+      ownerUid,
+      { email: ownerUid + "@example.test", firebase: { sign_in_provider: "password" } },
+      {
+        modoAutoCadastroTrial: true,
+        slug,
+        restauranteNome: "Restaurante em Avaliação",
+        modoOperacao: "hibrido",
+        termsAcceptedAt: new Date().toISOString(),
+        termsVersion: "1.0.0",
+      },
+      { ip: "127.0.0.1", headers: {} }
+    );
+    assert.strictEqual(resultado._tipoAtivacao, "trial");
+    assert.strictEqual(resultado.plano, "pro");
+    assert.strictEqual(resultado.maxMesas, 20);
+    assert.match(resultado.licenca.id, /^TRIAL-/);
+    const inicio = Date.parse(resultado.trialInicioEm);
+    const fim = Date.parse(resultado.trialFimEm);
+    assert.strictEqual(fim - inicio, 30 * 24 * 60 * 60 * 1000);
+    const persistido = await db.doc("restaurantes/" + ownerUid).get();
+    assert.strictEqual(persistido.data().trialFimEm, resultado.trialFimEm);
+    assert.strictEqual(persistido.data().maxMesas, 20);
+    const repetido = await _internal.executarAtivarInstancia(
+      db,
+      ownerUid,
+      { email: ownerUid + "@example.test", firebase: { sign_in_provider: "password" } },
+      { modoAutoCadastroTrial: true, slug, restauranteNome: "Restaurante em Avaliação", modoOperacao: "hibrido" },
+      { ip: "127.0.0.1", headers: {} }
+    );
+    assert.strictEqual(repetido.idempotente, true);
+    assert.strictEqual(repetido.trialFimEm, resultado.trialFimEm, "retry não reinicia os 30 dias");
+  });
+
+  await runTest("Comercial: job de expiração bloqueia mesas sem converter para Essencial e preserva direitos pagos/patrocinados", async () => {
+    const agora = new Date();
+    const passado = new Date(agora.getTime() - 60000).toISOString();
+    const futuro = new Date(agora.getTime() + 86400000).toISOString();
+    const ids = {
+      trial: "trial_job_expired",
+      pro: "trial_job_paid_pro",
+      sponsor: "trial_job_sponsored",
+      free: "trial_job_legacy_free",
+    };
+    await db.doc("restaurantes/" + ids.trial).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado });
+    await db.doc("restaurantes/" + ids.pro).set({ plano: "pro", maxMesas: 20, trialStatus: "ativo", trialFimEm: passado, assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: futuro } });
+    await db.doc("restaurantes/" + ids.sponsor).set({ plano: "essencial", maxMesas: 0, trialStatus: "ativo", trialFimEm: passado, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracao: futuro }, patrocinio: { ativo: true, dataExpiracao: futuro } });
+    await db.doc("restaurantes/" + ids.free).set({ plano: "free", planoAdminOverride: "free", maxMesas: 5, trialStatus: "ativo", trialFimEm: passado });
+
+    const resultado = await _internal.executarExpirarAvaliacoesComerciais(db, agora);
+    assert.strictEqual(resultado.expiradas, 4);
+    assert.strictEqual(resultado.bloqueadas, 1);
+
+    const trial = (await db.doc("restaurantes/" + ids.trial).get()).data();
+    assert.strictEqual(trial.plano, "pro", "não converte automaticamente para Essencial");
+    assert.strictEqual(trial.maxMesas, 0);
+    assert.strictEqual(trial.trialStatus, "expirado");
+
+    const pro = (await db.doc("restaurantes/" + ids.pro).get()).data();
+    assert.strictEqual(pro.maxMesas, 20, "assinatura Pro ativa preserva operação");
+    const sponsor = (await db.doc("restaurantes/" + ids.sponsor).get()).data();
+    assert.strictEqual(sponsor.maxMesas, 20, "patrocínio vigente preserva e restaura direitos Pro");
+    const free = (await db.doc("restaurantes/" + ids.free).get()).data();
+    assert.strictEqual(free.maxMesas, 5, "concessão Free legada permanece intacta");
+  });
+
+  await runTest("Comercial: mesa gravada diretamente é removida após expiração do trial", async () => {
+    const restId = "trial_direct_table_expired";
+    const mesaRef = db.doc("restaurantes/" + restId + "/mesas/21");
+    await db.doc("restaurantes/" + restId).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialInicioEm: new Date(Date.now() - 31 * 86400000).toISOString(),
+      trialFimEm: new Date(Date.now() - 1000).toISOString(),
+      trialStatus: "ativo",
+    });
+    await mesaRef.set({ numero: 21, ativa: true, statusEstrutural: "livre" });
+    const permitida = await _internal.executarValidarCriacaoMesaPlano(db, restId, mesaRef);
+    assert.strictEqual(permitida, false);
+    assert.strictEqual((await mesaRef.get()).exists, false);
+
+    const restAtivoId = "trial_direct_table_active";
+    const mesaAtivaRef = db.doc("restaurantes/" + restAtivoId + "/mesas/1");
+    await db.doc("restaurantes/" + restAtivoId).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialInicioEm: new Date().toISOString(),
+      trialFimEm: new Date(Date.now() + 86400000).toISOString(),
+      trialStatus: "ativo",
+    });
+    await mesaAtivaRef.set({ numero: 1, ativa: true, statusEstrutural: "livre" });
+    const ativaPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restAtivoId, mesaAtivaRef);
+    assert.strictEqual(ativaPermitida, true);
+    assert.strictEqual((await mesaAtivaRef.get()).exists, true);
+  });
+
   await runTest("Comercial: avaliação Pro concede 20 mesas por 30 dias e expira sem conversão", async () => {
     const validarLimite = _internal.validarLimiteMesaLicenciado;
     const validarAcesso = _internal.validarAcessoOperacionalPlano;
@@ -100,6 +200,14 @@ async function main() {
     assert.throws(() => validarLimite(essencial, 1), /Plano Essencial/i);
     assert.throws(() => validarAcesso(essencial), /Plano Essencial/i);
     assert.doesNotThrow(() => validarAcesso({ plano: "pro", assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracao: new Date(Date.now() + 86400000).toISOString() } }));
+    const essencialPatrocinado = {
+      plano: "essencial",
+      maxMesas: 0,
+      assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+      patrocinio: { ativo: true, dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+    };
+    assert.doesNotThrow(() => validarAcesso(essencialPatrocinado), "patrocínio vigente preserva direito Pro");
+    assert.strictEqual(validarLimite(essencialPatrocinado, 20), 20);
   });
 
   await runTest("Emulador: login PIN aplica rate limit atômico por IP, colaborador e tenant", async () => {

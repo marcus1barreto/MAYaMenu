@@ -49,6 +49,7 @@ export interface Restaurante {
   trialFimEm?: string;
   trialFimAt?: Timestamp;
   trialStatus?: 'ativo' | 'expirado';
+  trialExpiradoEm?: string;
   maxMesas?: number;
   maxPratos?: number;
   maxItensMenu?: number; // Nomenclatura oficial unificada (itens de menu)
@@ -260,7 +261,7 @@ export interface AssinaturaContrato {
   versao: string; // Versão do termo/acordo (Ex: "1.0.0")
   contratadoEm: string; // ISO String
   dataExpiracao?: string; // ISO String da validade atual
-  dataExpiracaoAt?: Timestamp; // Campo temporal autoritativo para regras do Firestore
+  dataExpiracaoAt?: Timestamp; // Timestamp para comparação nas regras do Firestore
   valorContratado: number;
   periodicidade: "mensal" | "semestral" | "anual" | "vitalicio" | "patrocinado";
   limites: {

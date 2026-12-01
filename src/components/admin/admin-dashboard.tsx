@@ -147,6 +147,7 @@ export function AdminDashboard({
   const [modalConfigAberto, setModalConfigAberto] = useState(false);
   const [modalProAberto, setModalProAberto] = useState(false);
   const [planoCheckoutSelecionado, setPlanoCheckoutSelecionado] = useState<"essencial_mensal_2026" | "pro_mensal_2026">("essencial_mensal_2026");
+  const [agoraPlano, setAgoraPlano] = useState(() => Date.now());
   const [iniciandoCheckout, setIniciandoCheckout] = useState(false);
   const [avisoCheckout, setAvisoCheckout] = useState<{ tipo: "sucesso" | "erro" | "info"; msg: string } | null>(null);
   const [itensCardapio, setItensCardapio] = useState<MenuItem[]>([]);
@@ -411,10 +412,15 @@ export function AdminDashboard({
 
   // Controle de Mesas do Salão (sincronizadas com Firestore conforme o limite do plano)
   const { maxMesas, maxItensMenu } = getLimitesLicenca(restaurante);
-  const statusPlanoComercial = getStatusPlanoComercial(restaurante);
-  const planoComOperacao = statusPlanoComercial === "trial" || statusPlanoComercial === "pro";
+  const statusPlanoComercial = getStatusPlanoComercial(restaurante, agoraPlano);
+  const planoComOperacao = statusPlanoComercial === "trial" || statusPlanoComercial === "pro" || statusPlanoComercial === "legacy";
   const moduloGarcomAtivo = moduloAtivo("mod.garcom_salao") && planoComOperacao;
-  const moduloAnalyticsAtivo = moduloAtivo("mod.analytics_historico") && planoComOperacao;
+  const moduloAnalyticsAtivo = moduloAtivo("mod.analytics_historico") && (statusPlanoComercial === "trial" || statusPlanoComercial === "pro");
+  useEffect(() => {
+    const intervalo = window.setInterval(() => setAgoraPlano(Date.now()), 60_000);
+    return () => window.clearInterval(intervalo);
+  }, []);
+
   useEffect(() => {
     if (statusPlanoComercial === "essencial" || statusPlanoComercial === "trial_expired") {
       setAbaAtiva("cardapio");
@@ -1212,57 +1218,29 @@ export function AdminDashboard({
           </div>
         </div>
 
-        {/* SELETOR PRINCIPAL DE ROTAS: OPERAÇÃO | GERENCIAL | SETUP */}
-        <nav
-          aria-label="Alternar área do painel"
-          className="order-3 lg:order-none w-full lg:w-auto grid grid-cols-3 lg:flex items-center gap-1 p-1 bg-muted/70 border border-border rounded-2xl shadow-2xs"
-        >
-          <Link
-            href="/admin/operacao"
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-              modo === "operacao"
-                ? "bg-card text-foreground shadow-xs border border-border/80"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span>Operação</span>
-            {mesas.filter((m) => m.status !== "livre").length > 0 && (
-              <Badge className="bg-amber-500 text-neutral-950 text-xs font-black px-1.5 py-0 h-4">
-                {mesas.filter((m) => m.status !== "livre").length}
-              </Badge>
-            )}
+        {/* SELETOR PRINCIPAL DE ROTAS: áreas operacionais somente para avaliação Pro/Pro */}
+        <nav aria-label="Alternar área do painel" className={`order-3 lg:order-none w-full lg:w-auto grid items-center gap-1 p-1 bg-muted/70 border border-border rounded-2xl shadow-2xs ${planoComOperacao ? "grid-cols-3 lg:flex" : "grid-cols-1"}`}>
+          {planoComOperacao && (
+            <Link href="/admin/operacao" className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${modo === "operacao" ? "bg-card text-foreground shadow-xs border border-border/80" : "text-muted-foreground hover:text-foreground"}`}>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" /><span>Operação</span>
+              {mesas.filter((m) => m.status !== "livre").length > 0 && <Badge className="bg-amber-500 text-neutral-950 text-xs font-black px-1.5 py-0 h-4">{mesas.filter((m) => m.status !== "livre").length}</Badge>}
+            </Link>
+          )}
+          <Link href="/admin/gerencial" className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${modo === "gerencial" ? "bg-card text-foreground shadow-xs border border-border/80" : "text-muted-foreground hover:text-foreground"}`}>
+            <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" /><span>Cardápio &amp; Gerencial</span>
           </Link>
-
-          <Link
-            href="/admin/gerencial"
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-              modo === "gerencial"
-                ? "bg-card text-foreground shadow-xs border border-border/80"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            <span>Gerencial</span>
-          </Link>
-
-          <Link
-            href="/admin/setup"
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-              modo === "setup"
-                ? "bg-card text-foreground shadow-xs border border-border/80"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-primary shrink-0" />
-            <span>Setup</span>
-          </Link>
+          {planoComOperacao && (
+            <Link href="/admin/setup" className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${modo === "setup" ? "bg-card text-foreground shadow-xs border border-border/80" : "text-muted-foreground hover:text-foreground"}`}>
+              <SlidersHorizontal className="w-3.5 h-3.5 text-primary shrink-0" /><span>Setup</span>
+            </Link>
+          )}
         </nav>
 
         {/* AÇÕES CONTEXTUAIS DA ROTA ATUAL */}
         <div className="flex flex-wrap items-center gap-2">
           {modo === "operacao" && (
             <>
+              {planoComOperacao && (
               <Button
                 type="button"
                 onClick={() => setScannerBalcaoAberto(true)}
@@ -1272,6 +1250,7 @@ export function AdminDashboard({
                 <QrCode className="w-4 h-4 text-neutral-950" />
                 <span className="hidden sm:inline">Escanear Comanda</span>
               </Button>
+              )}
 
               {planoComOperacao && (
               <Link
@@ -1303,7 +1282,7 @@ export function AdminDashboard({
               </Link>
 
               <Link
-                href={`${urlPublica}?mesa=1`}
+                href={planoComOperacao ? `${urlPublica}?mesa=1` : urlPublica}
                 target="_blank"
                 className="bg-card border border-border hover:bg-muted text-foreground font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 transition-colors"
                 title="Visualizar o cardápio digital como cliente"
@@ -1329,7 +1308,7 @@ export function AdminDashboard({
 
           {modo === "gerencial" && (
             <Link
-              href={`${urlPublica}?mesa=1`}
+              href={planoComOperacao ? `${urlPublica}?mesa=1` : urlPublica}
               target="_blank"
               className="bg-card border border-border hover:bg-muted text-foreground font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 transition-colors"
               title="Visualizar o cardápio publicado para os clientes"
@@ -2464,12 +2443,12 @@ export function AdminDashboard({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-2">
             <button type="button" onClick={() => setPlanoCheckoutSelecionado("essencial_mensal_2026")} className={`text-left rounded-2xl p-4 border-2 ${planoCheckoutSelecionado === "essencial_mensal_2026" ? "border-rose-600 bg-rose-50/40" : "border-border bg-card"}`}>
               <span className="text-xs font-bold">Essencial</span><div className="text-2xl font-black text-rose-600 mt-2">R$ 39,90 <span className="text-xs font-medium text-muted-foreground">/mês</span></div>
-              <p className="text-[11px] text-muted-foreground mt-2">Cardápio digital PWA e catálogo online. Sem mesas, comandas ou pedidos.</p>
+              <p className="text-[11px] text-muted-foreground mt-2">Cardápio digital PWA e catálogo online. Sem mesas, comandas ou pedidos. Tarifa flexível mensal, pré-paga e sem renovação automática.</p>
               <span className="block mt-3 text-xs font-bold">{planoCheckoutSelecionado === "essencial_mensal_2026" ? "✓ Selecionado" : "Selecionar Essencial"}</span>
             </button>
             <button type="button" onClick={() => setPlanoCheckoutSelecionado("pro_mensal_2026")} className={`text-left rounded-2xl p-4 border-2 ${planoCheckoutSelecionado === "pro_mensal_2026" ? "border-rose-600 bg-rose-50/40" : "border-border bg-card"}`}>
               <span className="text-xs font-bold">Pro • Operação completa</span><div className="text-2xl font-black text-rose-600 mt-2">R$ 119,90 <span className="text-xs font-medium text-muted-foreground">/mês</span></div>
-              <p className="text-[11px] text-muted-foreground mt-2">Até 20 mesas, pedidos, comandas, KDS, garçom, equipe e relatórios.</p>
+              <p className="text-[11px] text-muted-foreground mt-2">Até 20 mesas, pedidos, comandas, KDS, garçom, equipe e relatórios. Tarifa flexível mensal, pré-paga e sem renovação automática.</p>
               <span className="block mt-3 text-xs font-bold">{planoCheckoutSelecionado === "pro_mensal_2026" ? "✓ Selecionado" : "Selecionar Pro"}</span>
             </button>
           </div>

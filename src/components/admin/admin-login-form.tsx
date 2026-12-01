@@ -186,7 +186,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
       }
 
       // 2. Cadastra usuário e instância no backend (Voucher B2B ou Free automático)
-      const codigoAtivacao = codVoucher || "FREE_AUTO";
+      const codigoAtivacao = codVoucher || "TRIAL_30D";
       await cadastrar(
         cadastroEmail.trim(),
         cadastroSenha,
@@ -203,7 +203,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
       // 3. Aciona a transição do Cartão de Concessão Digital
       setConcessaoEmitida({
         restauranteNome: nomeRestaurante.trim(),
-        codigoLicenca: codVoucher || "FREE",
+        codigoLicenca: codVoucher || "TRIAL-30D",
         slug: slugFinal,
         whatsapp: whatsapp.trim(),
       });
@@ -512,7 +512,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             >
               <span>
                 {submetendo
-                  ? "Criando avaliação..."
+                  ? patrocinioValidado ? "Ativando acesso patrocinado..." : "Criando avaliação..."
                   : patrocinioValidado
                   ? "Ativar Meu Acesso Patrocinado Plus"
                   : "Começar avaliação gratuita por 30 dias"}

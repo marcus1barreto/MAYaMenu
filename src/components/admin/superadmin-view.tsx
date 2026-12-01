@@ -134,7 +134,7 @@ export function SuperAdminView() {
   >([]);
   const [abaAtiva, setAbaAtiva] = useState<"restaurantes" | "ativas" | "vencidas" | "arquivo_morto" | "patrocinadores" | "chamados" | "diagnostico">("restaurantes");
   const [filtro, setFiltro] = useState<string>("");
-  const [planoSelecionado, setPlanoSelecionado] = useState<PlanoTipo>("free");
+  const [planoSelecionado, setPlanoSelecionado] = useState<PlanoTipo>("essencial");
   const [responsavel, setResponsavel] = useState("");
   const [notas, setNotas] = useState("");
   const [validadeHoras, setValidadeHoras] = useState<string>("48");
@@ -1009,6 +1009,12 @@ export function SuperAdminView() {
               {restaurantesFiltrados.map((rest) => {
                 const planoAtual = rest.plano || rest.licenca?.plano || "free";
                 const isSuspenso = !!(rest.suspenso || rest.configuracoes?.suspenso);
+                const trialFimMs = rest.trialFimEm ? new Date(rest.trialFimEm).getTime() : null;
+                const assinaturaAtiva = rest.assinatura?.status === "ativa";
+                const patrocinioAtivo = rest.patrocinio?.ativo === true;
+                const statusTrial = trialFimMs !== null && Number.isFinite(trialFimMs) && !assinaturaAtiva && !patrocinioAtivo && !rest.planoAdminOverride
+                  ? trialFimMs > Date.now() ? "trial" : "expired"
+                  : null;
                 const limites = rest.licenca?.limites || LIMITES_POR_PLANO[planoAtual as PlanoTipo] || LIMITES_POR_PLANO.free;
                 const isItemPending = isPending && pendingRestauranteId === rest.id;
 
@@ -1046,14 +1052,18 @@ export function SuperAdminView() {
                         <Badge
                           className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${isSuspenso
                             ? "bg-red-50 text-red-800 border border-red-300"
-                            : planoAtual === "enterprise"
-                              ? "bg-neutral-900 text-white border border-neutral-900"
-                              : planoAtual === "pro"
-                                ? "bg-amber-50 text-amber-900 border border-amber-300"
-                                : "bg-neutral-100 text-neutral-800 border border-neutral-300"
+                            : statusTrial === "trial"
+                              ? "bg-blue-50 text-blue-800 border border-blue-300"
+                              : statusTrial === "expired"
+                                ? "bg-neutral-100 text-neutral-800 border border-neutral-300"
+                                : planoAtual === "enterprise"
+                                  ? "bg-neutral-900 text-white border border-neutral-900"
+                                  : planoAtual === "pro"
+                                    ? "bg-amber-50 text-amber-900 border border-amber-300"
+                                    : "bg-neutral-100 text-neutral-800 border border-neutral-300"
                             }`}
                         >
-                          {isSuspenso ? "Suspenso" : planoAtual}
+                          {isSuspenso ? "Suspenso" : statusTrial === "trial" ? "Pro • Avaliação" : statusTrial === "expired" ? "Avaliação expirada" : planoAtual}
                         </Badge>
                       </div>
                     </div>
@@ -1091,7 +1101,7 @@ export function SuperAdminView() {
                             : "text-muted-foreground hover:text-foreground"
                             }`}
                         >
-                          FREE
+                          FREE LEGADO
                         </button>
 
                         <button
@@ -1294,7 +1304,7 @@ export function SuperAdminView() {
                               : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
                               }`}
                           >
-                            {p}
+                            {p === "free" ? "FREE LEGADO" : p}
                           </button>
                         );
                       })}
@@ -1321,8 +1331,9 @@ export function SuperAdminView() {
                         type="button"
                         onClick={() => aplicarPreset("free", "48")}
                         className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted hover:bg-muted/80 text-foreground border border-border transition-colors"
+                        title="Concessão Free legada e temporária; não usar como plano padrão de novos cadastros"
                       >
-                        Free 48h
+                        Free legado 48h
                       </button>
                       <button
                         type="button"

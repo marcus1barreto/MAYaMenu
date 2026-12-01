@@ -79,25 +79,30 @@ service cloud.firestore {
 
     // Entitlement comercial para operações. Os campos Timestamp são autoritativos;
     // datas ISO permanecem para compatibilidade com clientes e contratos legados.
+    // Entitlement comercial para operações. Os campos Timestamp são autoritativos;
+    // datas ISO permanecem para compatibilidade com clientes e contratos legados.
     function hasOperationalEntitlement(restauranteId) {
       let r = get(/databases/$(database)/documents/restaurantes/$(restauranteId)).data;
       let sub = r.get('assinatura', {});
       let pat = r.get('patrocinio', {});
       let override = r.get('planoAdminOverride', '');
-      let planoEssencial = (override == '' || override == null) && (r.get('plano', '') == 'essencial'
-        || sub.get('planoId', '').matches('.*essencial.*'));
       let trialRegistrado = ('trialFimAt' in r) || ('trialFimEm' in r);
       let trialVigente = ('trialFimAt' in r) && (r.trialFimAt is timestamp) && r.trialFimAt > request.time;
-      let assinaturaVigente = sub.get('status', '') == 'ativa'
-        && !sub.get('planoId', '').matches('.*essencial.*')
+      let assinaturaVigente = sub.get('planoId', '') != ''
+        && !(sub.get('status', '') in ['cancelada', 'suspensa', 'cancelled', 'suspended', 'expirada', 'expired'])
         && (!('dataExpiracaoAt' in sub)
           || ((sub.dataExpiracaoAt is timestamp) && sub.dataExpiracaoAt > request.time));
+      let assinaturaProVigente = assinaturaVigente && !sub.get('planoId', '').matches('.*essencial.*');
       let patrocinioVigente = pat.get('ativo', false) == true
         && (!('dataExpiracaoAt' in pat)
           || ((pat.dataExpiracaoAt is timestamp) && pat.dataExpiracaoAt > request.time));
+      let planoEssencial = override == 'essencial'
+        || ((override == '' || override == null)
+          && (r.get('plano', '') == 'essencial' || sub.get('planoId', '').matches('.*essencial.*'))
+          && !assinaturaProVigente && !patrocinioVigente);
       return (override in ['pro', 'free', 'enterprise'])
         || ((override == '' || override == null) && !planoEssencial
-          && (trialVigente || assinaturaVigente || patrocinioVigente
+          && (trialVigente || assinaturaProVigente || patrocinioVigente
             || (!trialRegistrado && r.get('plano', 'free') in ['free', 'pro', 'enterprise'])));
     }
 
