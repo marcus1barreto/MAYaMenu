@@ -140,6 +140,36 @@ async function main() {
     assert.strictEqual(free.maxMesas, 5, "concessão Free legada permanece intacta");
   });
 
+  await runTest("Comercial: mesa gravada diretamente é removida após expiração do trial", async () => {
+    const restId = "trial_direct_table_expired";
+    const mesaRef = db.doc("restaurantes/" + restId + "/mesas/21");
+    await db.doc("restaurantes/" + restId).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialInicioEm: new Date(Date.now() - 31 * 86400000).toISOString(),
+      trialFimEm: new Date(Date.now() - 1000).toISOString(),
+      trialStatus: "ativo",
+    });
+    await mesaRef.set({ numero: 21, ativa: true, statusEstrutural: "livre" });
+    const permitida = await _internal.executarValidarCriacaoMesaPlano(db, restId, mesaRef);
+    assert.strictEqual(permitida, false);
+    assert.strictEqual((await mesaRef.get()).exists, false);
+
+    const restAtivoId = "trial_direct_table_active";
+    const mesaAtivaRef = db.doc("restaurantes/" + restAtivoId + "/mesas/1");
+    await db.doc("restaurantes/" + restAtivoId).set({
+      plano: "pro",
+      maxMesas: 20,
+      trialInicioEm: new Date().toISOString(),
+      trialFimEm: new Date(Date.now() + 86400000).toISOString(),
+      trialStatus: "ativo",
+    });
+    await mesaAtivaRef.set({ numero: 1, ativa: true, statusEstrutural: "livre" });
+    const ativaPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restAtivoId, mesaAtivaRef);
+    assert.strictEqual(ativaPermitida, true);
+    assert.strictEqual((await mesaAtivaRef.get()).exists, true);
+  });
+
   await runTest("Comercial: avaliação Pro concede 20 mesas por 30 dias e expira sem conversão", async () => {
     const validarLimite = _internal.validarLimiteMesaLicenciado;
     const validarAcesso = _internal.validarAcessoOperacionalPlano;
