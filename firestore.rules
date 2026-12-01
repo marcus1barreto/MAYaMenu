@@ -392,7 +392,7 @@ service cloud.firestore {
 
           // Trava mestra: Se está pago, o cliente não toca mais!
           // Campos financeiros (subtotal, total) e identidade (restauranteId, id, clienteId) são imutáveis no client/equipe.
-          allow update: if hasOperationalEntitlement(restauranteId) && (
+          allow update: if isSuperAdmin() || (hasOperationalEntitlement(restauranteId) && (
             request.resource.data.restauranteId == resource.data.restauranteId
             || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['restauranteId'])
           ) && (
@@ -442,7 +442,7 @@ service cloud.firestore {
                 )
               )
             )
-          );
+          ));
 
           // Exclusão exclusiva do backend (liberarMesaBackend, Admin SDK): comanda ativa não some por escrita direta
           allow delete: if false;

@@ -389,6 +389,8 @@ async function runTests() {
     }
     const essencialDb = testEnv.authenticatedContext("owner_essencial", { role: "owner", restauranteId: "rest_essencial" }).firestore();
     await assertSucceeds(essencialDb.doc("restaurantes/rest_essencial/cardapio/item_essencial").set({ nome: "Item", precoBase: 10, ativo: true }));
+    const adminDb = testEnv.authenticatedContext("admin_uid", { superadmin: true }).firestore();
+    await assertSucceeds(adminDb.doc("restaurantes/rest_trial_expirado/mesas/1").update({ ativa: false }));
   });
 
   // 1. ISOLAMENTO DE MESAS
