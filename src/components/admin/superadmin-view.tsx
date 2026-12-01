@@ -832,7 +832,7 @@ export function SuperAdminView() {
             <div>
               <strong className="block font-bold">Modo Somente Leitura (Sem Permissão de Gravação no Firestore)</strong>
               <span>
-                Para alterar planos de restaurantes (Free/Pro/Enterprise) ou suspender estabelecimentos, identifique-se com a conta administrativa no topo da página.
+                Para alterar planos de restaurantes (Free legado/Essencial/Pro/Enterprise) ou suspender estabelecimentos, identifique-se com a conta administrativa no topo da página.
               </span>
             </div>
           </div>
@@ -977,7 +977,7 @@ export function SuperAdminView() {
                 <span>Estabelecimentos em Operação ({restaurantesFiltrados.length})</span>
               </h2>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                Gerencie versões de planos (Free, Pro, Enterprise) e status de operação dos restaurantes ativos em tempo real.
+                Gerencie versões de planos (Free legado, Essencial, Pro, Enterprise) e status de operação dos restaurantes ativos em tempo real.
               </p>
             </div>
 
@@ -1272,7 +1272,7 @@ export function SuperAdminView() {
                       Plano & Camada de Concessão
                     </label>
                     <div className="grid grid-cols-3 gap-2">
-                      {(["free", "pro", "enterprise"] as PlanoTipo[]).map((p) => {
+                      {(["free", "essencial", "pro", "enterprise"] as PlanoTipo[]).map((p) => {
                         const ativo = planoSelecionado === p;
                         return (
                           <button
