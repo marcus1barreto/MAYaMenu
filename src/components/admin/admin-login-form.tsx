@@ -40,7 +40,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
   const [loginEmail, setLoginEmail] = useState("");
   const [loginSenha, setLoginSenha] = useState("");
 
-  // Campos de Cadastro Free ou Patrocinado
+  // Campos de avaliação gratuita ou patrocínio
   const [nomeRestaurante, setNomeRestaurante] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [cadastroEmail, setCadastroEmail] = useState("");
@@ -241,7 +241,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
           codigoLicenca={concessaoEmitida.codigoLicenca}
           slug={concessaoEmitida.slug}
           whatsapp={concessaoEmitida.whatsapp}
-          planoNome={patrocinioValidado ? "Plano Pro Patrocinado" : "Plano Gratuito"}
+          planoNome={patrocinioValidado ? "Plano Pro Patrocinado" : "Avaliação Pro por 30 dias"}
           onConcluir={handleConcluirConcessao}
         />
       )}
@@ -259,7 +259,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
           </p>
         </div>
 
-        {/* SELETOR DE ABAS (ENTRAR x CADASTRAR GRÁTIS) */}
+        {/* SELETOR DE ABAS (ENTRAR x COMEÇAR AVALIAÇÃO) */}
         <div className="relative grid grid-cols-2 p-1 bg-neutral-100 border border-neutral-200/80 rounded-2xl mb-6">
           <button
             type="button"
@@ -288,7 +288,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Cadastrar Grátis
+            Começar avaliação
           </button>
         </div>
 
@@ -358,7 +358,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
           </form>
         )}
 
-        {/* ABA: CADASTRAR GRÁTIS (OPÇÃO C) */}
+        {/* ABA: AVALIAÇÃO GRATUITA (OPÇÃO C) */}
         {abaAtiva === "cadastro" && (
           <form onSubmit={handleCadastroSubmit} className="relative space-y-3.5">
             {patrocinioValidado ? (
@@ -372,7 +372,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             ) : (
               <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-2xl flex items-center gap-2.5 text-xs text-neutral-600">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>Concessão Free Vitalícia: sem mensalidade, sem cartão de crédito.</span>
+                <span>Avaliação Pro por 30 dias, com acesso aos recursos operacionais e sem cobrança automática.</span>
               </div>
             )}
 
@@ -512,10 +512,10 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             >
               <span>
                 {submetendo
-                  ? "Emitindo Concessão..."
+                  ? "Criando avaliação..."
                   : patrocinioValidado
                   ? "Ativar Meu Acesso Patrocinado Plus"
-                  : "Emitir Meu Cartão de Acesso Free"}
+                  : "Começar avaliação gratuita por 30 dias"}
               </span>
               <ArrowRight className="w-4 h-4" />
             </Button>
