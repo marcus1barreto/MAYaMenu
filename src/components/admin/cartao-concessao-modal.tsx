@@ -48,7 +48,7 @@ export function CartaoConcessaoModal({
   const [copiado, setCopiado] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [mostrarAjustes, setMostrarAjustes] = useState(false);
-  const ehAvaliacao = codigoLicenca === "TRIAL-30D";
+  const ehAvaliacao = codigoLicenca.startsWith("TRIAL-");
 
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "https://mayamenu.com.br";
   const urlCardapio = `${baseUrl}/r/${slug}`;
