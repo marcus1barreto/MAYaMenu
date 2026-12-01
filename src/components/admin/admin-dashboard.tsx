@@ -412,9 +412,9 @@ export function AdminDashboard({
   // Controle de Mesas do Salão (sincronizadas com Firestore conforme o limite do plano)
   const { maxMesas, maxItensMenu } = getLimitesLicenca(restaurante);
   const statusPlanoComercial = getStatusPlanoComercial(restaurante);
-  const planoComOperacao = statusPlanoComercial === "trial" || statusPlanoComercial === "pro";
+  const planoComOperacao = statusPlanoComercial === "trial" || statusPlanoComercial === "pro" || statusPlanoComercial === "legacy";
   const moduloGarcomAtivo = moduloAtivo("mod.garcom_salao") && planoComOperacao;
-  const moduloAnalyticsAtivo = moduloAtivo("mod.analytics_historico") && planoComOperacao;
+  const moduloAnalyticsAtivo = moduloAtivo("mod.analytics_historico") && (statusPlanoComercial === "trial" || statusPlanoComercial === "pro");
   useEffect(() => {
     if (statusPlanoComercial === "essencial" || statusPlanoComercial === "trial_expired") {
       setAbaAtiva("cardapio");
