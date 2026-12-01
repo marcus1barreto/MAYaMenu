@@ -2,7 +2,7 @@
 
 import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { AuthProvider, useAuth } from "@/context/auth-context";
 import { KdsView } from "@/components/admin/kds-view";
@@ -16,6 +16,12 @@ import { Button } from "@/components/ui/button";
 function CozinhaPageContent() {
   const { user, restaurante, role, carregando } = useAuth();
   const [usarLoginAdmin, setUsarLoginAdmin] = useState(false);
+  const [agoraPlano, setAgoraPlano] = useState(Date.now());
+
+  useEffect(() => {
+    const intervalo = window.setInterval(() => setAgoraPlano(Date.now()), 60_000);
+    return () => window.clearInterval(intervalo);
+  }, []);
 
   if (carregando) {
     return (
@@ -57,7 +63,7 @@ function CozinhaPageContent() {
     return <EstabelecimentoSuspensoView restaurante={restaurante} />;
   }
 
-  const statusPlanoComercial = restaurante ? getStatusPlanoComercial(restaurante) : "legacy";
+  const statusPlanoComercial = restaurante ? getStatusPlanoComercial(restaurante, agoraPlano) : "legacy";
   const planoPermiteOperacao = ["trial", "pro", "legacy"].includes(statusPlanoComercial);
   if (restaurante && !planoPermiteOperacao) {
     return (
