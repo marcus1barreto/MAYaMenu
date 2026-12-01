@@ -1080,7 +1080,7 @@ export function SuperAdminView() {
                     {/* RODAPÉ DO CARD: SEGMENTED CONTROL + SUSPENDER */}
                     <div className="pt-2 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       {/* 1. SEGMENTED CONTROL DE MIGRAÇÃO DE PLANO */}
-                      <div className="grid grid-cols-3 sm:flex bg-muted rounded-xl p-1 border border-border shadow-inner w-full sm:w-auto">
+                      <div className="grid grid-cols-4 sm:flex bg-muted rounded-xl p-1 border border-border shadow-inner w-full sm:w-auto">
                         <button
                           type="button"
                           disabled={isItemPending}
@@ -1091,6 +1091,15 @@ export function SuperAdminView() {
                             }`}
                         >
                           FREE
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isItemPending}
+                          onClick={() => handleAlterarPlano(rest.id, "essencial", rest.licenca?.id)}
+                          className={`min-h-11 sm:min-h-9 px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all disabled:opacity-50 ${planoAtual === "essencial" ? "bg-card text-foreground shadow-xs border border-border" : "text-muted-foreground hover:text-foreground"}`}
+                        >
+                          ESSENCIAL
                         </button>
 
                         <button
@@ -1271,7 +1280,7 @@ export function SuperAdminView() {
                     <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Plano & Camada de Concessão
                     </label>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-4 gap-2">
                       {(["free", "essencial", "pro", "enterprise"] as PlanoTipo[]).map((p) => {
                         const ativo = planoSelecionado === p;
                         return (
