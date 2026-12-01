@@ -1,8 +1,9 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
 import { BotaoFalarEspecialista } from "@/components/suporte/botao-falar-especialista";
 export const metadata={title:"Planos & Preços | MAYaMenu",description:"Experimente o MAYaMenu Pro por 30 dias. Depois, escolha Essencial por R$ 39,90/mês ou Pro por R$ 119,90/mês."};
-const Check=({children}:{children:React.ReactNode})=><li className="flex items-start gap-2 text-sm text-neutral-700"><CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5"/><span>{children}</span></li>;
+const Check=({children}:{children:ReactNode})=><li className="flex items-start gap-2 text-sm text-neutral-700"><CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5"/><span>{children}</span></li>;
 export default function PrecosPage(){return <div className="min-h-screen bg-white text-neutral-900 antialiased">
 <header className="border-b border-neutral-200 bg-white/90"><div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between"><Link href="/" className="inline-flex items-center gap-2 text-xs font-bold text-neutral-600"><ArrowLeft className="w-4 h-4"/> Voltar ao Início</Link><Link href="/admin" className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">Acessar Painel</Link></div></header>
 <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-10">
