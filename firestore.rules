@@ -92,7 +92,7 @@ service cloud.firestore {
         && !(sub.get('status', '') in ['cancelada', 'suspensa', 'cancelled', 'suspended', 'expirada', 'expired'])
         && (!('dataExpiracaoAt' in sub)
           || ((sub.dataExpiracaoAt is timestamp) && sub.dataExpiracaoAt > request.time));
-      let assinaturaProVigente = assinaturaVigente && !sub.get('planoId', '').matches('.*essencial.*');
+      let assinaturaProVigente = assinaturaVigente && sub.get('planoId', '').matches('.*(pro|enterprise|patrocinado).*');
       let patrocinioVigente = pat.get('ativo', false) == true
         && (!('dataExpiracaoAt' in pat)
           || ((pat.dataExpiracaoAt is timestamp) && pat.dataExpiracaoAt > request.time));

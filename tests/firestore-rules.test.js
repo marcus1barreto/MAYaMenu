@@ -1001,6 +1001,11 @@ async function runTests() {
     await assertSucceeds(
       sessaoCozinhaAtual.doc("restaurantes/rest_a/mesas/1/comandas_abertas/cliente_1/pedidos/ped_1").get()
     );
+
+    // Restaura o papel original para que os testes seguintes usem um garçom ativo.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().doc("restaurantes/rest_a/equipe/garcom_a").update({ role: "garcom" });
+    });
   });
 
   await test("Mesa: estado estrutural inativa só pode ser gravado pelo backend", async () => {
