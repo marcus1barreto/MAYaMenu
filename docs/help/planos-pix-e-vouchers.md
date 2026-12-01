@@ -1,17 +1,19 @@
 ---
 id: planos-pix-e-vouchers
-titulo: Planos Free e PRO, Mesas Extras, Pix e Vouchers B2B
+titulo: Planos Essencial e Pro, Avaliação, Pix e Vouchers B2B
 rotas: /precos, /admin/setup, /admin/gerencial, /ativar, /b2b, /parceiros
 modulos: cardapioDigital, pedidosMesaKds
-palavrasChave: plano, free, pro, preco, valor, mesa extra, 8 reais, mercado pago, assinatura, pix, chave pix, voucher, patrocinio, patrocinador, b2b, fatura, cobranca
+palavrasChave: plano, essencial, pro, avaliação, trial, preço, valor, mercado pago, assinatura, pix, chave pix, voucher, patrocínio, patrocinador, b2b, fatura, cobrança
 ---
 # Planos, Cobrança, Pix e Vouchers de Patrocínio
 
 ## Planos e Modelo Comercial
-- **Plano Free:** inclui até **5 mesas grátis**, cardápio digital, KDS da cozinha, app do garçom, receitas da equipe e recebimento via Pix direto sem taxa extra — sem exigir cartão de crédito.
-- **Plano PRO:** amplia a capacidade de mesas e libera recursos gerenciais avançados (como **MAYa Inteligência**, histórico completo e relatórios de giro/mapa de calor do salão).
-- **Mesas adicionais:** modelo enxuto de **R$ 8,00/mesa/mês** para escalar conforme o tamanho do salão.
-- Pagamentos do plano PRO são processados via **Mercado Pago** (Pix com liberação automática na hora ou cartão).
+- **Avaliação Pro:** todo novo estabelecimento recebe 30 dias de acesso aos recursos Pro, sem cobrança e sem compromisso.
+- **Essencial — R$ 39,90/mês:** cardápio digital PWA e catálogo online. Não inclui mesas, comandas, pedidos, cozinha ou operação de garçom.
+- **Pro — R$ 119,90/mês:** operação completa do restaurante com até 20 mesas, pedidos, comandas, cozinha/KDS, equipe, garçom e relatórios.
+- Ao fim dos 30 dias, o titular deve escolher e contratar Essencial ou Pro. Não há cobrança automática nem conversão automática para Essencial; os recursos operacionais ficam bloqueados até a contratação.
+- A tarifa mensal é flexível e pré-paga, sem renovação automática. Pagamentos são processados via **Mercado Pago** (Pix ou cartão).
+- Concessões Free antigas permanecem válidas conforme os termos originais; não são oferecidas como plano gratuito permanente para novos cadastros.
 
 ## Pix Direto no Salão
 - Ative em `/admin/setup` -> **Recebimento Instantâneo via Pix**.

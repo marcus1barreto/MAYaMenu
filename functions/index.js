@@ -135,6 +135,7 @@ exports.setStaffRole = functions.https.onCall(async (data, context) => {
   const realRestauranteId = restDoc.id;
   const restData = restDoc.data();
   const isSuperadmin = context.auth.token?.superadmin === true;
+  if (!isSuperadmin) validarAcessoOperacionalPlano(restData);
   // Blindagem contra vazamento horizontal: claims role=='owner' só valem para o restauranteId vinculado
   const isOwner = restData?.ownerId === callerUid;
 
@@ -350,6 +351,7 @@ exports.loginComCracha = functions.https.onCall(async (data, context) => {
   if (!restDoc.exists) {
     throw new functions.https.HttpsError('not-found', 'Restaurante não encontrado.');
   }
+  validarAcessoOperacionalPlano(restDoc.data() || {});
 
   // Busca membro com o crachaToken informado
   const equipeSnap = await restDoc.ref.collection('equipe').where('crachaToken', '==', crachaToken).limit(1).get();
@@ -406,6 +408,7 @@ async function executarLoginComPin(firestoreDb, data, rawRequest) {
   if (!restDoc.exists) {
     throw new functions.https.HttpsError('not-found', 'Restaurante não encontrado.');
   }
+  validarAcessoOperacionalPlano(restDoc.data() || {});
 
   const realRestauranteId = restDoc.id;
   const pinLimpo = String(pin).trim();
@@ -605,6 +608,7 @@ async function executarGerenciarQrAcessoSetor(firestoreDb, authUid, authToken, p
 
   const restDataInicial = restDoc.data() || {};
   const isSuperadmin = authToken?.superadmin === true;
+  if (!isSuperadmin && acao !== 'revogar' && setor !== 'admin') validarAcessoOperacionalPlano(restDataInicial);
   const isOwner = restDataInicial.ownerId === authUid;
   if (!isOwner && !isSuperadmin) {
     throw new functions.https.HttpsError(
@@ -739,6 +743,7 @@ async function executarLoginComQrSetor(firestoreDb, data, rawRequest, authApi = 
 
   const realRestauranteId = restDoc.id;
   const restData = restDoc.data() || {};
+  if (setor !== 'admin') validarAcessoOperacionalPlano(restData);
   if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
     throw new functions.https.HttpsError(
       'failed-precondition',
@@ -1198,10 +1203,13 @@ async function executarValidarCriacaoMesaPlano(firestoreDb, restId, mesaRef) {
     return false;
   }
   try {
-    validarAcessoOperacionalPlano(restSnap.data() || {});
+    // Também valida o número da mesa: o trigger é a última barreira contra
+    // gravações diretas no Firestore que tentem exceder a capacidade contratada.
+    const mesa = normalizarMesaIdentificador(mesaRef.id);
+    validarLimiteMesaLicenciado(restSnap.data() || {}, mesa.numero);
     return true;
   } catch (error) {
-    if (error?.code === 'failed-precondition') {
+    if (error?.code === 'failed-precondition' || error?.code === 'invalid-argument') {
       await mesaRef.delete();
       return false;
     }
@@ -1284,6 +1292,9 @@ function validarAcessoOperacionalPlano(restData) {
   if (planoOverride === 'essencial' || (!planoOverride && !assinaturaProVigente && !patrocinioVigente && (planoId.includes('essencial') || restData?.plano === 'essencial'))) {
     throw new functions.https.HttpsError('failed-precondition', 'O Plano Essencial permite somente a gestão do cardápio digital; a operação de mesas, pedidos, cozinha e garçom exige o Pro.');
   }
+  if (!planoOverride && assinatura.planoId && !assinaturaVigente && !patrocinioVigente) {
+    throw new functions.https.HttpsError('failed-precondition', 'Sua assinatura pré-paga expirou. Contrate novamente Essencial ou Pro para continuar.');
+  }
   if (planoOverride === 'pro' || planoOverride === 'free' || planoOverride === 'enterprise') return;
   const trialRegistrado = (restData?.trialFimAt !== undefined && restData?.trialFimAt !== null) || (restData?.trialFimEm !== undefined && restData?.trialFimEm !== null);
   if (trialRegistrado) {
@@ -1364,6 +1375,7 @@ function validarLimiteMesaLicenciado(restData, numeroMesa) {
   const planoOverride=restData?.planoAdminOverride;
   const assinaturaProVigente=assinaturaVigente&&(planoId.includes('pro')||planoId.includes('enterprise')||planoId.includes('patrocinado'));
   if(planoOverride==='essencial'||(!planoOverride&&!assinaturaProVigente&&!patrocinioVigente&&(planoId.includes('essencial')||restData?.plano==='essencial')))throw new functions.https.HttpsError('failed-precondition','O Plano Essencial inclui somente o cardápio digital. Contrate o Pro para habilitar mesas e pedidos.');
+  if(!planoOverride&&assinatura.planoId&&!assinaturaVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Sua assinatura pré-paga expirou. Contrate novamente Essencial ou Pro para continuar.');
   if(!['pro','free','enterprise'].includes(planoOverride)&&trialRegistrado&&!trialVigente&&!assinaturaProVigente&&!patrocinioVigente)throw new functions.https.HttpsError('failed-precondition','Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
   const limiteInformado=planoOverride==='pro'?20:planoOverride==='free'?Number(restData?.maxMesas??5):planoOverride==='enterprise'?Number(restData?.maxMesas??999):(patrocinioVigente&&!assinaturaProVigente?Math.max(20,Number(restData?.maxMesas)||0):trialVigente&&!assinaturaProVigente&&!patrocinioVigente?20:restData?.maxMesas??restData?.licenca?.limites?.maxMesas??restData?.licenca?.maxMesas);
   const limiteBase = Number(limiteInformado);
@@ -2822,10 +2834,8 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
   const comandaRefs = ids.map((cId) =>
     restDoc.ref.collection('mesas').doc(mesaStr).collection('comandas_abertas').doc(cId)
   );
-  // Marcador privado por mesa/conjunto de comandas. Permite reconhecer retries
-  // concorrentes depois que a primeira chamada já removeu os documentos das comandas.
-  // Se uma nova sessão reutilizar os mesmos IDs, a existência de novas comandas faz
-  // o fluxo seguir normalmente e atualizar o marcador para o novo histórico.
+  // Marcador privado por mesa/conjunto de comandas: retries concorrentes reconhecem
+  // a liberação concluída, mas uma nova comanda com os mesmos IDs inicia nova sessão.
   const hashComandas = crypto.createHash('sha256')
     .update(JSON.stringify([mesaStr, ids.slice().sort()]))
     .digest('hex');
@@ -2856,11 +2866,7 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
 
     if (pendentes.length === 0) {
       if (idempotenciaSnap.exists || jaRegistradas > 0) {
-        resultado = {
-          sucesso: true,
-          idempotente: true,
-          historicoId: idempotenciaSnap.data()?.historicoId || null,
-        };
+        resultado = { sucesso: true, idempotente: true, historicoId: idempotenciaSnap.data()?.historicoId || null };
         return;
       }
       throw new functions.https.HttpsError('not-found', 'Nenhuma comanda encontrada para liberar.');
@@ -2920,12 +2926,12 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
 
     const subtotalTotal = Number((subtotalRecebidoCentavos / 100).toFixed(2));
     const valorNaoRecebido = Number((subtotalNaoRecebidoCentavos / 100).toFixed(2));
+    const historicoId = `sessao_${mesaStr}_${Date.now()}`;
+    const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
     const agora = new Date();
     const chaveMes = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
     const resumoRef = restDoc.ref.collection('metricas_consolidadas').doc(chaveMes);
     const quantidade = pendentes.length;
-    const historicoId = `sessao_${mesaStr}_${Date.now()}`;
-    const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
 
     for (const op of operacoes) {
       op.pedidosDocs.forEach((pDoc) => t.delete(pDoc.ref));

@@ -106,6 +106,7 @@ async function main() {
     const persistido = await db.doc("restaurantes/" + ownerUid).get();
     assert.strictEqual(persistido.data().trialFimEm, resultado.trialFimEm);
     assert.strictEqual(persistido.data().maxMesas, 20);
+    assert.strictEqual(persistido.data().trialStatus, "ativo");
     const repetido = await _internal.executarAtivarInstancia(
       db,
       ownerUid,
@@ -177,6 +178,22 @@ async function main() {
     const ativaPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restAtivoId, mesaAtivaRef);
     assert.strictEqual(ativaPermitida, true);
     assert.strictEqual((await mesaAtivaRef.get()).exists, true);
+
+    const restProId = "pro_direct_table_over_limit";
+    const mesaProRef = db.doc("restaurantes/" + restProId + "/mesas/21");
+    await db.doc("restaurantes/" + restProId).set({ plano: "pro", maxMesas: 20 });
+    await mesaProRef.set({ numero: 21, ativa: true, statusEstrutural: "livre" });
+    const proPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restProId, mesaProRef);
+    assert.strictEqual(proPermitida, false, "Pro não pode exceder 20 mesas por gravação direta");
+    assert.strictEqual((await mesaProRef.get()).exists, false);
+
+    const restEssencialId = "essencial_direct_table";
+    const mesaEssencialRef = db.doc("restaurantes/" + restEssencialId + "/mesas/1");
+    await db.doc("restaurantes/" + restEssencialId).set({ plano: "essencial", maxMesas: 0 });
+    await mesaEssencialRef.set({ numero: 1, ativa: true, statusEstrutural: "livre" });
+    const essencialPermitida = await _internal.executarValidarCriacaoMesaPlano(db, restEssencialId, mesaEssencialRef);
+    assert.strictEqual(essencialPermitida, false, "Essencial não pode criar mesas por gravação direta");
+    assert.strictEqual((await mesaEssencialRef.get()).exists, false);
   });
 
   await runTest("Comercial: avaliação Pro concede 20 mesas por 30 dias e expira sem conversão", async () => {
@@ -191,6 +208,45 @@ async function main() {
     assert.throws(() => validarLimite(trialExpirado, 1), /período de avaliação terminou/i);
     assert.throws(() => validarAcesso(trialExpirado), /período de avaliação terminou/i);
     assert.doesNotThrow(() => validarAcesso({ plano: "free", maxMesas: 5 }), "Free legado permanece compatível");
+
+    const expirado = {
+      plano: "pro",
+      maxMesas: 20,
+      assinatura: {
+        status: "ativa",
+        planoId: "pro_mensal_2026",
+        dataExpiracao: new Date(Date.now() - 1000).toISOString(),
+      },
+    };
+    assert.throws(() => validarLimite(expirado, 1), /assinatura pré-paga expirou/i);
+    assert.throws(() => validarAcesso(expirado), /assinatura pré-paga expirou/i);
+    const expiradoComPatrocinio = {
+      ...expirado,
+      patrocinio: { ativo: true, dataExpiracao: new Date(Date.now() + 86400000).toISOString() },
+    };
+    assert.doesNotThrow(() => validarLimite(expiradoComPatrocinio, 20), "patrocínio vigente mantém direitos Pro");
+    assert.doesNotThrow(() => validarAcesso(expiradoComPatrocinio), "patrocínio vigente mantém operação");
+  });
+
+  await runTest("Comercial: Essencial bloqueia login operacional por PIN no backend", async () => {
+    const restId = "essencial_login_blocked";
+    await db.doc("restaurantes/" + restId).set({
+      plano: "essencial",
+      maxMesas: 0,
+      assinatura: {
+        status: "ativa",
+        planoId: "essencial_mensal_2026",
+        dataExpiracao: new Date(Date.now() + 86400000).toISOString(),
+      },
+    });
+    await assert.rejects(
+      () => _internal.executarLoginComPin(
+        db,
+        { restauranteId: restId, colaboradorId: "garcom_essencial", pin: "1234" },
+        { headers: {}, socket: { remoteAddress: "127.0.0.1" } }
+      ),
+      /Plano Essencial/i
+    );
   });
 
   await runTest("Comercial: Essencial mantém catálogo, mas bloqueia operação e mesas no servidor", async () => {
@@ -1573,7 +1629,7 @@ async function main() {
     ];
     const r = await Promise.allSettled(chamadas);
     const ok = r.slice(0, 4);
-    assert.ok(ok.every((x) => x.status === "fulfilled"), JSON.stringify(ok.map((x) => x.status === "rejected" ? { status: x.status, code: x.reason?.code, message: x.reason?.message } : x.value)));
+    assert.ok(ok.every((x) => x.status === "fulfilled"), `fechamentos autorizados falharam: ${ok.map((x, i) => `${i}:${x.status}${x.status === "rejected" ? `:${x.reason?.code || ""}:${x.reason?.message || x.reason}` : ""}`).join(" | ")}`);
     assert.strictEqual(ok.filter((x) => x.value.idempotente === false).length, 1);
     assert.ok(r.slice(4).every((x) => x.status === "rejected"), "chamadas não autorizadas/inválidas devem ser rejeitadas");
     assert.strictEqual((await comanda.get()).data().status, "pago");
