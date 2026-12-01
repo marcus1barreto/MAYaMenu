@@ -101,6 +101,19 @@ async function runTests() {
       plano: "free",
       maxMesas: 20,
     });
+
+    // Cenários comerciais com Timestamp comparável a request.time nas Rules.
+    const futuro = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const passado = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    for (const [id, ownerId, data] of [
+      ["rest_trial_ativo", "owner_trial_ativo", { plano: "pro", trialFimEm: futuro.toISOString(), trialFimAt: futuro, trialStatus: "ativo", maxMesas: 20 }],
+      ["rest_trial_expirado", "owner_trial_expirado", { plano: "pro", trialFimEm: passado.toISOString(), trialFimAt: passado, trialStatus: "expirado", maxMesas: 20 }],
+      ["rest_essencial", "owner_essencial", { plano: "essencial", maxMesas: 0, assinatura: { status: "ativa", planoId: "essencial_mensal_2026", dataExpiracaoAt: futuro } }],
+      ["rest_pro_pago", "owner_pro_pago", { plano: "pro", maxMesas: 20, assinatura: { status: "ativa", planoId: "pro_mensal_2026", dataExpiracaoAt: futuro } }],
+    ]) {
+      await db.doc("restaurantes/" + id).set({ ownerId, ...data });
+      await db.doc("restaurantes/" + id + "/mesas/1").set({ numero: 1, ativa: true, statusEstrutural: "livre" });
+    }
     await db.doc("restaurantes_publicos/rest_a").set({
       restauranteId: "rest_a", slug: "rest-a", nome: "Restaurante A", suspenso: false,
       configuracoes: { corPrimaria: "#E11D48", tema: "light", modoOperacao: "hibrido" },
@@ -360,6 +373,22 @@ async function runTests() {
     await assertFails(sponsorADb.doc("patrocinadores/pat_a/catalogo_master/item_a").get());
     // Restaura o tenant para os testes subsequentes; o contexto antigo continua inválido.
     await assertSucceeds(adminDb.doc("patrocinadores/pat_a").update({ ativo: true, authVersion: 0 }));
+  });
+
+  await test("Entitlement comercial: trial ativo e Pro pago permitem operações; trial expirado e Essencial bloqueiam", async () => {
+    const cases = [
+      ["owner_trial_ativo", "rest_trial_ativo", true],
+      ["owner_trial_expirado", "rest_trial_expirado", false],
+      ["owner_essencial", "rest_essencial", false],
+      ["owner_pro_pago", "rest_pro_pago", true],
+    ];
+    for (const [uid, restId, permitido] of cases) {
+      const db = testEnv.authenticatedContext(uid, { role: "owner", restauranteId: restId }).firestore();
+      const write = db.doc("restaurantes/" + restId + "/mesas/1").update({ ativa: false });
+      if (permitido) await assertSucceeds(write); else await assertFails(write);
+    }
+    const essencialDb = testEnv.authenticatedContext("owner_essencial", { role: "owner", restauranteId: "rest_essencial" }).firestore();
+    await assertSucceeds(essencialDb.doc("restaurantes/rest_essencial/cardapio/item_essencial").set({ nome: "Item", precoBase: 10, ativo: true }));
   });
 
   // 1. ISOLAMENTO DE MESAS

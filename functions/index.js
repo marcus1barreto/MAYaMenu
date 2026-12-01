@@ -1193,7 +1193,7 @@ function hashQrCredencial(qrCredencial) {
 function validarAcessoOperacionalPlano(restData) {
   const agoraMs = Date.now();
   const assinatura = restData?.assinatura || {};
-  const fimAssinatura = millisDataAtivacao(assinatura.dataExpiracao);
+  const fimAssinatura = millisDataAtivacao(assinatura.dataExpiracaoAt || assinatura.dataExpiracao);
   const assinaturaVigente = assinatura.status === 'ativa' && (fimAssinatura === null || fimAssinatura > agoraMs);
   const planoOverride = restData?.planoAdminOverride;
   const planoId = String(assinatura.planoId || '').toLowerCase();
@@ -1201,11 +1201,11 @@ function validarAcessoOperacionalPlano(restData) {
     throw new functions.https.HttpsError('failed-precondition', 'O Plano Essencial permite somente a gestão do cardápio digital; a operação de mesas, pedidos, cozinha e garçom exige o Pro.');
   }
   if (planoOverride === 'pro' || planoOverride === 'free') return;
-  const trialRegistrado = restData?.trialFimEm !== undefined && restData?.trialFimEm !== null;
+  const trialRegistrado = (restData?.trialFimAt !== undefined && restData?.trialFimAt !== null) || (restData?.trialFimEm !== undefined && restData?.trialFimEm !== null);
   if (trialRegistrado) {
-    const fimTrial = millisDataAtivacao(restData.trialFimEm);
+    const fimTrial = millisDataAtivacao(restData.trialFimAt || restData.trialFimEm);
     if (fimTrial === null) throw new functions.https.HttpsError('failed-precondition', 'A validade da avaliação está inconsistente. Entre em contato com o suporte.');
-    const fimPatrocinio = millisDataAtivacao(restData?.patrocinio?.dataExpiracao);
+    const fimPatrocinio = millisDataAtivacao(restData?.patrocinio?.dataExpiracaoAt || restData?.patrocinio?.dataExpiracao);
     const patrocinioVigente = restData?.patrocinio?.ativo === true && (fimPatrocinio === null || fimPatrocinio > agoraMs);
     if (agoraMs >= fimTrial && !assinaturaVigente && !patrocinioVigente) {
       throw new functions.https.HttpsError('failed-precondition', 'Seu período de avaliação terminou. Escolha Essencial ou Pro para continuar utilizando os recursos operacionais.');
@@ -1271,11 +1271,11 @@ function normalizarMesaIdentificador(mesa) {
 
 function validarLimiteMesaLicenciado(restData, numeroMesa) {
   const agoraMs=Date.now(), assinatura=restData?.assinatura||{}, planoId=String(assinatura.planoId||'').toLowerCase();
-  const fimAssinatura=millisDataAtivacao(assinatura.dataExpiracao);
+  const fimAssinatura=millisDataAtivacao(assinatura.dataExpiracaoAt||assinatura.dataExpiracao);
   const assinaturaVigente=assinatura.status==='ativa'&&(fimAssinatura===null||fimAssinatura>agoraMs);
-  const fimPatrocinio=millisDataAtivacao(restData?.patrocinio?.dataExpiracao);
+  const fimPatrocinio=millisDataAtivacao(restData?.patrocinio?.dataExpiracaoAt||restData?.patrocinio?.dataExpiracao);
   const patrocinioVigente=restData?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs);
-  const fimTrial=millisDataAtivacao(restData?.trialFimEm), trialRegistrado=restData?.trialFimEm!==undefined&&restData?.trialFimEm!==null;
+  const fimTrial=millisDataAtivacao(restData?.trialFimAt||restData?.trialFimEm), trialRegistrado=(restData?.trialFimAt!==undefined&&restData?.trialFimAt!==null)||(restData?.trialFimEm!==undefined&&restData?.trialFimEm!==null);
   const trialVigente=fimTrial!==null&&agoraMs<fimTrial;
   if(trialRegistrado&&fimTrial===null)throw new functions.https.HttpsError('failed-precondition','A validade da avaliação está inconsistente. Entre em contato com o suporte.');
   const planoOverride=restData?.planoAdminOverride;
@@ -3497,6 +3497,7 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
       atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
       contratadoEm: payment.date_approved,
       dataExpiracao: novaDataExpiracao,
+      dataExpiracaoAt: admin.firestore.Timestamp.fromDate(new Date(novaDataExpiracao)),
       limites: {
         maxMesas: Number(plano.maxMesas ?? 20),
         maxItensMenu: 9999,
@@ -4356,7 +4357,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
       const limites={maxPratos:9999,maxItensMenu:9999,maxMesas:20};
       const restaurante={
         id:authUid,ownerId:authUid,slug,nome,plano,maxMesas:20,maxPratos:9999,maxItensMenu:9999,
-        trialInicioEm:agora.toISOString(),trialFimEm:trialFim.toISOString(),trialStatus:'ativo',
+        trialInicioEm:agora.toISOString(),trialFimEm:trialFim.toISOString(),trialFimAt:admin.firestore.Timestamp.fromDate(trialFim),trialStatus:'ativo',
         licenca:{id:codigo,plano,limites},
         termsAcceptedAt: String(payload?.termsAcceptedAt || agora.toISOString()),
         termsVersion: String(payload?.termsVersion || '1.0.0'),
@@ -4486,7 +4487,8 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
         planoId: 'plan_b2b_patrocinado_v1',
         apelido: 'Patrocinado por ' + String(pat.nomeFantasia || 'Parceiro MAYaMenu'),
         versao: '1.0.0', contratadoEm: new Date().toISOString(),
-        dataExpiracao: expiracaoPatrocinio, valorContratado: 0,
+        dataExpiracao: expiracaoPatrocinio,
+        dataExpiracaoAt: admin.firestore.Timestamp.fromDate(new Date(expiracaoPatrocinio)), valorContratado: 0,
         periodicidade: 'patrocinado',
         limites: {
           maxMesas: 30, maxItensMenu: 60,
@@ -4497,6 +4499,7 @@ async function executarAtivarInstancia(firestoreDb, authUid, authToken, payload,
       patrocinio: {
         ativo: true, patrocinadorId, patrocinadorNome: String(pat.nomeFantasia || ''),
         loteId: loteDoc.id, dataExpiracao: expiracaoPatrocinio,
+        dataExpiracaoAt: admin.firestore.Timestamp.fromDate(new Date(expiracaoPatrocinio)),
         itensInjetados: itens.map((i) => i.id),
         slots: [{
           patrocinadorId, patrocinadorNome: String(pat.nomeFantasia || ''),
@@ -4681,7 +4684,8 @@ async function executarAtivarPatrocinio(firestoreDb, authUid, token, payload, ra
         planoId: 'plan_b2b_patrocinado_v1',
         apelido: 'Patrocinado por ' + String(pat.nomeFantasia || ''),
         versao: '1.0.0', contratadoEm: agora.toISOString(),
-        dataExpiracao: novaExpiracao, valorContratado: 0,
+        dataExpiracao: novaExpiracao,
+        dataExpiracaoAt: admin.firestore.Timestamp.fromDate(new Date(novaExpiracao)), valorContratado: 0,
         periodicidade: 'patrocinado',
         limites: { maxMesas: 30, maxItensMenu: 60, modulosPermitidos: ['cardapio', 'mesas', 'kds', 'garcom', 'analytics', 'patrocinio_topo'] },
         garantiaAcordo: 'inalteravel', status: 'ativa',
@@ -4689,6 +4693,7 @@ async function executarAtivarPatrocinio(firestoreDb, authUid, token, payload, ra
       patrocinio: {
         ativo: true, patrocinadorId, patrocinadorNome: String(pat.nomeFantasia || ''),
         loteId: loteDoc.id, dataExpiracao: novaExpiracao,
+        dataExpiracaoAt: admin.firestore.Timestamp.fromDate(new Date(novaExpiracao)),
         itensInjetados: todosItens, slots: novosSlots,
         // Preserva a referência da assinatura paga anterior para auditoria e reconciliação.
         assinaturaAnterior,

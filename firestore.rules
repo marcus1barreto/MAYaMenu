@@ -77,6 +77,27 @@ service cloud.firestore {
       return hasRole(restauranteId, "admin");
     }
 
+    // Entitlement comercial para operações. Os campos Timestamp são autoritativos;
+    // datas ISO permanecem para compatibilidade com clientes e contratos legados.
+    function hasOperationalEntitlement(restauranteId) {
+      let r = get(/databases/$(database)/documents/restaurantes/$(restauranteId)).data;
+      let sub = r.get('assinatura', {});
+      let pat = r.get('patrocinio', {});
+      let override = r.get('planoAdminOverride', '');
+      let trialRegistrado = ('trialFimAt' in r) || ('trialFimEm' in r);
+      let trialVigente = ('trialFimAt' in r) && (r.trialFimAt is timestamp) && r.trialFimAt > request.time;
+      let assinaturaVigente = sub.get('status', '') == 'ativa'
+        && !sub.get('planoId', '').matches('.*essencial.*')
+        && (!('dataExpiracaoAt' in sub)
+          || ((sub.dataExpiracaoAt is timestamp) && sub.dataExpiracaoAt > request.time));
+      let patrocinioVigente = pat.get('ativo', false) == true
+        && (!('dataExpiracaoAt' in pat)
+          || ((pat.dataExpiracaoAt is timestamp) && pat.dataExpiracaoAt > request.time));
+      return override in ['pro', 'free', 'enterprise']
+        || (override == '' && (trialVigente || assinaturaVigente || patrocinioVigente
+          || (!trialRegistrado && r.get('plano', 'free') in ['free', 'pro', 'enterprise'])));
+    }
+
     // Transições operacionais válidas para Pedidos e Tickets KDS
     // Cancelamentos devem ocorrer exclusivamente via cancelarPedidoBackend (Admin SDK)
     // para sincronizar KDS e recalcular o subtotal da comanda atomicamente.
@@ -291,8 +312,10 @@ service cloud.firestore {
       // Fichas técnicas e receitas privadas do Chef (nunca expostas no cardápio público)
       match /fichas_tecnicas/{fichaId} {
         allow read: if isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin();
-        allow create, update: if isOwner(restauranteId) || isAdminQr(restauranteId) || isCozinha(restauranteId) || isSuperAdmin();
-        allow delete: if isOwner(restauranteId) || isAdminQr(restauranteId) || isSuperAdmin();
+        allow create, update: if isSuperAdmin() || (hasOperationalEntitlement(restauranteId)
+          && (isOwner(restauranteId) || isAdminQr(restauranteId) || isCozinha(restauranteId)));
+        allow delete: if isSuperAdmin() || (hasOperationalEntitlement(restauranteId)
+          && (isOwner(restauranteId) || isAdminQr(restauranteId)));
       }
 
       // Fila Operacional da Cozinha (KDS Tickets Isolados)
@@ -305,9 +328,10 @@ service cloud.firestore {
         allow create: if false;
 
         // Equipe ativa só pode avançar o status operacional seguindo o ciclo válido
-        allow update: if (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin())
+        allow update: if isSuperAdmin() || (hasOperationalEntitlement(restauranteId)
+          && (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId))
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'atualizadoEm'])
-          && isValidOperationalTransition(resource.data.status, request.resource.data.status);
+          && isValidOperationalTransition(resource.data.status, request.resource.data.status));
 
         // Exclusão exclusiva do backend (liberarMesaBackend, Admin SDK)
         allow delete: if false;
@@ -323,7 +347,8 @@ service cloud.firestore {
 
       match /mesas/{numeroMesa} {
         allow read: if isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin();
-        allow create: if (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin())
+        allow create: if isSuperAdmin() || (hasOperationalEntitlement(restauranteId)
+          && (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId))
           && !('qrCredencialHash' in request.resource.data)
           && !('qrVersao' in request.resource.data)
           && !('qrCredencial' in request.resource.data)
@@ -335,22 +360,18 @@ service cloud.firestore {
           && request.resource.data.ativa is bool
           && request.resource.data.ativa == true
           && (!('statusEstrutural' in request.resource.data)
-            || request.resource.data.statusEstrutural in ['livre', 'reservada', 'bloqueada']);
-        allow update: if (
-          isSuperAdmin()
-          || ((isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId))
-            && resource.data.statusEstrutural != 'inativa')
-        )
+            || request.resource.data.statusEstrutural in ['livre', 'reservada', 'bloqueada']));
+        allow update: if isSuperAdmin() || (hasOperationalEntitlement(restauranteId)
+          && (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId))
+          && resource.data.statusEstrutural != 'inativa'
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-            'qrCredencialHash',
-            'qrVersao',
-            'qrCredencial'
+            'qrCredencialHash', 'qrVersao', 'qrCredencial'
           ])
           // "inativa" só pode ser gravado pela Cloud Function que revoga o QR.
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['statusEstrutural'])
             || request.resource.data.statusEstrutural in ['livre', 'reservada', 'bloqueada'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ativa'])
-            || request.resource.data.ativa is bool);
+            || request.resource.data.ativa is bool));
         // Exclusão física de mesas bloqueada no client (usar desativarMesaBackend para desativação lógica segura)
         allow delete: if false;
 
@@ -368,7 +389,7 @@ service cloud.firestore {
 
           // Trava mestra: Se está pago, o cliente não toca mais!
           // Campos financeiros (subtotal, total) e identidade (restauranteId, id, clienteId) são imutáveis no client/equipe.
-          allow update: if (
+          allow update: if hasOperationalEntitlement(restauranteId) && (
             request.resource.data.restauranteId == resource.data.restauranteId
             || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['restauranteId'])
           ) && (
@@ -436,13 +457,14 @@ service cloud.firestore {
             allow create: if false;
 
             // Apenas a equipe ativa do restaurante pode avançar status operacional válido do pedido
-            allow update: if (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId) || isSuperAdmin())
+            allow update: if isSuperAdmin() || (hasOperationalEntitlement(restauranteId)
+              && (isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isCozinha(restauranteId))
               && (
                 request.resource.data.restauranteId == resource.data.restauranteId
                 || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['restauranteId'])
               )
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'atualizadoEm'])
-              && isValidOperationalTransition(resource.data.status, request.resource.data.status);
+              && isValidOperationalTransition(resource.data.status, request.resource.data.status));
 
             // Exclusão exclusiva do backend (liberarMesaBackend, Admin SDK)
             allow delete: if false;
