@@ -2822,11 +2822,23 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
   const comandaRefs = ids.map((cId) =>
     restDoc.ref.collection('mesas').doc(mesaStr).collection('comandas_abertas').doc(cId)
   );
+  // A chave estável torna a liberação idempotente mesmo quando duas chamadas
+  // concorrentes chegam depois que a primeira já arquivou e removeu as comandas.
+  const hashComandas = crypto.createHash('sha256').update(ids.slice().sort().join('|')).digest('hex').slice(0, 24);
+  const historicoId = `sessao_${mesaStr}_${hashComandas}`;
+  const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
   const agoraServer = admin.firestore.FieldValue.serverTimestamp();
   let resultado = null;
 
   await firestoreDb.runTransaction(async (t) => {
-    const comandaSnaps = await t.getAll(...comandaRefs);
+    const [comandaSnaps, historicoExistenteSnap] = await Promise.all([
+      t.getAll(...comandaRefs),
+      t.get(historicoRef),
+    ]);
+    if (historicoExistenteSnap.exists) {
+      resultado = { sucesso: true, idempotente: true, historicoId };
+      return;
+    }
 
     const pendentes = [];
     let jaRegistradas = 0;
@@ -2905,8 +2917,6 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
 
     const subtotalTotal = Number((subtotalRecebidoCentavos / 100).toFixed(2));
     const valorNaoRecebido = Number((subtotalNaoRecebidoCentavos / 100).toFixed(2));
-    const historicoId = `sessao_${mesaStr}_${Date.now()}`;
-    const historicoRef = restDoc.ref.collection('historico_sessoes_mesas').doc(historicoId);
     const agora = new Date();
     const chaveMes = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
     const resumoRef = restDoc.ref.collection('metricas_consolidadas').doc(chaveMes);
