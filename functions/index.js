@@ -1191,6 +1191,24 @@ function hashQrCredencial(qrCredencial) {
   return crypto.createHash('sha256').update(String(qrCredencial || '')).digest('hex');
 }
 
+async function executarValidarCriacaoMesaPlano(firestoreDb, restId, mesaRef) {
+  const restSnap = await firestoreDb.doc(`restaurantes/${restId}`).get();
+  if (!restSnap.exists) {
+    await mesaRef.delete();
+    return false;
+  }
+  try {
+    validarAcessoOperacionalPlano(restSnap.data() || {});
+    return true;
+  } catch (error) {
+    if (error?.code === 'failed-precondition') {
+      await mesaRef.delete();
+      return false;
+    }
+    throw error;
+  }
+}
+
 async function executarExpirarAvaliacoesComerciais(firestoreDb, agora = new Date()) {
   const agoraMs = agora.getTime();
   const agoraIso = agora.toISOString();
@@ -5271,6 +5289,20 @@ exports.sincronizarVersaoCardapioPublico = onDocumentWritten({
   );
 });
 
+exports.validarCriacaoMesaPlano = onDocumentCreated({
+  document: 'restaurantes/{restId}/mesas/{mesaId}',
+  database: 'mayamenu-bd',
+  region: 'us-central1',
+  retry: true,
+}, async (event) => {
+  if (!event.data) return null;
+  const permitida = await executarValidarCriacaoMesaPlano(getDb(), event.params.restId, event.data.ref);
+  if (!permitida) {
+    console.warn('[Comercial] Mesa removida após validação do plano:', event.params.restId, event.params.mesaId);
+  }
+  return null;
+});
+
 exports.expirarAvaliacoesComerciais = onSchedule({
   schedule: 'every 15 minutes',
   timeZone: 'UTC',
@@ -5291,6 +5323,7 @@ exports._internal = {
   validarLimiteMesaLicenciado,
   validarAcessoOperacionalPlano,
   executarExpirarAvaliacoesComerciais,
+  executarValidarCriacaoMesaPlano,
   executarAtivarInstancia,
   validarMembroEquipeParaLogin,
   executarLoginComPin,
