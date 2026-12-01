@@ -135,6 +135,7 @@ exports.setStaffRole = functions.https.onCall(async (data, context) => {
   const realRestauranteId = restDoc.id;
   const restData = restDoc.data();
   const isSuperadmin = context.auth.token?.superadmin === true;
+  if (!isSuperadmin) validarAcessoOperacionalPlano(restData);
   // Blindagem contra vazamento horizontal: claims role=='owner' só valem para o restauranteId vinculado
   const isOwner = restData?.ownerId === callerUid;
 
@@ -350,6 +351,7 @@ exports.loginComCracha = functions.https.onCall(async (data, context) => {
   if (!restDoc.exists) {
     throw new functions.https.HttpsError('not-found', 'Restaurante não encontrado.');
   }
+  validarAcessoOperacionalPlano(restDoc.data() || {});
 
   // Busca membro com o crachaToken informado
   const equipeSnap = await restDoc.ref.collection('equipe').where('crachaToken', '==', crachaToken).limit(1).get();
@@ -406,6 +408,7 @@ async function executarLoginComPin(firestoreDb, data, rawRequest) {
   if (!restDoc.exists) {
     throw new functions.https.HttpsError('not-found', 'Restaurante não encontrado.');
   }
+  validarAcessoOperacionalPlano(restDoc.data() || {});
 
   const realRestauranteId = restDoc.id;
   const pinLimpo = String(pin).trim();
@@ -605,6 +608,7 @@ async function executarGerenciarQrAcessoSetor(firestoreDb, authUid, authToken, p
 
   const restDataInicial = restDoc.data() || {};
   const isSuperadmin = authToken?.superadmin === true;
+  if (!isSuperadmin && acao !== 'revogar' && setor !== 'admin') validarAcessoOperacionalPlano(restDataInicial);
   const isOwner = restDataInicial.ownerId === authUid;
   if (!isOwner && !isSuperadmin) {
     throw new functions.https.HttpsError(
@@ -739,6 +743,7 @@ async function executarLoginComQrSetor(firestoreDb, data, rawRequest, authApi = 
 
   const realRestauranteId = restDoc.id;
   const restData = restDoc.data() || {};
+  if (setor !== 'admin') validarAcessoOperacionalPlano(restData);
   if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
     throw new functions.https.HttpsError(
       'failed-precondition',
