@@ -186,7 +186,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
       }
 
       // 2. Cadastra usuário e instância no backend (Voucher B2B ou Free automático)
-      const codigoAtivacao = codVoucher || "FREE_AUTO";
+      const codigoAtivacao = codVoucher || "TRIAL_30D";
       await cadastrar(
         cadastroEmail.trim(),
         cadastroSenha,
