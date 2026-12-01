@@ -2523,7 +2523,8 @@ export function AdminDashboard({
                   <span className="text-2xl font-black text-rose-600 tracking-tight">R$ 39,90</span>
                   <span className="text-[11px] text-muted-foreground">/mês</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">Cardápio digital PWA, QR Code, link direto para WhatsApp e itens ilimitados.</p>\n                {essencialBloqueado && <p className="text-[11px] text-blue-700 mt-2">Disponível após o término do trial, da assinatura Pro ou do benefício patrocinado vigente.</p>}
+                <p className="text-[11px] text-muted-foreground leading-snug">Cardápio digital PWA, QR Code, link direto para WhatsApp e itens ilimitados.</p>
+                {essencialBloqueado && <p className="text-[11px] text-blue-700 mt-2">Disponível após o término do trial, da assinatura Pro ou do benefício patrocinado vigente.</p>}
               </div>
               <div className="mt-3 pt-2 border-t border-border/60 text-xs font-semibold text-muted-foreground">Suporte padrão</div>
             </div>

@@ -1229,6 +1229,8 @@ async function main() {
     assert.ok(backend.includes("essencial_mensal_v1"));
     assert.ok(backend.includes("preco: 39.90"));
     assert.ok(backend.includes("preco: 119.90"));
+    assert.ok(backend.includes("assinaturaProAindaAtiva"));
+    assert.ok(backend.includes("patrocinioAindaAtivo"));
     assert.ok(backend.includes("pro_mensal:"));
     assert.ok(backend.includes("pro_semestral:"));
     assert.ok(landing.includes("30 dias grátis"));
