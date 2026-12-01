@@ -240,6 +240,49 @@ async function main() {
     }
   });
 
+  await runTest("Mercado Pago: novos preços Essencial e Pro são definidos no servidor", async () => {
+    const oldFetch = global.fetch;
+    const oldToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+    const oldAppUrl = process.env.MAYAMENU_APP_URL;
+    const oldLiveMode = process.env.MERCADO_PAGO_LIVE_MODE;
+    const payloads = [];
+    try {
+      process.env.MERCADO_PAGO_ACCESS_TOKEN = "TEST-token-comercial";
+      process.env.MAYAMENU_APP_URL = "https://app.mayamenu.test";
+      process.env.MERCADO_PAGO_LIVE_MODE = "false";
+      global.fetch = async (_url, options) => {
+        payloads.push(JSON.parse(options.body));
+        return new Response(JSON.stringify({
+          id: "pref-comercial-" + payloads.length,
+          init_point: "https://checkout.live.test",
+          sandbox_init_point: "https://checkout.sandbox.test",
+          collector_id: 12345,
+        }), { status: 201, headers: { "content-type": "application/json" } });
+      };
+      const planos = [
+        { id: "essencial_mensal_2026", owner: "owner_essencial_price", rest: "rest_essencial_price", cents: 3990, price: 39.90 },
+        { id: "pro_mensal_2026", owner: "owner_pro_price", rest: "rest_pro_price", cents: 11990, price: 119.90 },
+      ];
+      for (const item of planos) {
+        await db.doc("restaurantes/" + item.rest).set({ ownerId: item.owner, nome: "Restaurante " + item.id, plano: "free" });
+        const result = await executarCriarPreferenciaProBackend(db, {
+          uid: item.owner,
+          token: { email: item.owner + "@example.test", firebase: { sign_in_provider: "password" } },
+        }, { restauranteId: item.rest, planoId: item.id });
+        assert.strictEqual(result.sucesso, true);
+        assert.strictEqual(payloads[payloads.length - 1].items[0].unit_price, item.price);
+        const attempt = await db.doc("pagamentos_pro/" + result.attemptId).get();
+        assert.strictEqual(attempt.data().valorCentavos, item.cents);
+        assert.strictEqual(attempt.data().planoId, item.id);
+      }
+    } finally {
+      global.fetch = oldFetch;
+      if (oldToken === undefined) delete process.env.MERCADO_PAGO_ACCESS_TOKEN; else process.env.MERCADO_PAGO_ACCESS_TOKEN = oldToken;
+      if (oldAppUrl === undefined) delete process.env.MAYAMENU_APP_URL; else process.env.MAYAMENU_APP_URL = oldAppUrl;
+      if (oldLiveMode === undefined) delete process.env.MERCADO_PAGO_LIVE_MODE; else process.env.MERCADO_PAGO_LIVE_MODE = oldLiveMode;
+    }
+  });
+
   await runTest("Mercado Pago: valida assinatura HMAC do webhook e rejeita adulteração", async () => {
     const secret = "segredo-webhook-teste";
     const dataId = "123456789";
