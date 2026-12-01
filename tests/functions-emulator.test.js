@@ -375,14 +375,14 @@ async function main() {
         },
       }, {
         restauranteId: "rest_mp_checkout",
-        planoId: "pro_mensal",
+        planoId: "pro_mensal_2026",
         preco: 0.01,
         baseUrl: "https://attacker.example",
       });
 
       assert.strictEqual(result.sucesso, true);
       assert.strictEqual(result.initPoint, "https://checkout.sandbox.test");
-      assert.strictEqual(preferencePayload.items[0].unit_price, 49.90);
+      assert.strictEqual(preferencePayload.items[0].unit_price, 119.90);
       assert.strictEqual(preferencePayload.external_reference, result.attemptId);
       assert.strictEqual(preferencePayload.back_urls.success.startsWith("https://app.mayamenu.test/"), true);
       assert.strictEqual(preferencePayload.back_urls.success.includes("attacker.example"), false);
@@ -391,7 +391,7 @@ async function main() {
       assert.ok(Date.parse(preferencePayload.expiration_date_to) - Date.parse(preferencePayload.expiration_date_from) >= 71 * 60 * 60 * 1000);
       const attempt = await db.doc(`pagamentos_pro/${result.attemptId}`).get();
       assert.strictEqual(attempt.data().status, "pending");
-      assert.strictEqual(attempt.data().valorCentavos, 4990);
+      assert.strictEqual(attempt.data().valorCentavos, 11990);
       assert.strictEqual(attempt.data().collectorId, "12345");
     } finally {
       global.fetch = oldFetch;
@@ -427,6 +427,13 @@ async function main() {
         { id: "essencial_mensal_2026", owner: "owner_essencial_price", rest: "rest_essencial_price", cents: 3990, price: 39.90 },
         { id: "pro_mensal_2026", owner: "owner_pro_price", rest: "rest_pro_price", cents: 11990, price: 119.90 },
       ];
+      await assert.rejects(
+        () => executarCriarPreferenciaProBackend(db, {
+          uid: "owner_legacy_price",
+          token: { firebase: { sign_in_provider: "password" } },
+        }, { restauranteId: "rest_legacy_price", planoId: "pro_mensal" }),
+        /indisponível para novas contratações/i
+      );
       for (const item of planos) {
         await db.doc("restaurantes/" + item.rest).set({ ownerId: item.owner, nome: "Restaurante " + item.id, plano: "free" });
         const result = await executarCriarPreferenciaProBackend(db, {
@@ -615,7 +622,7 @@ async function main() {
         () => executarCriarPreferenciaProBackend(
           db,
           { uid: "owner_mp_mode_required", token: { firebase: { sign_in_provider: "password" } } },
-          { restauranteId: restRef.id, planoId: "pro_mensal" }
+          { restauranteId: restRef.id, planoId: "pro_mensal_2026" }
         ),
         /MERCADO_PAGO_LIVE_MODE deve ser configurado explicitamente/i
       );
