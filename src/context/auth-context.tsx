@@ -248,7 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { validarLicencaParaAtivacao, ativarLicencaEInstanciaAtomica } = await import(
         "@/lib/licenca-service"
       );
-      if (codigoLicenca.trim().toUpperCase() !== "FREE_AUTO") {
+      if (codigoLicenca.trim().toUpperCase() !== "TRIAL_30D") {
         const validacao = await validarLicencaParaAtivacao(codigoLicenca);
         if (!validacao.valida) {
           throw new Error(validacao.motivo || "Código de concessão inválido ou já utilizado.");
