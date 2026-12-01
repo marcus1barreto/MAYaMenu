@@ -562,8 +562,10 @@ export async function alterarPlanoRestaurante(
   const restRef = doc(db, "restaurantes", restauranteId);
   const patchRest = {
     plano: novoPlano,
+    planoAdminOverride: novoPlano,
     maxMesas: novosLimites.maxMesas,
     maxPratos: novosLimites.maxPratos,
+    maxItensMenu: novosLimites.maxItensMenu,
     licenca: { plano: novoPlano, limites: novosLimites },
     atualizadoEm: serverTimestamp(),
   };
