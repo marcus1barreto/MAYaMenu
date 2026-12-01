@@ -1572,7 +1572,7 @@ async function main() {
     ];
     const r = await Promise.allSettled(chamadas);
     const ok = r.slice(0, 4);
-    assert.ok(ok.every((x) => x.status === "fulfilled"));
+    assert.ok(ok.every((x) => x.status === "fulfilled"), JSON.stringify(ok.map((x) => x.status === "rejected" ? { status: x.status, code: x.reason?.code, message: x.reason?.message } : x.value)));
     assert.strictEqual(ok.filter((x) => x.value.idempotente === false).length, 1);
     assert.ok(r.slice(4).every((x) => x.status === "rejected"), "chamadas não autorizadas/inválidas devem ser rejeitadas");
     assert.strictEqual((await comanda.get()).data().status, "pago");
@@ -1728,6 +1728,7 @@ async function main() {
       numero: 9, ativa: true, statusEstrutural: "livre", qrVersao: 1,
     });
     await executarFecharComanda(db, "garcom_e", {}, { ...base, mesa: 9, clienteId: "cli_kds_legado" });
+    await executarLiberarMesa(db, "garcom_e", {}, { ...base, mesa: 9, comandasIds: ["cli_kds_legado"] });
     await rest.collection("kds_tickets").doc("ticket_legado_9").set({
       mesa: "outra-representacao",
       numeroMesa: "9",
