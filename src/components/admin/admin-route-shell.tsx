@@ -53,6 +53,13 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
     }
 
     if (ehSessaoQrAdmin) {
+      const planoSemOperacao = Boolean(
+        restaurante && ["essencial", "trial_expired"].includes(getStatusPlanoComercial(restaurante))
+      );
+      if (planoSemOperacao) {
+        if (modo !== "gerencial" || redirectRoot) router.replace("/admin/gerencial");
+        return;
+      }
       if (redirectRoot && restaurante) {
         const searchAtual =
           typeof window !== "undefined" ? window.location.search : "";
