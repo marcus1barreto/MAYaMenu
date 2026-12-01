@@ -2504,19 +2504,19 @@ export function AdminDashboard({
           {/* SELEÇÃO DOS PLANOS MENSAIS */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-2">
             <div
-              onClick={() => setPlanoCheckoutSelecionado("essencial_mensal_v1")}
+              onClick={() => { if (!trialProAtivo) setPlanoCheckoutSelecionado("essencial_mensal_v1"); }}
               className={`relative cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${planoCheckoutSelecionado === "essencial_mensal_v1" ? "border-rose-600 bg-rose-50/40 shadow-md ring-2 ring-rose-600/20" : "border-border bg-card hover:border-slate-300:border-slate-700"}`}
             >
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-bold text-foreground">Plano Essencial</span>
-                  <input type="radio" name="plano" checked={planoCheckoutSelecionado === "essencial_mensal_v1"} onChange={() => setPlanoCheckoutSelecionado("essencial_mensal_v1")} className="accent-rose-600" />
+                  <input type="radio" name="plano" checked={planoCheckoutSelecionado === "essencial_mensal_v1"} disabled={trialProAtivo} onChange={() => { if (!trialProAtivo) setPlanoCheckoutSelecionado("essencial_mensal_v1"); }} className="accent-rose-600" />
                 </div>
                 <div className="flex items-baseline gap-1 my-1">
                   <span className="text-2xl font-black text-rose-600 tracking-tight">R$ 39,90</span>
                   <span className="text-[11px] text-muted-foreground">/mês</span>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">Cardápio digital PWA, QR Code, link direto para WhatsApp e itens ilimitados.</p>
+                <p className="text-[11px] text-muted-foreground leading-snug">Cardápio digital PWA, QR Code, link direto para WhatsApp e itens ilimitados.</p>\n                {trialProAtivo && <p className="text-[11px] text-blue-700 mt-2">Disponível para contratação ao fim do seu teste Pro.</p>}
               </div>
               <div className="mt-3 pt-2 border-t border-border/60 text-xs font-semibold text-muted-foreground">Suporte padrão</div>
             </div>

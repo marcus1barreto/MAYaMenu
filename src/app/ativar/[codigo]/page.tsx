@@ -226,7 +226,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
               Licença Verificada: {licenca.id} ({licenca.plano.toUpperCase()})
             </Badge>
             <span className="text-xs font-medium text-neutral-500">
-              Até {licenca.limites?.maxMesas ?? (licenca.plano === "pro" ? 20 : 5)} mesas • Cardápio sem limite de itens
+              {licenca.plano === "essencial" ? "Cardápio digital • Sem gestão de mesas" : `Até ${licenca.limites?.maxMesas ?? (licenca.plano === "pro" ? 20 : 5)} mesas • Cardápio sem limite de itens`}
             </span>
           </div>
         </div>

@@ -356,15 +356,23 @@ export function SuperAdminHelpView() {
             <tbody className="divide-y divide-neutral-100">
               <tr className="hover:bg-neutral-50/60">
                 <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">
-                  <Badge variant="outline" className="border-neutral-300 bg-neutral-100 text-neutral-800 font-bold">
-                    FREE
-                  </Badge>
+                  <Badge variant="outline" className="border-neutral-300 bg-neutral-100 text-neutral-800 font-bold">FREE LEGADO</Badge>
                 </td>
                 <td className="p-4 font-semibold tabular-nums">Sem limite</td>
-                <td className="p-4 font-semibold tabular-nums">Legado: até 5 mesas</td>
-                <td className="p-4 text-emerald-700 font-bold">Sim</td>
-                <td className="p-4 text-emerald-700 font-bold">Sim</td>
-                <td className="p-4 text-neutral-600">Degustação, cafeterias pequenas, food trucks</td>
+                <td className="p-4 font-semibold tabular-nums">Até 5 mesas (concessões antigas)</td>
+                <td className="p-4 text-emerald-700 font-bold">Conforme concessão</td>
+                <td className="p-4 text-emerald-700 font-bold">Conforme concessão</td>
+                <td className="p-4 text-neutral-600">Contas legadas e concessões explícitas</td>
+              </tr>
+              <tr className="hover:bg-neutral-50/60">
+                <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">
+                  <Badge variant="outline" className="border-sky-300 bg-sky-50 text-sky-900 font-bold">ESSENCIAL</Badge>
+                </td>
+                <td className="p-4 font-semibold tabular-nums">Sem limite</td>
+                <td className="p-4 font-semibold tabular-nums">Sem gestão de mesas</td>
+                <td className="p-4 text-neutral-500 font-bold">Não</td>
+                <td className="p-4 text-neutral-500 font-bold">Não</td>
+                <td className="p-4 text-neutral-600">Cardápio digital, QR Code e WhatsApp</td>
               </tr>
               <tr className="hover:bg-neutral-50/60">
                 <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">

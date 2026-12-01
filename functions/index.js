@@ -3812,6 +3812,15 @@ async function executarCriarPreferenciaProBackend(firestoreDb, auth, payload) {
   if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
     throw new functions.https.HttpsError('failed-precondition', 'Restaurante suspenso; checkout indisponível.');
   }
+  const trialExpiracaoAtual = restData.assinatura?.planoId === 'trial_pro_30d'
+    ? millisDataAtivacao(restData.assinatura.dataExpiracao)
+    : null;
+  if (plano.planoTipo === 'essencial' && trialExpiracaoAtual !== null && trialExpiracaoAtual > Date.now()) {
+    throw new functions.https.HttpsError(
+      'failed-precondition',
+      'O Plano Essencial poderá ser contratado ao final do Free Trial de 30 dias. Durante a avaliação, seu acesso integral ao Pro permanece ativo.'
+    );
+  }
 
   const liveModeRaw = String(process.env.MERCADO_PAGO_LIVE_MODE || '').trim().toLowerCase();
   if (liveModeRaw !== 'true' && liveModeRaw !== 'false') {
