@@ -9,53 +9,41 @@
 
 import type { PlanoTipo, LimitesPlano, Restaurante } from "@/types";
 import { LIMITES_POR_PLANO } from "@/lib/licenca-service";
+import { parseDateToMillis } from "@/lib/datas";
 
 type RestauranteComLicenca = Pick<
   Restaurante,
-  "plano" | "maxMesas" | "maxPratos" | "maxItensMenu" | "licenca" | "assinatura" | "patrocinio"
+  "plano" | "maxMesas" | "maxPratos" | "maxItensMenu" | "licenca" | "assinatura" | "patrocinio" | "trialInicioEm" | "trialFimEm" | "trialStatus"
 >;
 
-/** Plano efetivo do restaurante ('free' quando não houver nenhum registrado). */
-export function getPlanoRestaurante(restaurante?: RestauranteComLicenca | null): PlanoTipo {
-  const planoId = restaurante?.assinatura?.planoId?.toLowerCase();
-  const assinaturaInativa =
-    restaurante?.assinatura?.status === "cancelada" ||
-    restaurante?.assinatura?.status === "suspensa";
-
-  if (planoId && !assinaturaInativa) {
-    if (planoId.includes("enterprise")) return "enterprise";
-    if (planoId.includes("pro") || planoId.includes("patrocinado")) return "pro";
-  }
-
-  if (restaurante?.patrocinio?.ativo === true) {
-    return "pro";
-  }
-
-  return restaurante?.plano ?? restaurante?.licenca?.plano ?? "free";
+export type StatusPlanoComercial = "trial" | "trial_expired" | "essencial" | "pro" | "legacy";
+export function getStatusPlanoComercial(restaurante?: RestauranteComLicenca | null, agoraMs = Date.now()): StatusPlanoComercial {
+ const planoId=restaurante?.assinatura?.planoId?.toLowerCase()||"";
+ const assinaturaAtiva=restaurante?.assinatura?.status==="ativa";
+ const fimAssinatura=parseDateToMillis(restaurante?.assinatura?.dataExpiracao);
+ const assinaturaVigente=assinaturaAtiva&&(fimAssinatura===null||fimAssinatura>agoraMs);
+ if(assinaturaVigente&&planoId.includes("essencial"))return "essencial";
+ if(assinaturaVigente&&(planoId.includes("pro")||planoId.includes("patrocinado")||planoId.includes("enterprise")))return "pro";
+ const fimPatrocinio=parseDateToMillis(restaurante?.patrocinio?.dataExpiracao);
+ if(restaurante?.patrocinio?.ativo===true&&(fimPatrocinio===null||fimPatrocinio>agoraMs))return "pro";
+ const fimTrial=parseDateToMillis(restaurante?.trialFimEm);
+ if(fimTrial!==null)return agoraMs<fimTrial?"trial":"trial_expired";
+ if(restaurante?.plano==="essencial")return "essencial";
+ if(restaurante?.plano==="pro"||restaurante?.plano==="enterprise")return "pro";
+ return "legacy";
 }
-
-/** Limites efetivos (mesas e itens de menu) do restaurante. */
+export function getPlanoRestaurante(restaurante?: RestauranteComLicenca | null): PlanoTipo {
+ const status=getStatusPlanoComercial(restaurante);
+ if(status==="trial"||status==="pro")return "pro";
+ if(status==="essencial")return "essencial";
+ if(status==="trial_expired")return "free";
+ return restaurante?.plano??restaurante?.licenca?.plano??"free";
+}
 export function getLimitesLicenca(restaurante?: RestauranteComLicenca | null): LimitesPlano {
-  const padrao = LIMITES_POR_PLANO[getPlanoRestaurante(restaurante)];
-
-  const maxMesas =
-    restaurante?.assinatura?.limites?.maxMesas ??
-    restaurante?.licenca?.limites?.maxMesas ??
-    restaurante?.maxMesas ??
-    padrao.maxMesas;
-
-  const maxItens =
-    restaurante?.assinatura?.limites?.maxItensMenu ??
-    restaurante?.licenca?.limites?.maxItensMenu ??
-    restaurante?.licenca?.limites?.maxPratos ??
-    restaurante?.maxItensMenu ??
-    restaurante?.maxPratos ??
-    padrao.maxPratos;
-
-  return {
-    maxMesas,
-    maxPratos: maxItens,
-    maxItensMenu: maxItens,
-    modulosPermitidos: restaurante?.assinatura?.limites?.modulosPermitidos,
-  };
+ const status=getStatusPlanoComercial(restaurante);
+ const padrao=LIMITES_POR_PLANO[getPlanoRestaurante(restaurante)];
+ if(status==="trial_expired"||status==="essencial")return {maxMesas:0,maxPratos:9999,maxItensMenu:9999,modulosPermitidos:["cardapio"]};
+ const maxMesas=status==="trial"?LIMITES_POR_PLANO.pro.maxMesas:restaurante?.assinatura?.limites?.maxMesas??restaurante?.licenca?.limites?.maxMesas??restaurante?.maxMesas??padrao.maxMesas;
+ const maxItens=restaurante?.assinatura?.limites?.maxItensMenu??restaurante?.licenca?.limites?.maxItensMenu??restaurante?.licenca?.limites?.maxPratos??restaurante?.maxItensMenu??restaurante?.maxPratos??padrao.maxPratos;
+ return {maxMesas,maxPratos:maxItens,maxItensMenu:maxItens,modulosPermitidos:status==="trial"?LIMITES_POR_PLANO.pro.modulosPermitidos:restaurante?.assinatura?.limites?.modulosPermitidos};
 }
