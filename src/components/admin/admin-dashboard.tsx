@@ -2437,12 +2437,12 @@ export function AdminDashboard({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-2">
             <button type="button" onClick={() => setPlanoCheckoutSelecionado("essencial_mensal_2026")} className={`text-left rounded-2xl p-4 border-2 ${planoCheckoutSelecionado === "essencial_mensal_2026" ? "border-rose-600 bg-rose-50/40" : "border-border bg-card"}`}>
               <span className="text-xs font-bold">Essencial</span><div className="text-2xl font-black text-rose-600 mt-2">R$ 39,90 <span className="text-xs font-medium text-muted-foreground">/mês</span></div>
-              <p className="text-[11px] text-muted-foreground mt-2">Cardápio digital PWA e catálogo online. Sem mesas, comandas ou pedidos.</p>
+              <p className="text-[11px] text-muted-foreground mt-2">Cardápio digital PWA e catálogo online. Sem mesas, comandas ou pedidos. Tarifa flexível mensal, pré-paga e sem renovação automática.</p>
               <span className="block mt-3 text-xs font-bold">{planoCheckoutSelecionado === "essencial_mensal_2026" ? "✓ Selecionado" : "Selecionar Essencial"}</span>
             </button>
             <button type="button" onClick={() => setPlanoCheckoutSelecionado("pro_mensal_2026")} className={`text-left rounded-2xl p-4 border-2 ${planoCheckoutSelecionado === "pro_mensal_2026" ? "border-rose-600 bg-rose-50/40" : "border-border bg-card"}`}>
               <span className="text-xs font-bold">Pro • Operação completa</span><div className="text-2xl font-black text-rose-600 mt-2">R$ 119,90 <span className="text-xs font-medium text-muted-foreground">/mês</span></div>
-              <p className="text-[11px] text-muted-foreground mt-2">Até 20 mesas, pedidos, comandas, KDS, garçom, equipe e relatórios.</p>
+              <p className="text-[11px] text-muted-foreground mt-2">Até 20 mesas, pedidos, comandas, KDS, garçom, equipe e relatórios. Tarifa flexível mensal, pré-paga e sem renovação automática.</p>
               <span className="block mt-3 text-xs font-bold">{planoCheckoutSelecionado === "pro_mensal_2026" ? "✓ Selecionado" : "Selecionar Pro"}</span>
             </button>
           </div>
