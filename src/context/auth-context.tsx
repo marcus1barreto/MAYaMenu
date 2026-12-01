@@ -244,7 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   ) => {
     setCarregando(true);
     try {
-      // 1. Validação estrita inicial da Licença / Concessão (dispensada no auto-cadastro Free)
+      // 1. Validação inicial da concessão (dispensada na avaliação gratuita de 30 dias)
       const { validarLicencaParaAtivacao, ativarLicencaEInstanciaAtomica } = await import(
         "@/lib/licenca-service"
       );
