@@ -147,6 +147,7 @@ export function AdminDashboard({
   const [modalConfigAberto, setModalConfigAberto] = useState(false);
   const [modalProAberto, setModalProAberto] = useState(false);
   const [planoCheckoutSelecionado, setPlanoCheckoutSelecionado] = useState<"essencial_mensal_2026" | "pro_mensal_2026">("essencial_mensal_2026");
+  const [agoraPlano, setAgoraPlano] = useState(() => Date.now());
   const [iniciandoCheckout, setIniciandoCheckout] = useState(false);
   const [avisoCheckout, setAvisoCheckout] = useState<{ tipo: "sucesso" | "erro" | "info"; msg: string } | null>(null);
   const [itensCardapio, setItensCardapio] = useState<MenuItem[]>([]);
@@ -411,10 +412,15 @@ export function AdminDashboard({
 
   // Controle de Mesas do Salão (sincronizadas com Firestore conforme o limite do plano)
   const { maxMesas, maxItensMenu } = getLimitesLicenca(restaurante);
-  const statusPlanoComercial = getStatusPlanoComercial(restaurante);
+  const statusPlanoComercial = getStatusPlanoComercial(restaurante, agoraPlano);
   const planoComOperacao = statusPlanoComercial === "trial" || statusPlanoComercial === "pro" || statusPlanoComercial === "legacy";
   const moduloGarcomAtivo = moduloAtivo("mod.garcom_salao") && planoComOperacao;
   const moduloAnalyticsAtivo = moduloAtivo("mod.analytics_historico") && (statusPlanoComercial === "trial" || statusPlanoComercial === "pro");
+  useEffect(() => {
+    const intervalo = window.setInterval(() => setAgoraPlano(Date.now()), 60_000);
+    return () => window.clearInterval(intervalo);
+  }, []);
+
   useEffect(() => {
     if (statusPlanoComercial === "essencial" || statusPlanoComercial === "trial_expired") {
       setAbaAtiva("cardapio");
