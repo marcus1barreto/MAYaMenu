@@ -95,13 +95,13 @@ export function CartaoConcessaoModal({
         <div className="bg-primary p-5 sm:p-6 text-primary-foreground text-center shrink-0">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold uppercase tracking-wider mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            Emissão de Concessão Digital
+            {ehAvaliacao ? "Avaliação gratuita iniciada" : "Emissão de Concessão Digital"}
           </div>
           <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight text-white">
             Seu Passe de Acesso está Pronto!
           </DialogTitle>
           <DialogDescription className="text-xs text-rose-100 max-w-md mx-auto mt-1">
-            Receba sua credencial digital. O MAYaMenu está configurado e pronto para o primeiro pedido do salão.
+            {ehAvaliacao ? "Sua avaliação Pro está ativa por 30 dias, sem cobrança automática. O MAYaMenu está pronto para começar." : "Receba sua credencial digital. O MAYaMenu está configurado e pronto para o primeiro pedido do salão."}
           </DialogDescription>
         </div>
 
