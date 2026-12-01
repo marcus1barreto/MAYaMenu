@@ -106,6 +106,15 @@ async function main() {
     const persistido = await db.doc("restaurantes/" + ownerUid).get();
     assert.strictEqual(persistido.data().trialFimEm, resultado.trialFimEm);
     assert.strictEqual(persistido.data().maxMesas, 20);
+    const repetido = await _internal.executarAtivarInstancia(
+      db,
+      ownerUid,
+      { email: ownerUid + "@example.test", firebase: { sign_in_provider: "password" } },
+      { modoAutoCadastroTrial: true, slug, restauranteNome: "Restaurante em Avaliação", modoOperacao: "hibrido" },
+      { ip: "127.0.0.1", headers: {} }
+    );
+    assert.strictEqual(repetido.idempotente, true);
+    assert.strictEqual(repetido.trialFimEm, resultado.trialFimEm, "retry não reinicia os 30 dias");
   });
 
   await runTest("Comercial: job de expiração bloqueia mesas sem converter para Essencial e preserva direitos pagos/patrocinados", async () => {
