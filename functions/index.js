@@ -538,6 +538,7 @@ exports.listarEquipePublica = functions.https.onCall(async (data, context) => {
   if (!restDoc.exists) {
     return { membros: [] };
   }
+  validarAcessoOperacionalPlano(restDoc.data() || {});
 
   let q = restDoc.ref.collection('equipe');
   if (role) {
