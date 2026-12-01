@@ -413,6 +413,7 @@ export function SuperAdminView() {
             ? {
               ...r,
               plano: novoPlano,
+              planoAdminOverride: novoPlano,
               maxMesas: novosLimites.maxMesas,
               maxPratos: novosLimites.maxPratos,
               licenca: {
