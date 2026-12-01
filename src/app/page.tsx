@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "MAYaMenu | Menus Inteligentes para Restaurantes, Bares e Lanchonetes",
     description:
-      "Tecnologia de grandes restaurantes acessível para o seu negócio. Comece grátis com 5 mesas e sem limite de itens — e amplie por apenas R$ 8,00/mês por mesa extra (27 centavos por dia).",
+      "Tecnologia de grandes restaurantes acessível para o seu negócio. Experimente todos os recursos do Pro por 30 dias e depois escolha Essencial ou Pro.",
   },
 };
 
@@ -180,7 +180,7 @@ export default function LandingPage() {
                   href="/admin"
                   className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 text-sm sm:text-base font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-lg shadow-rose-600/25 active:scale-95 transition-all group text-center"
                 >
-                  <span>Experimente a versão free</span>
+                  <span>Começar avaliação gratuita</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
                 </Link>
               </div>
