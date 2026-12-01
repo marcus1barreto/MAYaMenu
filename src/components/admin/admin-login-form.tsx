@@ -203,7 +203,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
       // 3. Aciona a transição do Cartão de Concessão Digital
       setConcessaoEmitida({
         restauranteNome: nomeRestaurante.trim(),
-        codigoLicenca: codVoucher || "FREE",
+        codigoLicenca: codVoucher || "TRIAL-30D",
         slug: slugFinal,
         whatsapp: whatsapp.trim(),
       });
@@ -241,7 +241,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
           codigoLicenca={concessaoEmitida.codigoLicenca}
           slug={concessaoEmitida.slug}
           whatsapp={concessaoEmitida.whatsapp}
-          planoNome={patrocinioValidado ? "Plano Pro Patrocinado" : "Plano Gratuito"}
+          planoNome={patrocinioValidado ? "Plano Pro Patrocinado" : "Free Trial Pro por 30 dias"}
           onConcluir={handleConcluirConcessao}
         />
       )}
@@ -372,7 +372,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             ) : (
               <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-2xl flex items-center gap-2.5 text-xs text-neutral-600">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>Concessão Free Vitalícia: sem mensalidade, sem cartão de crédito.</span>
+                <span>30 dias grátis com acesso completo ao Plano Pro. Sem cobrança, fidelidade ou multa durante a avaliação.</span>
               </div>
             )}
 
@@ -515,7 +515,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
                   ? "Emitindo Concessão..."
                   : patrocinioValidado
                   ? "Ativar Meu Acesso Patrocinado Plus"
-                  : "Emitir Meu Cartão de Acesso Free"}
+                  : "Iniciar meu teste grátis de 30 dias"}
               </span>
               <ArrowRight className="w-4 h-4" />
             </Button>
