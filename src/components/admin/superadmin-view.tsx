@@ -134,7 +134,7 @@ export function SuperAdminView() {
   >([]);
   const [abaAtiva, setAbaAtiva] = useState<"restaurantes" | "ativas" | "vencidas" | "arquivo_morto" | "patrocinadores" | "chamados" | "diagnostico">("restaurantes");
   const [filtro, setFiltro] = useState<string>("");
-  const [planoSelecionado, setPlanoSelecionado] = useState<PlanoTipo>("free");
+  const [planoSelecionado, setPlanoSelecionado] = useState<PlanoTipo>("essencial");
   const [responsavel, setResponsavel] = useState("");
   const [notas, setNotas] = useState("");
   const [validadeHoras, setValidadeHoras] = useState<string>("48");
@@ -1304,7 +1304,7 @@ export function SuperAdminView() {
                               : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
                               }`}
                           >
-                            {p}
+                            {p === "free" ? "FREE LEGADO" : p}
                           </button>
                         );
                       })}
@@ -1331,8 +1331,9 @@ export function SuperAdminView() {
                         type="button"
                         onClick={() => aplicarPreset("free", "48")}
                         className="px-2.5 py-1 rounded-lg text-xs font-bold bg-muted hover:bg-muted/80 text-foreground border border-border transition-colors"
+                        title="Concessão Free legada e temporária; não usar como plano padrão de novos cadastros"
                       >
-                        Free 48h
+                        Free legado 48h
                       </button>
                       <button
                         type="button"
