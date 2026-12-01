@@ -135,7 +135,6 @@ exports.setStaffRole = functions.https.onCall(async (data, context) => {
   const realRestauranteId = restDoc.id;
   const restData = restDoc.data();
   const isSuperadmin = context.auth.token?.superadmin === true;
-  if (!isSuperadmin) validarAcessoOperacionalPlano(restData);
   // Blindagem contra vazamento horizontal: claims role=='owner' só valem para o restauranteId vinculado
   const isOwner = restData?.ownerId === callerUid;
 
@@ -145,6 +144,7 @@ exports.setStaffRole = functions.https.onCall(async (data, context) => {
       'Apenas o dono do restaurante ou superadmin pode gerenciar membros da equipe.'
     );
   }
+  if (!isSuperadmin) validarAcessoOperacionalPlano(restData);
 
   const nomeFormatado = String(nome || '').trim() || email.trim().split('@')[0];
   // A senha Firebase nunca é o PIN operacional. Conta nova recebe segredo aleatório
@@ -608,7 +608,6 @@ async function executarGerenciarQrAcessoSetor(firestoreDb, authUid, authToken, p
 
   const restDataInicial = restDoc.data() || {};
   const isSuperadmin = authToken?.superadmin === true;
-  if (!isSuperadmin && acao !== 'revogar' && setor !== 'admin') validarAcessoOperacionalPlano(restDataInicial);
   const isOwner = restDataInicial.ownerId === authUid;
   if (!isOwner && !isSuperadmin) {
     throw new functions.https.HttpsError(
@@ -616,6 +615,7 @@ async function executarGerenciarQrAcessoSetor(firestoreDb, authUid, authToken, p
       'Apenas o proprietário do estabelecimento pode gerenciar os QR codes de setor.'
     );
   }
+  if (!isSuperadmin && acao !== 'revogar' && setor !== 'admin') validarAcessoOperacionalPlano(restDataInicial);
 
   const tokenGerado = acao === 'revogar' ? null : crypto.randomBytes(24).toString('hex');
   const agoraIso = new Date().toISOString();
