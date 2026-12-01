@@ -3475,10 +3475,16 @@ async function executarProcessarPagamentoProAprovado(firestoreDb, attemptId, pay
       throw new functions.https.HttpsError('failed-precondition', 'Plano ou preço da tentativa inválido.');
     }
 
-    const agora=new Date();
-    const expiracoesProVigentes=plano.plano==='pro'?[restData.assinatura?.dataExpiracao,restData.patrocinio?.dataExpiracao].map(millisDataAtivacao).filter((t)=>t!==null&&t>agora.getTime()):[];
-    // Essencial inicia sua própria vigência; Pro pode estender direito Pro ainda ativo.
-    const dataBase=expiracoesProVigentes.length?new Date(Math.max(...expiracoesProVigentes)):agora;
+    const agora = new Date();
+    const planoAssinaturaAtual = String(restData.assinatura?.planoId || '').toLowerCase();
+    const assinaturaAtualEhPro = planoAssinaturaAtual.includes('pro') || planoAssinaturaAtual.includes('patrocinado');
+    const expiracoesProVigentes = plano.plano === 'pro'
+      ? [assinaturaAtualEhPro ? restData.assinatura?.dataExpiracao : null, restData.patrocinio?.dataExpiracao]
+          .map(millisDataAtivacao)
+          .filter((timestamp) => timestamp !== null && timestamp > agora.getTime())
+      : [];
+    // Essencial inicia sua própria vigência; Pro só estende direito Pro pago ou patrocinado ainda ativo.
+    const dataBase = expiracoesProVigentes.length ? new Date(Math.max(...expiracoesProVigentes)) : agora;
     const novaDataExpiracao = adicionarMesesSemOverflow(dataBase, plano.mesesValidade).toISOString();
     const valorPago = Number(payment.transaction_amount);
     const metodoPagamento = String(payment.payment_type_id || payment.payment_method_id || 'mercadopago');
