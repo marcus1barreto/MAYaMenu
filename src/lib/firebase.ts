@@ -69,6 +69,7 @@ const b2bApp = getApps().find((instance) => instance.name === "mayamenu-b2b")
   || initializeApp(firebaseConfig, "mayamenu-b2b");
 export const b2bAuth: Auth = getAuth(b2bApp);
 export const b2bDb: Firestore = getFirestore(b2bApp, FIRESTORE_DATABASE_ID);
+export const b2bStorage: FirebaseStorage = getStorage(b2bApp);
 export const b2bFunctions: Functions = getFunctions(b2bApp, "us-central1");
 
 const OFFLINE_SESSION_KEY = "mayamenu_cliente_session_id";

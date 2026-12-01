@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import type { GrupoModificador } from "@/types";
 import { normalizarGrupoModificador } from "@/lib/modificadores";
+import { notificarToast } from "@/lib/feedback-ui";
 
 type OpcaoModificador = GrupoModificador["opcoes"][number];
 
@@ -42,7 +43,7 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
 
   const handleSalvarGrupo = () => {
     if (!grupoAtual.nome.trim() || grupoAtual.opcoes.length === 0) {
-      alert("O grupo precisa ter um nome e pelo menos uma opção.");
+      notificarToast("O grupo precisa ter um nome e pelo menos uma opção.", "aviso");
       return;
     }
 
@@ -97,7 +98,7 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
             <Settings2 className="w-3.5 h-3.5 text-primary" />
             Complementos e Variações
           </span>
-          <span className="text-[10px] text-muted-foreground font-normal">
+          <span className="text-xs text-muted-foreground font-normal">
             (Ponto, Adicionais, Retiradas)
           </span>
         </label>
@@ -113,30 +114,31 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
                   <div className="flex items-center gap-2">
                     <h4 className="text-sm font-bold text-foreground">{grp.nome}</h4>
                     {grp.obrigatorio && (
-                      <span className="text-[9px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                      <span className="text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 border border-amber-500/20">
                         Obrigatório
                       </span>
                     )}
                   </div>
-                  <p className="text-[10px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     {grp.opcoes.length} opções • Mín: {grp.minimo} / Máx: {grp.maximo}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       setGrupoAtual(grp);
                       setEditandoIndex(idx);
                     }}
-                    className="text-xs text-primary hover:underline font-bold"
+                    className="min-h-11 sm:min-h-9 px-3 rounded-xl text-xs text-primary hover:bg-primary/10 font-bold transition-colors"
                   >
                     Editar
                   </button>
                   <button
                     type="button"
+                    aria-label={`Remover grupo ${grp.nome}`}
                     onClick={() => removerGrupo(idx)}
-                    className="text-muted-foreground hover:text-red-500"
+                    className="size-11 sm:size-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-destructive hover:bg-red-50 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -150,7 +152,7 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
           type="button"
           variant="outline"
           onClick={handleAdicionarGrupo}
-          className="w-full h-10 border-dashed border-border hover:border-primary text-muted-foreground hover:text-primary hover:bg-muted/40 rounded-xl text-xs font-bold"
+          className="w-full min-h-11 sm:min-h-10 border-dashed border-border hover:border-primary text-muted-foreground hover:text-primary hover:bg-muted/40 rounded-xl text-xs font-bold"
         >
           <Plus className="w-4 h-4 mr-1.5" />
           Adicionar Grupo de Opções
@@ -170,7 +172,7 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
         <button
           type="button"
           onClick={() => setEditandoIndex(null)}
-          className="text-xs text-muted-foreground hover:text-foreground"
+          className="min-h-11 sm:min-h-9 px-3 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-muted"
         >
           Cancelar
         </button>
@@ -178,39 +180,50 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
 
       <div className="space-y-3">
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold uppercase text-muted-foreground">Nome do Grupo</label>
+          <label htmlFor="mod-grupo-nome" className="text-xs font-bold uppercase text-muted-foreground">
+            Nome do Grupo
+          </label>
           <Input
+            id="mod-grupo-nome"
             placeholder="Ex: Qual o ponto da carne?"
             value={grupoAtual.nome}
             onChange={(e) => setGrupoAtual({ ...grupoAtual, nome: e.target.value })}
-            className="h-9 bg-background border-input text-foreground text-xs"
+            className="min-h-11 sm:min-h-10 bg-background border-input text-foreground text-base sm:text-sm rounded-xl"
           />
         </div>
 
         <div className="flex items-center gap-4">
           <div className="flex-1 space-y-1.5">
-            <label className="text-[10px] font-bold uppercase text-muted-foreground">Mín. Escolhas</label>
+            <label htmlFor="mod-grupo-min" className="text-xs font-bold uppercase text-muted-foreground">
+              Mín. Escolhas
+            </label>
             <Input
+              id="mod-grupo-min"
               type="number"
+              inputMode="numeric"
               min="0"
               value={grupoAtual.minimo}
               onChange={(e) =>
                 setGrupoAtual({ ...grupoAtual, minimo: Math.max(0, parseInt(e.target.value) || 0) })
               }
-              className="h-9 bg-background border-input text-foreground text-xs"
+              className="min-h-11 sm:min-h-10 bg-background border-input text-foreground text-base sm:text-sm tabular-nums rounded-xl"
             />
           </div>
           <div className="flex-1 space-y-1.5">
-            <label className="text-[10px] font-bold uppercase text-muted-foreground">Máx. Escolhas</label>
+            <label htmlFor="mod-grupo-max" className="text-xs font-bold uppercase text-muted-foreground">
+              Máx. Escolhas
+            </label>
             <Input
+              id="mod-grupo-max"
               type="number"
+              inputMode="numeric"
               min="1"
               value={grupoAtual.maximo}
               onChange={(e) => {
                 const val = Math.max(1, parseInt(e.target.value) || 1);
                 setGrupoAtual({ ...grupoAtual, maximo: val });
               }}
-              className="h-9 bg-background border-input text-foreground text-xs"
+              className="min-h-11 sm:min-h-10 bg-background border-input text-foreground text-base sm:text-sm tabular-nums rounded-xl"
             />
           </div>
         </div>
@@ -218,7 +231,7 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
         <div className="flex items-center justify-between p-2.5 bg-muted/30 border border-border rounded-xl">
           <div>
             <span className="text-xs font-bold text-foreground block">Obrigatório?</span>
-            <span className="text-[9px] text-muted-foreground">O cliente não avança sem escolher.</span>
+            <span className="text-xs text-muted-foreground">O cliente não avança sem escolher.</span>
           </div>
           <Switch
             checked={grupoAtual.obrigatorio}
@@ -234,31 +247,35 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
       </div>
 
       <div className="space-y-2 pt-2 border-t border-border">
-        <label className="text-[10px] font-bold uppercase text-muted-foreground">Opções do Grupo</label>
+        <span className="text-xs font-bold uppercase text-muted-foreground block">Opções do Grupo</span>
 
         {grupoAtual.opcoes.map((opt, oIdx) => (
-          <div key={opt.id || oIdx} className="flex items-center gap-2">
+          <div key={opt.id || oIdx} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <Input
+              aria-label={`Nome da opção ${oIdx + 1}`}
               placeholder="Ex: Ao Ponto"
               value={opt.nome}
               onChange={(e) => atualizarOpcao(oIdx, "nome", e.target.value)}
-              className="flex-1 h-9 bg-background border-input text-foreground text-xs"
+              className="flex-1 min-w-[140px] min-h-11 sm:min-h-10 bg-background border-input text-foreground text-base sm:text-sm rounded-xl"
             />
-            <div className="relative w-24">
-              <span className="absolute left-2 top-2.5 text-xs text-muted-foreground">R$</span>
+            <div className="relative w-28">
+              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">R$</span>
               <Input
+                aria-label={`Preço adicional da opção ${oIdx + 1}`}
                 type="number"
+                inputMode="decimal"
                 step="0.01"
                 min="0"
                 value={opt.precoAdicional}
                 onChange={(e) => atualizarOpcao(oIdx, "precoAdicional", parseFloat(e.target.value) || 0)}
-                className="w-full h-9 pl-7 pr-2 bg-background border-input text-foreground text-xs font-mono"
+                className="w-full min-h-11 sm:min-h-10 pl-8 pr-2 bg-background border-input text-foreground text-base sm:text-sm font-sans tabular-nums rounded-xl"
               />
             </div>
             <button
               type="button"
+              aria-label={`Remover opção ${opt.nome || oIdx + 1}`}
               onClick={() => removerOpcao(oIdx)}
-              className="p-2 text-muted-foreground hover:text-red-500 transition-colors"
+              className="size-11 sm:size-10 flex items-center justify-center rounded-xl text-muted-foreground hover:text-destructive hover:bg-red-50 transition-colors shrink-0"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -269,9 +286,9 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
           type="button"
           variant="ghost"
           onClick={adicionarOpcao}
-          className="h-8 text-[10px] font-bold text-primary hover:bg-primary/10 w-full"
+          className="min-h-11 sm:min-h-9 text-xs font-bold text-primary hover:bg-primary/10 w-full rounded-xl"
         >
-          <Plus className="w-3 h-3 mr-1" />
+          <Plus className="w-4 h-4 mr-1" />
           Nova Opção
         </Button>
       </div>
@@ -279,7 +296,7 @@ export function ModificadorBuilder({ grupos, onChange }: ModificadorBuilderProps
       <Button
         type="button"
         onClick={handleSalvarGrupo}
-        className="w-full h-10 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs mt-4"
+        className="w-full min-h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs mt-4"
       >
         <CheckCircle2 className="w-4 h-4" />
         Pronto, Salvar Grupo

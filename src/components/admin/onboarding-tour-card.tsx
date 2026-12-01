@@ -13,8 +13,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 interface OnboardingTourCardProps {
   restauranteId: string;
@@ -26,25 +27,25 @@ interface OnboardingTourCardProps {
 
 const PASSOS_TOUR = [
   {
-    titulo: "1. Crie o 1º prato na rota do Chef",
+    titulo: "1. Crie o 1º prato no Espaço do Chef",
     descricao:
-      "O cardápio nasce na cozinha: cadastre prato, componentes e preparo em /cozinha/receitas. A cozinha também pausa itens esgotados em 1 clique.",
+      "O cardápio nasce na cozinha: cadastre prato, ingredientes e modo de preparo no Espaço do Chef. A cozinha também pausa itens esgotados em 1 clique.",
     rota: "/cozinha/receitas",
     cta: "Ir para Espaço do Chef",
     icone: "chef" as const,
   },
   {
-    titulo: "2. Ajuste preços & publicação no Gerencial",
+    titulo: "2. Ajuste preços e publicação no Gerencial",
     descricao:
-      "Defina preço de venda, categorias, ordem dos pratos e acompanhe resultados financeiros em /admin/gerencial.",
+      "Defina preço de venda, categorias, ordem dos pratos e acompanhe os resultados financeiros na aba Gerencial.",
     rota: "/admin/gerencial",
     cta: "Abrir Gerencial",
     icone: "gerencial" as const,
   },
   {
-    titulo: "3. Configure mesas, QR Codes & Equipe no Setup",
+    titulo: "3. Configure mesas, QR Codes e equipe no Setup",
     descricao:
-      "Gere os QR Codes das mesas e o QR do Chef com PIN nominal para sua cozinha em /admin/setup.",
+      "Gere os QR Codes das mesas e o acesso rápido da cozinha com PIN individual para cada colaborador na aba Setup.",
     rota: "/admin/setup",
     cta: "Abrir Setup",
     icone: "setup" as const,
@@ -52,9 +53,9 @@ const PASSOS_TOUR = [
   {
     titulo: "4. Opere mesas e pedidos ao vivo",
     descricao:
-      "Durante o expediente, acompanhe o Salão ao Vivo em /admin/operacao e marche pedidos direto no KDS da Cozinha (/cozinha).",
+      "Durante o expediente, acompanhe o Salão ao Vivo na Operação e prepare os pedidos em tempo real na tela da Cozinha (KDS).",
     rota: "/cozinha",
-    cta: "Abrir KDS Cozinha",
+    cta: "Abrir Cozinha (KDS)",
     icone: "kds" as const,
   },
 ];
@@ -112,16 +113,16 @@ export function OnboardingTourCard({
     <div className="mb-5 rounded-3xl border-2 border-amber-500/35 bg-gradient-to-br from-amber-500/[0.08] via-card to-rose-500/[0.05] p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-amber-500 text-neutral-950 flex items-center justify-center shrink-0 shadow-sm">
+          <div className="w-11 h-11 rounded-2xl bg-amber-400 text-neutral-950 flex items-center justify-center shrink-0 shadow-sm">
             <ChefHat className="w-6 h-6" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-black uppercase">
+              <Badge className="bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-xs font-black uppercase">
                 <Sparkles className="w-3 h-3 mr-1" />
                 {semItensAinda ? "Primeiros Passos" : "Guia Rápido do Painel"}
               </Badge>
-              <span className="text-[11px] font-bold text-muted-foreground">
+              <span className="text-xs font-bold text-muted-foreground">
                 {nomeRestaurante}
               </span>
             </div>
@@ -133,8 +134,8 @@ export function OnboardingTourCard({
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">
               {semItensAinda
-                ? "Comece pela cozinha montando seu primeiro item do cardápio e ficha técnica na nova rota /cozinha/receitas — leva menos de 1 minuto."
-                : "Tour local leve (zero consumo de servidor) para navegar entre Operação, Gerencial, Setup e Cozinha."}
+                ? "Comece pela cozinha montando seu primeiro prato e ficha técnica no Espaço do Chef — leva menos de 1 minuto."
+                : "Tour rápido para navegar entre Operação, Gerencial, Setup e Cozinha."}
             </p>
           </div>
         </div>
@@ -143,7 +144,8 @@ export function OnboardingTourCard({
           <button
             type="button"
             onClick={handleDispensar}
-            className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            aria-label="Ocultar guia rápido"
+            className="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             title="Ocultar guia rápido"
           >
             <X className="w-4 h-4" />
@@ -153,39 +155,40 @@ export function OnboardingTourCard({
 
       {/* CTAs principais quando cardápio está vazio */}
       <div className="flex flex-wrap items-center gap-2.5">
-        <Link href={hrefChef}>
-          <Button
-            type="button"
-            className="h-10 px-4 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs rounded-xl flex items-center gap-2 shadow-sm"
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>
-              {semItensAinda
-                ? "Criar 1º Item no Espaço do Chef"
-                : "Abrir Espaço do Chef (/cozinha/receitas)"}
-            </span>
-            <ArrowRight className="w-4 h-4" />
-          </Button>
+        <Link
+          href={hrefChef}
+          className={cn(
+            buttonVariants({ variant: "default" }),
+            "min-h-11 sm:min-h-10 px-4 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl inline-flex items-center gap-2 shadow-sm"
+          )}
+        >
+          <BookOpen className="w-4 h-4" />
+          <span>
+            {semItensAinda
+              ? "Criar 1º Item no Espaço do Chef"
+              : "Abrir Espaço do Chef"}
+          </span>
+          <ArrowRight className="w-4 h-4" />
         </Link>
 
         <Button
           type="button"
           variant="outline"
           onClick={() => setTourExpandido((v) => !v)}
-          className="h-10 px-3.5 text-xs font-bold rounded-xl"
+          className="min-h-11 sm:min-h-10 px-3.5 text-xs font-bold rounded-xl"
         >
           {tourExpandido ? "Ocultar Tour (4 passos)" : "Ver Tour Rápido (4 passos)"}
         </Button>
 
         {semItensAinda && (
-          <Link href="/admin/gerencial">
-            <Button
-              type="button"
-              variant="ghost"
-              className="h-10 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground rounded-xl"
-            >
-              Ou criar pelo Gerencial
-            </Button>
+          <Link
+            href="/admin/gerencial"
+            className={cn(
+              buttonVariants({ variant: "ghost" }),
+              "min-h-11 sm:min-h-10 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground rounded-xl"
+            )}
+          >
+            Ou criar pelo Gerencial
           </Link>
         )}
       </div>
@@ -205,7 +208,7 @@ export function OnboardingTourCard({
                     : "bg-muted/40 border-border hover:bg-card/80"
                 }`}
               >
-                <span className="text-[10px] font-black uppercase text-primary block">
+                <span className="text-xs font-black uppercase text-primary block">
                   Passo {idx + 1}
                 </span>
                 <span className="text-xs font-bold text-foreground line-clamp-1">
@@ -239,17 +242,21 @@ export function OnboardingTourCard({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <Link href={hrefPasso}>
-                <Button size="sm" variant="outline" className="h-9 rounded-xl text-xs font-bold">
-                  {passo.cta}
-                </Button>
+              <Link
+                href={hrefPasso}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "min-h-10 sm:min-h-9 rounded-xl text-xs font-bold"
+                )}
+              >
+                {passo.cta}
               </Link>
               {passoAtual < PASSOS_TOUR.length - 1 ? (
                 <Button
                   type="button"
                   size="sm"
                   onClick={() => setPassoAtual((prev) => prev + 1)}
-                  className="h-9 rounded-xl text-xs font-bold bg-primary text-primary-foreground"
+                  className="min-h-10 sm:min-h-9 rounded-xl text-xs font-bold bg-primary text-primary-foreground"
                 >
                   Próximo
                 </Button>
@@ -258,7 +265,7 @@ export function OnboardingTourCard({
                   type="button"
                   size="sm"
                   onClick={handleDispensar}
-                  className="h-9 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1"
+                  className="min-h-10 sm:min-h-9 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>Concluir Tour</span>

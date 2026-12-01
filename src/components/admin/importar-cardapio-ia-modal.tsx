@@ -386,7 +386,7 @@ export function ImportarCardapioIAModal({
                               !item.selected
                                 ? "border-border bg-muted/20 opacity-60"
                                 : semPreco
-                                  ? "border-amber-300 bg-amber-50/50 dark:bg-amber-950/20"
+                                  ? "border-amber-300 bg-amber-50/50"
                                   : "border-border bg-background"
                             }`}
                           >
@@ -407,7 +407,7 @@ export function ImportarCardapioIAModal({
 
                               <div className="flex items-center gap-1.5">
                                 {semPreco && (
-                                  <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
+                                  <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
                                     Revisar preço (R$ 0,00)
                                   </Badge>
                                 )}
@@ -485,7 +485,7 @@ export function ImportarCardapioIAModal({
                             />
 
                             {item.confidenceNote && (
-                              <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 flex items-center gap-1">
+                              <p className="text-[11px] font-medium text-amber-800 flex items-center gap-1">
                                 <AlertTriangle className="w-3 h-3 shrink-0" />
                                 <span>{item.confidenceNote}</span>
                               </p>
@@ -520,7 +520,7 @@ export function ImportarCardapioIAModal({
 
           <div className="flex items-center gap-2 ml-auto">
             {etapa === "revisao" && itensSelecionadosSemPreco.length > 0 && (
-              <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 hidden sm:inline">
+              <span className="text-[11px] font-bold text-amber-800 hidden sm:inline">
                 {itensSelecionadosSemPreco.length} sem preço
               </span>
             )}

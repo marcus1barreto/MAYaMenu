@@ -18,9 +18,11 @@ import {
   Cpu,
   Receipt,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface FaqItem {
+  id: string;
   pergunta: string;
   resposta: string;
   categoria: "operacao" | "financeiro" | "tecnico";
@@ -28,66 +30,77 @@ interface FaqItem {
 
 const FAQS: FaqItem[] = [
   {
+    id: "app-download",
     categoria: "operacao",
-    pergunta: "O cliente precisa baixar algum aplicativo na Apple Store ou Google Play?",
+    pergunta: "O cliente precisa baixar algum aplicativo na App Store ou Google Play?",
     resposta:
-      "Não! O MAYaMenu opera como Progressive Web App (PWA) de ultra-velocidade. O cliente simplesmente aponta a câmera do celular para o QR Code da mesa ou do balcão e o cardápio interativo abre instantaneamente no navegador em menos de 1 segundo, sem consumir espaço no telefone e sem exigir downloads ou logins chatos.",
+      "Não! O MAYaMenu funciona direto no navegador do celular. O cliente simplesmente aponta a câmera para o QR Code da mesa ou do balcão e o cardápio interativo abre em menos de 1 segundo, sem consumir espaço no aparelho e sem exigir downloads ou cadastros longos.",
   },
   {
+    id: "divisao-contas",
     categoria: "operacao",
     pergunta: "Como funciona a divisão de contas na mesma mesa?",
     resposta:
-      "De forma totalmente automática. Quando vários clientes sentam à mesma mesa e escaneiam o QR Code, cada um pode comandar pelo seu próprio nome ou visualizar a comanda coletiva. Na hora de fechar, o sistema discrimina exatamente o que cada comanda consumiu, permitindo pagamentos parciais via Pix instantâneo ou no cartão com o garçom.",
+      "De forma totalmente automática. Quando vários clientes sentam à mesma mesa e escaneiam o QR Code, cada um pode pedir com o próprio nome ou visualizar a comanda coletiva. Na hora de fechar, o sistema discrimina exatamente o que cada pessoa consumiu, permitindo pagamentos parciais via Pix instantâneo ou no cartão com o garçom.",
   },
   {
+    id: "fechamento-seguro",
     categoria: "operacao",
     pergunta: "O que impede que uma mesa já paga seja reaberta indevidamente por um cliente?",
     resposta:
-      "Ao encerrar o atendimento e liberar a mesa no caixa, o sistema aplica um 'Tombstone' atômico no documento da comanda (status marcado como 'pago' e carimbo temporal). Regras mestras de segurança no banco de dados (Firestore Security Rules) rejeitam sumariamente qualquer tentativa do cliente de modificar itens ou reativar comandas seladas como pagas.",
+      "Ao encerrar o atendimento e liberar a mesa no caixa, o sistema sela definitivamente a comanda com status de pagamento confirmado e registro de data e hora. As proteções do servidor bloqueiam automaticamente qualquer tentativa do cliente de alterar itens ou reabrir contas já encerradas.",
   },
   {
+    id: "taxa-servico",
     categoria: "operacao",
     pergunta: "Como configurar ou desativar a taxa de serviço (10%)?",
     resposta:
       "No painel do administrador, clique no botão 'Configurações' no topo da tela. Você pode ajustar a porcentagem da taxa de serviço (por exemplo, 0%, 10% ou 12%) ou desativá-la totalmente. O valor é calculado de forma transparente no rodapé da comanda do cliente.",
   },
   {
+    id: "impressao-usb",
     categoria: "tecnico",
-    pergunta: "Como funciona a impressão USB direta no caixa via Web Serial (sem drivers)?",
+    pergunta: "Como funciona a impressão térmica USB direta no caixa (sem drivers)?",
     resposta:
-      "O MAYaMenu integra nativamente a Web Serial API (disponível no Google Chrome, Edge e Opera). O operador conecta a impressora térmica USB de 58mm ou 80mm ao computador e clica em 'Imprimir Comanda'. O navegador solicita autorização uma única vez e memoriza a porta pareada para todas as impressões seguintes, enviando comandos ESC/POS com corte automático de papel e sem depender de servidores de spool intermediários.",
+      "O MAYaMenu se conecta diretamente à impressora térmica USB pelo navegador (Google Chrome, Edge ou Opera). O operador conecta a impressora térmica de 58mm ou 80mm ao computador e clica em 'Imprimir Comanda'. O navegador pede autorização apenas uma vez e memoriza o dispositivo para todas as impressões seguintes, com corte automático de papel e sem instalar drivers locais.",
   },
   {
+    id: "internet-offline",
     categoria: "tecnico",
     pergunta: "O que acontece se a internet do restaurante oscilar ou cair temporariamente?",
     resposta:
-      "O sistema possui arquitetura de tolerância a falhas. Os dados das comandas ativas e o cardápio são cacheados localmente no navegador dos dispositivos (mesas, garçom e cozinha). Assim que a conexão de rede for restabelecida, a sincronização em nuvem é completada automaticamente sem duplicação de pedidos.",
+      "O sistema foi desenhado para não parar o salão. Os dados das comandas ativas e o cardápio ficam salvos temporariamente no navegador dos dispositivos (mesas, garçom e cozinha). Assim que a conexão for restabelecida, a sincronização na nuvem é concluída automaticamente sem duplicar pedidos.",
   },
   {
+    id: "impressora-recomendada",
     categoria: "tecnico",
     pergunta: "Qual impressora térmica é recomendada para comandas e cupons?",
     resposta:
-      "Qualquer impressora térmica padrão ESC/POS de 80mm ou 58mm (Epson, Elgin, Daruma, Bematech, Xprinter, pos58/pos80). O envio de dados pode ser feito tanto pela porta USB direta com Web Serial quanto pela caixa de diálogo de impressão tradicional do sistema operacional.",
+      "Qualquer impressora térmica padrão de 80mm ou 58mm (Epson, Elgin, Daruma, Bematech, Xprinter, pos58/pos80). Você pode imprimir tanto pela conexão USB direta no navegador quanto pela janela de impressão tradicional do computador.",
   },
   {
+    id: "pix-cupom",
     categoria: "financeiro",
-    pergunta: "O cupom impresso pode sair com QR Code Pix dinâmico no valor exato da mesa?",
+    pergunta: "O cupom impresso pode sair com QR Code Pix no valor exato da mesa?",
     resposta:
-      "Sim! O motor gráfico ESC/POS do MAYaMenu desenha nativamente na bobina térmica o QR Code com o payload canônico EMV do Banco Central (padrão BR Code com checksum CRC16-CCITT). O cliente pode apontar o aplicativo bancário para o papel e quitar a conta em segundos, com o valor exato e chave Pix já preenchidos.",
+      "Sim! O MAYaMenu imprime o QR Code Pix direto na bobina térmica seguindo o padrão oficial do Banco Central, já preenchido com o valor exato da mesa e a chave Pix do restaurante. O cliente aponta o aplicativo do banco para o cupom e paga em segundos.",
   },
   {
+    id: "limites-planos",
     categoria: "financeiro",
-    pergunta: "Como funcionam as cotas e limites de pratos e mesas nos diferentes planos?",
+    pergunta: "Como funcionam os limites de pratos e mesas nos diferentes planos?",
     resposta:
-      "O Plano Free inclui até 5 mesas (com possibilidade de contratar mesas extras por R$ 8,00/mês por mesa — apenas 27 centavos por dia por mesa extra!) e não possui limite de itens no cardápio. O Plano PRO amplia a operação para até 20 mesas (também com mesas extras por R$ 8,00/mês e sem limite de itens), além de liberar recursos avançados de equipe e gestão.",
+      "O Plano Gratuito inclui até 5 mesas (com possibilidade de contratar mesas extras por R$ 8,00/mês por mesa — apenas 27 centavos por dia por mesa extra!) e não possui limite de itens no cardápio. O Plano Pro amplia a operação para até 20 mesas (também com mesas extras por R$ 8,00/mês e sem limite de itens), além de liberar recursos avançados de equipe e gestão.",
   },
   {
+    id: "plano-gratuito-sem-pegadinha",
     categoria: "financeiro",
-    pergunta: "A Concessão Free tem data de expiração ou pegadinha com cobrança automática?",
+    pergunta: "O Plano Gratuito tem data de expiração ou cobrança automática?",
     resposta:
-      "Não. A versão Free do MAYaMenu é gratuita por tempo indeterminado e não requer cartão de crédito para começar (5 mesas e cardápio sem limite de itens). A contratação de mesas extras (R$ 8,00/mês por mesa — 27 centavos/dia) ou upgrade para o Plano PRO é estritamente opcional por decisão do estabelecimento.",
+      "Não. O Plano Gratuito do MAYaMenu é gratuito por tempo indeterminado e não exige cartão de crédito para começar (5 mesas e cardápio sem limite de itens). A contratação de mesas extras (R$ 8,00/mês por mesa — 27 centavos/dia) ou migração para o Plano Pro é totalmente opcional.",
   },
   {
+    id: "taxas-pix",
     categoria: "financeiro",
     pergunta: "As vendas via Pix têm taxa retida pelo MAYaMenu?",
     resposta:
@@ -96,7 +109,7 @@ const FAQS: FaqItem[] = [
 ];
 
 export default function ManualPage() {
-  const [faqAberta, setFaqAberta] = useState<number | null>(0);
+  const [faqAbertaId, setFaqAbertaId] = useState<string | null>(FAQS[0]?.id ?? null);
   const [buscaFaq, setBuscaFaq] = useState("");
   const [filtroCategoria, setFiltroCategoria] = useState<"todas" | "operacao" | "tecnico" | "financeiro">("todas");
 
@@ -111,64 +124,81 @@ export default function ManualPage() {
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 font-sans selection:bg-rose-500 selection:text-white">
       {/* NAVBAR */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200 shadow-xs">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center font-black text-white text-base shadow-sm">
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-neutral-200">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <Link href="/" className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center font-bold text-primary-foreground text-base shadow-sm shrink-0">
               M
             </div>
-            <div className="flex flex-col">
-              <span className="text-base font-black tracking-tight text-neutral-950 leading-none">
+            <div className="flex flex-col min-w-0">
+              <span className="text-base font-bold tracking-tight text-neutral-950 leading-none">
                 MAYaMenu
               </span>
-              <span className="text-[10px] font-bold text-rose-600 uppercase tracking-widest mt-0.5">
+              <span className="text-xs font-bold text-primary uppercase tracking-wider mt-0.5 truncate">
                 Central de Ajuda & Manual
               </span>
             </div>
           </Link>
 
-          <div className="hidden md:flex items-center gap-5 text-xs font-bold text-neutral-600">
-            <a href="#guia-rapido" className="hover:text-rose-600 transition-colors">
+          <div className="hidden md:flex items-center gap-5 text-xs font-bold text-muted-foreground">
+            <a href="#guia-rapido" className="hover:text-primary transition-colors">
               Guia Rápido
             </a>
-            <a href="#modos-salao" className="hover:text-rose-600 transition-colors">
+            <a href="#modos-salao" className="hover:text-primary transition-colors">
               Modos do Salão
             </a>
-            <a href="#impressao-pix" className="hover:text-rose-600 transition-colors flex items-center gap-1.5">
-              <Printer className="w-3.5 h-3.5 text-rose-500" />
-              <span>Impressão & Pix</span>
-              <span className="px-1 py-0.2 rounded text-[8px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
-                NOVO
+            <a href="#impressao-pix" className="hover:text-primary transition-colors flex items-center gap-1.5">
+              <Printer className="w-3.5 h-3.5 text-primary" />
+              <span>Impressão e Pix</span>
+              <span className="px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-200">
+                Novo
               </span>
             </a>
-            <a href="#seguranca-caixa" className="hover:text-rose-600 transition-colors flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+            <a href="#seguranca-caixa" className="hover:text-primary transition-colors flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
               Segurança do Caixa
             </a>
-            <a href="#faq" className="hover:text-rose-600 transition-colors">
+            <a href="#faq" className="hover:text-primary transition-colors">
               FAQ
             </a>
-            <a href="#politicas" className="hover:text-rose-600 transition-colors">
+            <a href="#politicas" className="hover:text-primary transition-colors">
               Políticas
             </a>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Link href="/admin">
-              <Button
-                variant="outline"
-                className="h-9 px-3.5 rounded-xl border-neutral-300 hover:bg-neutral-100 text-xs font-bold"
-              >
-                Painel Admin
-              </Button>
-            </Link>
-            <Link href="/admin">
-              <Button className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow-sm">
-                Cadastrar Grátis
-              </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/admin"
+              className="inline-flex items-center justify-center h-10 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-xs transition-colors"
+            >
+              Painel Admin
             </Link>
           </div>
         </div>
+        {/* Navegação rápida mobile */}
+        <nav
+          aria-label="Seções do manual"
+          className="md:hidden border-t border-neutral-100 bg-white/95 px-4 py-2 flex items-center gap-4 overflow-x-auto no-scrollbar text-xs font-bold text-neutral-600"
+        >
+          <a href="#guia-rapido" className="shrink-0 py-1 hover:text-primary">
+            Guia Rápido
+          </a>
+          <a href="#modos-salao" className="shrink-0 py-1 hover:text-primary">
+            Modos
+          </a>
+          <a href="#impressao-pix" className="shrink-0 py-1 hover:text-primary">
+            Impressão & Pix
+          </a>
+          <a href="#seguranca-caixa" className="shrink-0 py-1 hover:text-primary">
+            Segurança
+          </a>
+          <a href="#faq" className="shrink-0 py-1 hover:text-primary">
+            FAQ
+          </a>
+          <a href="#politicas" className="shrink-0 py-1 hover:text-primary">
+            Políticas
+          </a>
+        </nav>
       </header>
 
       {/* HERO SECTION */}
@@ -186,18 +216,23 @@ export default function ManualPage() {
           </p>
 
           <div className="pt-2 flex flex-wrap justify-center gap-3">
-            <a href="#guia-rapido">
-              <Button className="h-11 px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md shadow-rose-600/20">
-                Começar pelo Guia Rápido de 3 Minutos
-              </Button>
+            <a
+              href="#guia-rapido"
+              className={cn(
+                buttonVariants({ variant: "default" }),
+                "min-h-11 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20"
+              )}
+            >
+              Começar pelo Guia Rápido de 3 Minutos
             </a>
-            <a href="#faq">
-              <Button
-                variant="outline"
-                className="h-11 px-5 rounded-xl border-neutral-300 hover:bg-white text-neutral-700 font-bold text-xs"
-              >
-                Ver Perguntas Frequentes
-              </Button>
+            <a
+              href="#faq"
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "min-h-11 px-5 rounded-xl border-neutral-300 hover:bg-white text-neutral-700 font-bold text-xs"
+              )}
+            >
+              Ver Perguntas Frequentes
             </a>
           </div>
         </div>
@@ -258,13 +293,13 @@ export default function ManualPage() {
               <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center font-black text-rose-600 text-lg mb-4">
                 3
               </div>
-              <h3 className="text-base font-black text-neutral-900 mb-2">Abra o KDS na Cozinha e Atenda</h3>
+              <h3 className="text-base font-black text-neutral-900 mb-2">Abra a Cozinha (KDS) e Atenda</h3>
               <p className="text-xs text-neutral-600 leading-relaxed mb-4">
-                Abra a rota <code>/cozinha</code> em um tablet, TV ou computador na bancada. Os pedidos dos clientes chegam em tempo real, organizados por tempo de espera e mesa, sem papéis perdidos.
+                Abra a tela da <strong>Cozinha (KDS)</strong> em um tablet, TV ou computador na bancada. Os pedidos dos clientes chegam em tempo real, organizados por tempo de espera e mesa, sem papéis perdidos.
               </p>
             </div>
-            <div className="pt-4 border-t border-neutral-100 text-[11px] font-bold text-neutral-700 flex items-center gap-1">
-              <ChefHat className="w-3.5 h-3.5 text-amber-500" />
+            <div className="pt-4 border-t border-neutral-100 text-xs font-bold text-neutral-700 flex items-center gap-1">
+              <ChefHat className="w-3.5 h-3.5 text-amber-600" />
               A cozinha avisa com 1 clique quando o prato estiver pronto.
             </div>
           </div>
@@ -320,20 +355,20 @@ export default function ManualPage() {
         </div>
       </section>
 
-      {/* SEÇÃO NOVA: IMPRESSÃO DIRETA WEB SERIAL & QR CODE PIX ESC/POS */}
+      {/* SEÇÃO NOVA: IMPRESSÃO DIRETA USB & QR CODE PIX */}
       <section id="impressao-pix" className="py-16 px-4 sm:px-6 bg-neutral-50 border-b border-neutral-200 text-neutral-900">
         <div className="max-w-5xl mx-auto space-y-12">
           <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-black uppercase tracking-wider">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5 text-rose-600" />
-              Inovação de Hardware no Navegador • NOVIDADE
+              Impressão Direta no Navegador • NOVIDADE
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight flex items-center justify-center gap-2">
               <Printer className="w-7 h-7 text-rose-600" />
-              Impressão Térmica ESC/POS USB & QR Code Pix Nativo
+              Impressão Térmica USB & QR Code Pix no Cupom
             </h2>
             <p className="text-xs sm:text-sm text-neutral-600 max-w-2xl mx-auto">
-              Imprima comprovantes e comandas direto do Google Chrome ou Edge sem instalar drivers, servidores de spool ou DLLs locais.
+              Imprima comprovantes e comandas direto do Google Chrome ou Edge sem instalar drivers nem programas auxiliares.
             </p>
           </div>
 
@@ -342,52 +377,52 @@ export default function ManualPage() {
               <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center">
                 <Cpu className="w-5 h-5" />
               </div>
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-black text-neutral-900">Web Serial API Nativa</h3>
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-black text-neutral-900">Conexão USB Direta</h3>
+                <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
                   NOVO
                 </span>
               </div>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                Comunicação serial direta com impressoras térmicas USB de 58mm e 80mm. O operador autoriza a porta USB uma única vez e o sistema memoriza o dispositivo permanentemente para disparos com 1 clique.
+                Comunicação direta com impressoras térmicas USB de 58mm e 80mm. O operador autoriza a porta USB uma única vez e o sistema memoriza o dispositivo para disparos com 1 clique.
               </p>
-              <div className="pt-2 text-[11px] font-bold text-rose-600">
+              <div className="pt-2 text-xs font-bold text-rose-600">
                 Suporte: Epson, Elgin, Daruma, Bematech, pos58/80.
               </div>
             </div>
 
             <div className="p-6 rounded-3xl bg-white border border-neutral-200/90 shadow-sm space-y-3">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 flex items-center justify-center">
                 <QrCode className="w-5 h-5" />
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-base font-black text-neutral-900">QR Code Pix no Papel</h3>
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
                   NOVO
                 </span>
               </div>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                Desenho de QR Code vetorial direto na bobina via bytecode ESC/POS (Function 165-181) com payload canônico BACEN (BR Code) e soma de verificação CRC16-CCITT com valor exato da mesa.
+                Impressão nítida do QR Code Pix direto na bobina térmica no padrão oficial do Banco Central, já com o valor exato da mesa preenchido.
               </p>
-              <div className="pt-2 text-[11px] font-bold text-emerald-600">
+              <div className="pt-2 text-xs font-bold text-emerald-700">
                 O cliente escaneia o cupom físico e paga no Pix na hora.
               </div>
             </div>
 
             <div className="p-6 rounded-3xl bg-white border border-neutral-200/90 shadow-sm space-y-3">
-              <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-100 text-amber-700 flex items-center justify-center">
                 <Receipt className="w-5 h-5" />
               </div>
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-black text-neutral-900">Anti-Mojibake & Guilhotina</h3>
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
-                  PADRÃO NFD
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-black text-neutral-900">Acentos Limpos & Corte</h3>
+                <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
+                  AUTOMÁTICO
                 </span>
               </div>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                Normalização Unicode NFD automática que remove caracteres corrompidos em acentos e cedilhas, com alinhamento tabular e comando de corte automático de papel (GS V) ao fim da impressão.
+                Ajuste automático de acentos e cedilhas para evitar símbolos estranhos no papel, com valores alinhados em coluna e corte automático da bobina ao fim da impressão.
               </p>
-              <div className="pt-2 text-[11px] font-bold text-amber-600">
+              <div className="pt-2 text-xs font-bold text-amber-700">
                 Impressão limpa, legível e padronizada.
               </div>
             </div>
@@ -395,16 +430,16 @@ export default function ManualPage() {
         </div>
       </section>
 
-      {/* SEÇÃO NOVA: SEGURANÇA OPERACIONAL & TRAVA MESTRA */}
+      {/* SEÇÃO NOVA: SEGURANÇA OPERACIONAL & FECHAMENTO BLINDADO */}
       <section id="seguranca-caixa" className="py-16 px-4 sm:px-6 bg-white border-b border-neutral-200">
         <div className="max-w-5xl mx-auto space-y-12">
           <div className="text-center space-y-2">
-            <span className="text-xs font-black uppercase tracking-widest text-emerald-600">
+            <span className="text-xs font-black uppercase tracking-widest text-emerald-700">
               Integridade do Salão e Caixa
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight flex items-center justify-center gap-2">
-              <ShieldCheck className="w-7 h-7 text-emerald-600" />
-              Ciclo da Mesa & Trava Mestra Anti-Reabertura (Tombstone)
+              <ShieldCheck className="w-7 h-7 text-emerald-700" />
+              Ciclo da Mesa & Fechamento Blindado no Caixa
             </h2>
             <p className="text-xs sm:text-sm text-neutral-500 max-w-xl mx-auto">
               Arquitetura à prova de fraudes: garanta que mesas quitadas não sejam adulteradas ou reabertas por engano.
@@ -413,32 +448,32 @@ export default function ManualPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="p-6 rounded-3xl bg-neutral-50 border border-neutral-200/80 space-y-3">
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center font-black">
+              <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-100 text-blue-700 flex items-center justify-center font-black">
                 1
               </div>
               <h3 className="text-base font-black text-neutral-900">Consumo & Sincronização</h3>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                Clientes pedem no celular ou garçom lança no app. Os pedidos alimentam o KDS da cozinha instantaneamente em tempo real.
+                Clientes pedem no celular ou garçom lança no app. Os pedidos alimentam a Cozinha (KDS) instantaneamente em tempo real.
               </p>
             </div>
 
             <div className="p-6 rounded-3xl bg-neutral-50 border border-neutral-200/80 space-y-3">
-              <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center font-black">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-100 text-amber-700 flex items-center justify-center font-black">
                 2
               </div>
-              <h3 className="text-base font-black text-neutral-900">Fechamento & Tombstone</h3>
+              <h3 className="text-base font-black text-neutral-900">Fechamento & Selo de Pagamento</h3>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                Ao receber o pagamento no caixa ou via Pix, a comanda recebe status "pago", carimbo de data/hora e a mesa é liberada para novos clientes.
+                Ao receber o pagamento no caixa ou via Pix, a comanda é selada como paga com registro de data e hora, e a mesa é liberada para novos clientes.
               </p>
             </div>
 
             <div className="p-6 rounded-3xl bg-neutral-50 border border-neutral-200/80 space-y-3">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center font-black">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 flex items-center justify-center font-black">
                 3
               </div>
-              <h3 className="text-base font-black text-neutral-900">Bloqueio nas Firestore Rules</h3>
+              <h3 className="text-base font-black text-neutral-900">Bloqueio Definitivo no Servidor</h3>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                As regras do banco de dados rejeitam qualquer mutação vinda de clientes se o documento estiver com status "pago", blindando o fechamento de caixa.
+                As regras de segurança do servidor rejeitam qualquer alteração vinda de celulares se a conta já estiver paga, blindando o fechamento de caixa.
               </p>
             </div>
           </div>
@@ -462,13 +497,15 @@ export default function ManualPage() {
         {/* BARRA DE FILTRO E PESQUISA */}
         <div className="space-y-3 mb-8">
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-neutral-400" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
-              type="text"
+              type="search"
+              inputMode="search"
+              aria-label="Pesquisar dúvida nas perguntas frequentes"
               value={buscaFaq}
               onChange={(e) => setBuscaFaq(e.target.value)}
               placeholder="Pesquisar dúvida (ex: offline, taxa de 10%, pix, impressora)..."
-              className="w-full pl-10 pr-4 py-3 bg-white border border-neutral-200 rounded-2xl text-xs text-neutral-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+              className="w-full min-h-11 pl-10 pr-4 py-2.5 bg-white border border-neutral-200 rounded-2xl text-base sm:text-sm text-neutral-900 placeholder:text-muted-foreground shadow-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
           </div>
 
@@ -483,10 +520,10 @@ export default function ManualPage() {
                 key={cat.id}
                 type="button"
                 onClick={() => setFiltroCategoria(cat.id as any)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                className={`min-h-11 sm:min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
                   filtroCategoria === cat.id
-                    ? "bg-rose-600 text-white shadow-xs"
-                    : "bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-100"
+                    ? "bg-neutral-900 text-white shadow-xs"
+                    : "bg-white border border-neutral-200 text-neutral-700 hover:bg-neutral-100"
                 }`}
               >
                 {cat.rotulo}
@@ -502,16 +539,17 @@ export default function ManualPage() {
               Nenhuma pergunta encontrada para sua busca. Tente outras palavras-chave.
             </div>
           ) : (
-            faqsFiltradas.map((faq, index) => {
-              const aberta = faqAberta === index;
+            faqsFiltradas.map((faq) => {
+              const aberta = faqAbertaId === faq.id;
               return (
                 <div
-                  key={faq.pergunta}
+                  key={faq.id}
                   className="bg-white border border-neutral-200/90 rounded-2xl overflow-hidden transition-all shadow-xs"
                 >
                   <button
                     type="button"
-                    onClick={() => setFaqAberta(aberta ? null : index)}
+                    aria-expanded={aberta}
+                    onClick={() => setFaqAbertaId(aberta ? null : faq.id)}
                     className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 font-bold text-xs sm:text-sm text-neutral-900 hover:text-rose-600"
                   >
                     <span className="flex items-center gap-2.5">
@@ -541,7 +579,7 @@ export default function ManualPage() {
       <section id="politicas" className="py-16 px-4 sm:px-6 bg-white border-t border-neutral-200">
         <div className="max-w-5xl mx-auto space-y-12">
           <div className="text-center space-y-2">
-            <span className="text-xs font-black uppercase tracking-widest text-emerald-600">
+            <span className="text-xs font-black uppercase tracking-widest text-emerald-700">
               Transparência & Segurança Jurídica
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight">
@@ -560,12 +598,12 @@ export default function ManualPage() {
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-neutral-900">Garantia de Disponibilidade (SLA Cloud 99.9%)</h3>
-                  <span className="text-[10px] text-neutral-500">Infraestrutura Google Firebase Serverless</span>
+                  <h3 className="text-sm font-black text-neutral-900">Garantia de Disponibilidade (99,9%)</h3>
+                  <span className="text-xs text-neutral-500">Infraestrutura em nuvem de alta disponibilidade</span>
                 </div>
               </div>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                O MAYaMenu roda sobre a nuvem de alta confiabilidade da Google Cloud, com auto-escalabilidade automática durante picos de movimentação e redundância em múltiplas zonas.
+                O MAYaMenu roda sobre a nuvem de alta confiabilidade da Google Cloud, com capacidade automática durante picos de movimento e redundância em múltiplas zonas.
               </p>
             </div>
 
@@ -577,27 +615,27 @@ export default function ManualPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-neutral-900">Privacidade & Conformidade com a LGPD</h3>
-                  <span className="text-[10px] text-neutral-500">Seus dados pertencem exclusivamente a você</span>
+                  <span className="text-xs text-neutral-500">Seus dados pertencem exclusivamente a você</span>
                 </div>
               </div>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                Não vendemos nem compartilhamos listas de clientes, cardápios ou números de faturamento com terceiros. Todas as informações trafegam criptografadas com certificado TLS de ponta a ponta.
+                Não vendemos nem compartilhamos listas de clientes, cardápios ou números de faturamento com terceiros. Todas as informações trafegam com criptografia de ponta a ponta.
               </p>
             </div>
 
-            {/* TRANSPARÊNCIA DA CONCESSÃO FREE */}
+            {/* TRANSPARÊNCIA DO PLANO GRATUITO */}
             <div className="p-6 rounded-3xl bg-neutral-50 border border-neutral-200/90 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 bg-amber-100 text-amber-800 rounded-xl">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-neutral-900">Termos da Concessão Free</h3>
-                  <span className="text-[10px] text-neutral-500">Sem renovação automática, sem pegadinhas</span>
+                  <h3 className="text-sm font-black text-neutral-900">Termos do Plano Gratuito</h3>
+                  <span className="text-xs text-neutral-500">Sem renovação automática, sem pegadinhas</span>
                 </div>
               </div>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                A concessão gratuita não bloqueia funcionalidades essenciais de salão nem insere anúncios no cardápio de seus clientes. Planos superiores são contratados exclusivamente por demanda direta.
+                O Plano Gratuito não bloqueia funcionalidades essenciais de salão nem insere anúncios no cardápio de seus clientes. Planos superiores são contratados exclusivamente por decisão do estabelecimento.
               </p>
             </div>
 
@@ -609,11 +647,11 @@ export default function ManualPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-neutral-900">Contingência e Backups</h3>
-                  <span className="text-[10px] text-neutral-500">Segurança de histórico</span>
+                  <span className="text-xs text-neutral-500">Segurança de histórico</span>
                 </div>
               </div>
               <p className="text-xs text-neutral-600 leading-relaxed">
-                Todas as sessões de mesas, comandas fechadas e produtos possuem logs de auditoria e podem ser exportados a qualquer momento pelo SuperAdmin ou no Painel Financeiro.
+                Todas as sessões de mesas, comandas fechadas e produtos ficam registrados com histórico seguro e podem ser consultados e exportados a qualquer momento no Painel Financeiro.
               </p>
             </div>
           </div>
@@ -621,30 +659,30 @@ export default function ManualPage() {
       </section>
 
       {/* FOOTER */}
-      <footer className="py-10 px-4 sm:px-6 bg-neutral-900 text-neutral-400 text-xs border-t border-neutral-800">
+      <footer className="py-10 px-4 sm:px-6 bg-white text-neutral-600 text-xs border-t border-neutral-200">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg bg-rose-600 flex items-center justify-center font-black text-white text-xs">
               M
             </div>
-            <span className="font-bold text-white">MAYaMenu Sistema de Salão & KDS</span>
-            <span>• © 2026 Todos os direitos reservados</span>
+            <span className="font-bold text-neutral-900">MAYaMenu por MAYaRAnas Sistemas</span>
+            <span>• © 2026</span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-6">
+          <div className="flex flex-wrap items-center justify-center gap-6 font-semibold">
             <a
               href="mailto:suporte@mayamenu.com.br"
-              className="hover:text-white transition-colors underline underline-offset-2"
+              className="hover:text-rose-600 transition-colors underline underline-offset-2"
             >
               suporte@mayamenu.com.br
             </a>
-            <Link href="/" className="hover:text-white transition-colors">
+            <Link href="/" className="hover:text-rose-600 transition-colors">
               Página Inicial
             </Link>
-            <Link href="/admin" className="hover:text-white transition-colors">
+            <Link href="/admin" className="hover:text-rose-600 transition-colors">
               Painel Administrativo
             </Link>
-            <a href="#guia-rapido" className="hover:text-white transition-colors">
+            <a href="#guia-rapido" className="hover:text-rose-600 transition-colors">
               Voltar ao Topo
             </a>
           </div>

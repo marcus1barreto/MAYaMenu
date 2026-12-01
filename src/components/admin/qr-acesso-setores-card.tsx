@@ -30,6 +30,8 @@ import {
 import { functions } from "@/lib/firebase";
 import { useAuth } from "@/context/auth-context";
 import { moduloAtivo } from "@/lib/modules";
+import { confirmarAcao } from "@/lib/feedback-ui";
+import { traduzirErroUsuario } from "@/lib/formatadores";
 import {
   lerTokenQrSetorCache,
   limparTokenQrSetorCache,
@@ -137,8 +139,35 @@ export function QrAcessoSetoresCard({
     acao: "emitir" | "rotacionar" | "revogar"
   ) => {
     if (setor === "garcom" && !salaoProLiberado) {
-      setErroStatus("O QR de Acesso do Salão / Garçom está disponível na versão Pro.");
+      setErroStatus("O QR de Acesso do Salão / Garçom está disponível no Plano Pro.");
       return;
+    }
+
+    const nomeSetor =
+      setor === "cozinha"
+        ? "Cozinha (KDS)"
+        : setor === "garcom"
+          ? "Salão / Garçom"
+          : "Administração";
+
+    if (acao === "rotacionar") {
+      const ok = await confirmarAcao({
+        titulo: `Regenerar QR de ${nomeSetor}?`,
+        descricao:
+          "O QR Code atual deixará de funcionar imediatamente e será substituído por um novo cartaz. Você precisará imprimir ou reenviar o novo link.",
+        textoConfirmar: "Regenerar QR",
+        destrutivo: true,
+      });
+      if (!ok) return;
+    } else if (acao === "revogar") {
+      const ok = await confirmarAcao({
+        titulo: `Desativar QR de ${nomeSetor}?`,
+        descricao:
+          "O acesso rápido por QR deste setor será bloqueado imediatamente até que você gere um novo QR Code.",
+        textoConfirmar: "Desativar QR",
+        destrutivo: true,
+      });
+      if (!ok) return;
     }
 
     setSetorProcessando(setor);
@@ -163,9 +192,7 @@ export function QrAcessoSetoresCard({
           return next;
         });
         if (modalQr?.setor === setor) setModalQr(null);
-        setMensagemStatus(
-          `QR do setor ${setor === "cozinha" ? "Cozinha" : setor === "garcom" ? "Salão / Garçom" : "Administração"} desativado com sucesso.`
-        );
+        setMensagemStatus(`QR do setor ${nomeSetor} desativado com sucesso.`);
       } else if (data.token) {
         const versaoNova = typeof data.versao === "number" ? data.versao : 1;
         salvarTokenQrSetorCache(restauranteId, setor, data.token, versaoNova);
@@ -178,8 +205,7 @@ export function QrAcessoSetoresCard({
         );
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Erro ao atualizar QR Code do setor.";
-      setErroStatus(msg);
+      setErroStatus(traduzirErroUsuario(err, "Erro ao atualizar QR Code do setor."));
     } finally {
       setSetorProcessando(null);
     }
@@ -257,21 +283,21 @@ export function QrAcessoSetoresCard({
         </div>
         <Badge
           variant="outline"
-          className="text-[10px] font-bold px-2.5 py-0.5 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 w-fit"
+          className="text-xs font-bold px-2.5 py-0.5 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 w-fit"
         >
           Proteção SHA-256 + Rotação
         </Badge>
       </div>
 
       {mensagemStatus && (
-        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 text-xs font-semibold flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{mensagemStatus}</span>
         </div>
       )}
 
       {erroStatus && (
-        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 text-xs font-semibold flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{erroStatus}</span>
         </div>
@@ -303,10 +329,10 @@ export function QrAcessoSetoresCard({
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                         cfg.setor === "cozinha"
-                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                          ? "bg-amber-500/15 text-amber-600"
                           : cfg.setor === "garcom"
-                            ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
-                            : "bg-slate-500/15 text-slate-600 dark:text-slate-300"
+                            ? "bg-rose-500/15 text-rose-600"
+                            : "bg-slate-500/15 text-slate-600"
                       }`}
                     >
                       {cfg.setor === "cozinha" ? (
@@ -320,11 +346,11 @@ export function QrAcessoSetoresCard({
                     <div>
                       <h4 className="text-xs font-black text-foreground">{cfg.titulo}</h4>
                       <span
-                        className={`text-[10px] font-bold block ${
+                        className={`text-xs font-bold block ${
                           bloqueadoPro
-                            ? "text-amber-600 dark:text-amber-400"
+                            ? "text-amber-600"
                             : cfg.setor === "cozinha"
-                              ? "text-emerald-600 dark:text-emerald-400"
+                              ? "text-emerald-600"
                               : "text-muted-foreground"
                         }`}
                       >
@@ -336,38 +362,38 @@ export function QrAcessoSetoresCard({
                   {bloqueadoPro ? (
                     <Badge
                       title="Disponível na versão Pro"
-                      className="bg-amber-500 text-neutral-950 font-black text-[9px] uppercase px-2 py-0.5 shrink-0"
+                      className="bg-amber-500 text-neutral-950 font-black text-xs uppercase px-2 py-0.5 shrink-0"
                     >
                       PRO
                     </Badge>
                   ) : ativo ? (
-                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-bold text-[10px] px-2 py-0.5 shrink-0">
+                    <Badge className="bg-emerald-500/15 text-emerald-700 border-emerald-500/30 font-bold text-xs px-2 py-0.5 shrink-0">
                       Ativo v{versao}
                     </Badge>
                   ) : (
                     <Badge
                       variant="outline"
-                      className="text-[10px] font-bold text-muted-foreground px-2 py-0.5 shrink-0"
+                      className="text-xs font-bold text-muted-foreground px-2 py-0.5 shrink-0"
                     >
                       Desativado
                     </Badge>
                   )}
                 </div>
 
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   {cfg.observacao}
                 </p>
 
                 {cfg.setor === "admin" && ativo && (
-                  <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-[10px] font-semibold flex items-start gap-1.5">
+                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold flex items-start gap-1.5">
                     <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span>Mantenha restrito ao caixa/gerência. Regenerar invalida o QR antigo.</span>
                   </div>
                 )}
 
                 {ativo && !bloqueadoPro && !tokenCache && (
-                  <p className="text-[10px] text-muted-foreground bg-card border border-border rounded-lg p-2">
-                    QR ativo (v{versao}). Por segurança, o código secreto não fica salvo após sair da sessão — clique em <strong>Regenerar QR</strong> para emitir outro cartaz.
+                  <p className="text-xs text-muted-foreground bg-card border border-border rounded-lg p-2.5">
+                    QR ativo (v{versao}). Por segurança, o código secreto não fica salvo após sair da sessão — clique em <strong>Regenerar</strong> para emitir outro cartaz.
                   </p>
                 )}
               </div>
@@ -378,7 +404,7 @@ export function QrAcessoSetoresCard({
                     type="button"
                     disabled
                     title="Disponível na versão Pro"
-                    className="w-full h-9 text-[11px] font-bold rounded-xl bg-muted text-muted-foreground cursor-not-allowed flex items-center justify-center gap-1.5"
+                    className="w-full min-h-11 sm:min-h-10 text-xs font-bold rounded-xl bg-muted text-muted-foreground cursor-not-allowed flex items-center justify-center gap-1.5"
                   >
                     <Lock className="w-3.5 h-3.5" />
                     <span>Disponível na versão Pro</span>
@@ -388,16 +414,16 @@ export function QrAcessoSetoresCard({
                     type="button"
                     disabled={ocupando}
                     onClick={() => handleAcaoSetor(cfg.setor, "emitir")}
-                    className={`w-full h-9 text-[11px] font-black rounded-xl flex items-center justify-center gap-1.5 ${
+                    className={`w-full min-h-11 sm:min-h-10 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 ${
                       cfg.setor === "admin"
-                        ? "bg-slate-800 hover:bg-slate-700 text-white"
-                        : "bg-rose-600 hover:bg-rose-500 text-white"
+                        ? "bg-neutral-900 hover:bg-neutral-800 text-white"
+                        : "bg-primary hover:bg-primary/90 text-primary-foreground"
                     }`}
                   >
                     {ocupando ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
-                      <QrCode className="w-3.5 h-3.5" />
+                      <QrCode className="w-4 h-4" />
                     )}
                     <span>
                       {cfg.setor === "admin"
@@ -415,20 +441,20 @@ export function QrAcessoSetoresCard({
                           onClick={() =>
                             setModalQr({ setor: cfg.setor, token: tokenCache, versao })
                           }
-                          className="flex-1 h-8 text-[11px] font-bold rounded-xl flex items-center justify-center gap-1"
+                          className="flex-1 min-h-11 sm:min-h-10 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5"
                         >
-                          <Printer className="w-3.5 h-3.5 text-rose-500" />
+                          <Printer className="w-3.5 h-3.5 text-primary" />
                           <span>Ver / Imprimir</span>
                         </Button>
                         <Button
                           type="button"
                           variant="outline"
                           onClick={() => handleCopiarLink(cfg.setor, tokenCache)}
-                          className="h-8 px-2.5 text-[11px] font-bold rounded-xl flex items-center gap-1"
+                          className="min-h-11 sm:min-h-10 px-3 text-xs font-bold rounded-xl flex items-center gap-1.5"
                           title="Copiar link completo do QR"
                         >
                           {linkCopiadoSetor === cfg.setor ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
@@ -442,7 +468,7 @@ export function QrAcessoSetoresCard({
                       variant="outline"
                       disabled={ocupando}
                       onClick={() => handleAcaoSetor(cfg.setor, "rotacionar")}
-                      className="flex-1 h-8 text-[11px] font-bold rounded-xl flex items-center justify-center gap-1 border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10"
+                      className="flex-1 min-h-11 sm:min-h-10 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
                       title="Invalida o QR atual e cria um novo imediatamente"
                     >
                       {ocupando ? (
@@ -458,7 +484,7 @@ export function QrAcessoSetoresCard({
                       variant="outline"
                       disabled={ocupando}
                       onClick={() => handleAcaoSetor(cfg.setor, "revogar")}
-                      className="h-8 px-2.5 text-[11px] font-bold rounded-xl border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-1"
+                      className="min-h-11 sm:min-h-10 px-3 text-xs font-bold rounded-xl border-red-300 text-destructive hover:bg-red-50 flex items-center gap-1.5"
                       title="Desativa imediatamente o acesso por QR deste setor"
                     >
                       <ShieldOff className="w-3.5 h-3.5" />
@@ -494,7 +520,7 @@ export function QrAcessoSetoresCard({
                 id="qr-setor-imprimivel"
                 className="bg-white text-neutral-900 border-2 border-neutral-300 rounded-3xl p-5 flex flex-col items-center text-center space-y-3"
               >
-                <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   {nomeRestaurante}
                 </span>
 
@@ -512,7 +538,7 @@ export function QrAcessoSetoresCard({
                   />
                 </div>
 
-                <Badge className="bg-neutral-100 text-neutral-800 border-neutral-300 text-[10px] font-black">
+                <Badge className="bg-neutral-100 text-neutral-800 border-neutral-300 text-xs font-black">
                   Versão v{modalQr.versao}
                 </Badge>
 

@@ -6,10 +6,12 @@ import { decodeTicket, type TicketPayload } from "@/lib/ticket";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, AlertTriangle, RefreshCw, DollarSign, Store, ShoppingBag } from "lucide-react";
+import type { MenuItem } from "@/types";
 
 interface AdminQrScannerModalProps {
   isOpen: boolean;
   onClose: () => void;
+  cardapio?: MenuItem[];
   onComandaConfirmada: (payload: {
     mesaNumero: number | string;
     clienteId: string;
@@ -22,6 +24,7 @@ interface AdminQrScannerModalProps {
 export function AdminQrScannerModal({
   isOpen,
   onClose,
+  cardapio,
   onComandaConfirmada,
 }: AdminQrScannerModalProps) {
   const [iniciando, setIniciando] = useState(false);
@@ -129,10 +132,10 @@ export function AdminQrScannerModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md p-6 bg-white text-neutral-900 rounded-3xl border-2 border-neutral-200/90 shadow-2xl">
-        <DialogHeader className="flex flex-row items-center justify-between pb-2 border-b border-neutral-100">
-          <DialogTitle className="text-lg font-black text-neutral-950 flex items-center gap-2">
-            <Store className="w-5 h-5 text-rose-600" />
+      <DialogContent className="max-w-md w-[95vw] max-h-[90dvh] overflow-y-auto p-5 sm:p-6 pb-safe-bottom bg-white text-neutral-900 rounded-3xl border border-neutral-200 shadow-2xl">
+        <DialogHeader className="flex flex-row items-center justify-between pb-2 pr-10 border-b border-neutral-100">
+          <DialogTitle className="text-lg font-bold text-neutral-950 flex items-center gap-2">
+            <Store className="w-5 h-5 text-primary shrink-0" />
             <span>Leitor de Comanda • Balcão / Caixa</span>
           </DialogTitle>
         </DialogHeader>
@@ -140,17 +143,17 @@ export function AdminQrScannerModal({
         {ticketLido ? (
           /* MODAL DE AÇÃO RÁPIDA: CONFIRMAR PAGAMENTO E ENTREGA */
           <div className="space-y-4 py-2 animate-in fade-in duration-300">
-            <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-200/90 flex items-start gap-3 text-neutral-900 shadow-xs">
-              <CheckCircle2 className="w-6 h-6 flex-shrink-0 mt-0.5 text-amber-600" />
-              <div className="flex-1">
-                <h4 className="text-sm font-black text-neutral-950">Comanda Digital Identificada!</h4>
-                <p className="text-xs text-neutral-600 mt-0.5">
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex items-start gap-3 text-neutral-900 shadow-xs">
+              <CheckCircle2 className="w-6 h-6 flex-shrink-0 mt-0.5 text-amber-800" />
+              <div className="flex-1 min-w-0">
+                <h4 className="text-sm font-bold text-neutral-950">Comanda Digital Identificada!</h4>
+                <p className="text-xs text-neutral-700 mt-0.5 tabular-nums">
                   Mesa <strong className="text-neutral-950 font-bold">{ticketLido.t}</strong> • Cliente:{" "}
                   <strong className="text-neutral-950 font-bold">{ticketLido.c.n}</strong>
                 </p>
-                <div className="mt-2.5 p-2.5 bg-white rounded-xl border-2 border-amber-200 flex items-center justify-between shadow-xs">
-                  <span className="text-xs text-neutral-600 font-bold">Total a Baixar:</span>
-                  <span className="text-base font-black text-emerald-700 font-mono">
+                <div className="mt-2.5 p-2.5 bg-white rounded-xl border border-amber-300 flex items-center justify-between shadow-xs">
+                  <span className="text-xs text-neutral-700 font-bold">Total a Baixar:</span>
+                  <span className="text-base font-bold text-emerald-800 font-sans tabular-nums">
                     {totalCalculado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                   </span>
                 </div>
@@ -158,37 +161,43 @@ export function AdminQrScannerModal({
             </div>
 
             {/* LISTA RESUMIDA DOS ITENS */}
-            <div className="p-3 bg-neutral-50 rounded-xl space-y-2 max-h-40 overflow-y-auto text-xs border-2 border-neutral-200/80">
-              <span className="text-[10px] uppercase font-black text-neutral-600 block tracking-wider flex items-center gap-1.5">
-                <ShoppingBag className="w-3.5 h-3.5 text-neutral-500" />
+            <div className="p-3 bg-neutral-50 rounded-xl space-y-2 max-h-40 overflow-y-auto text-xs border border-neutral-200">
+              <span className="text-xs uppercase font-bold text-muted-foreground tracking-wider flex items-center gap-1.5 tabular-nums">
+                <ShoppingBag className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>Itens da Comanda ({ticketLido.i.reduce((acc, it) => acc + it.q, 0)})</span>
               </span>
-              {ticketLido.i.map((it, idx) => (
-                <div key={idx} className="flex justify-between border-b border-neutral-200 pb-1.5 last:border-none">
-                  <div>
-                    <span className="font-bold text-neutral-950">{it.q}x</span> Item ({it.id})
-                    {it.m && it.m.length > 0 && (
-                      <p className="text-rose-600 text-[11px] font-semibold">
-                        {it.m.map(([g, o]) => `${g}: ${o}`).join(", ")}
-                      </p>
-                    )}
-                    {it.o && <p className="text-amber-700 text-[10px] italic">Obs: {it.o}</p>}
+              {ticketLido.i.map((it, idx) => {
+                const nomeResolvido = cardapio?.find((m) => m.id === it.id)?.nome;
+                return (
+                  <div key={idx} className="flex justify-between border-b border-neutral-200 pb-1.5 last:border-none">
+                    <div className="min-w-0">
+                      <span className="font-bold text-neutral-950 tabular-nums">{it.q}x</span>{" "}
+                      <span className="font-semibold text-neutral-900 break-words">
+                        {nomeResolvido || `Item (${it.id})`}
+                      </span>
+                      {it.m && it.m.length > 0 && (
+                        <p className="text-primary text-xs font-semibold break-words">
+                          {it.m.map(([g, o]) => `${g}: ${o}`).join(", ")}
+                        </p>
+                      )}
+                      {it.o && <p className="text-amber-900 text-xs italic break-words">Obs: {it.o}</p>}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <Button
               type="button"
               onClick={handleConfirmarBaixa}
               disabled={confirmando}
-              className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2"
+              className="w-full min-h-12 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 tabular-nums"
             >
-              <DollarSign className="w-4 h-4" />
-              <span>
+              <DollarSign className="w-4 h-4 shrink-0" />
+              <span className="break-words">
                 {confirmando
                   ? "Confirmando baixa..."
-                  : `Confirmar Baixa da Mesa ${ticketLido.t} - Total ${totalCalculado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}
+                  : `Confirmar Baixa da Mesa ${ticketLido.t} (${totalCalculado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})`}
               </span>
             </Button>
           </div>
@@ -196,7 +205,7 @@ export function AdminQrScannerModal({
           /* SCANNER ATIVO */
           <div className="space-y-4 py-1">
             <p className="text-xs text-neutral-600 leading-relaxed">
-              Aponte a câmera para a tela do celular do cliente com o <strong>MAYa Sync-QR</strong> para dar baixa instantânea e receber a comanda no balcão.
+              Aponte a câmera para a tela do celular do cliente com o <strong>QR Code da Comanda</strong> para dar baixa instantânea e receber o pagamento no balcão.
             </p>
 
             <div className="relative w-full aspect-square bg-neutral-950 rounded-2xl overflow-hidden border-2 border-dashed border-neutral-300 flex items-center justify-center shadow-inner">

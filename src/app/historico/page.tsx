@@ -10,8 +10,9 @@ import {
   ChevronRight,
   ShoppingBag,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 export default function HistoricoComandasPage() {
   const [comandas, setComandas] = useState<VisitaCliente[]>([]);
@@ -46,21 +47,21 @@ export default function HistoricoComandasPage() {
             </div>
           </div>
 
-          <Link href="/">
-            <Button
-              variant="outline"
-              size="sm"
-              className="bg-white border-neutral-200 text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100 text-xs h-9 rounded-xl flex items-center gap-1.5 shadow-xs"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Início</span>
-            </Button>
+          <Link
+            href="/"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "bg-white border-neutral-200 text-neutral-700 hover:text-neutral-900 hover:bg-neutral-100 text-xs min-h-10 sm:min-h-9 rounded-xl inline-flex items-center gap-1.5 shadow-xs"
+            )}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Início</span>
           </Link>
         </header>
 
         {/* CONTEÚDO PRINCIPAL */}
         {carregando ? (
-          <div className="flex-1 flex items-center justify-center p-12 text-xs text-neutral-400 animate-pulse uppercase tracking-wider font-semibold">
+          <div className="flex-1 flex items-center justify-center p-12 text-xs text-muted-foreground animate-pulse uppercase tracking-wider font-semibold">
             Carregando histórico...
           </div>
         ) : comandaSelecionada ? (
@@ -75,7 +76,7 @@ export default function HistoricoComandasPage() {
                 <ArrowLeft className="w-4 h-4" />
                 <span>Voltar à lista de recibos</span>
               </button>
-              <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold uppercase">
+              <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-bold uppercase">
                 {comandaSelecionada.status === "concluido" ? "Conta Concluída" : "Comprovante"}
               </Badge>
             </div>
@@ -109,7 +110,7 @@ export default function HistoricoComandasPage() {
 
             {/* ITENS PEDIDOS */}
             <div className="space-y-3 pt-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+              <div className="text-xs font-bold uppercase tracking-wider text-neutral-500">
                 Itens da Visita
               </div>
               <div className="space-y-2 bg-neutral-50 p-4 rounded-2xl border border-neutral-200/60">
@@ -123,17 +124,17 @@ export default function HistoricoComandasPage() {
                         {it.quantidade}x {it.nome}
                       </span>
                       {it.modificadores && it.modificadores.length > 0 && (
-                        <div className="text-[11px] text-neutral-500 mt-0.5">
+                        <div className="text-xs text-neutral-500 mt-0.5">
                           {it.modificadores.map((m) => `${m.grupo}: ${m.opcao}`).join(", ")}
                         </div>
                       )}
                       {it.observacoes && (
-                        <div className="text-[10px] text-amber-700 italic mt-0.5">
+                        <div className="text-xs text-amber-800 italic mt-0.5">
                           Obs: {it.observacoes}
                         </div>
                       )}
                     </div>
-                    <span className="font-mono text-neutral-800 font-semibold">
+                    <span className="font-sans tabular-nums text-neutral-900 font-bold shrink-0">
                       {(it.precoFinal * it.quantidade).toLocaleString("pt-BR", {
                         style: "currency",
                         currency: "BRL",
@@ -149,7 +150,7 @@ export default function HistoricoComandasPage() {
               <span className="text-xs uppercase font-bold tracking-wider text-neutral-600">
                 {comandaSelecionada.status === "concluido" ? "Total Pago" : "Subtotal da Rodada"}
               </span>
-              <span className="text-xl font-black text-emerald-700 font-mono">
+              <span className="text-xl font-bold text-emerald-700 font-sans tabular-nums">
                 {(comandaSelecionada.totalPago || comandaSelecionada.subtotal).toLocaleString(
                   "pt-BR",
                   { style: "currency", currency: "BRL" }
@@ -175,23 +176,24 @@ export default function HistoricoComandasPage() {
           /* LISTA DE RECIBOS ANTERIORES */
           <div className="space-y-3">
             {comandas.map((v) => (
-              <div
+              <button
                 key={v.id}
+                type="button"
                 onClick={() => setComandaSelecionada(v)}
-                className="p-4 bg-white hover:bg-neutral-50 border border-neutral-200/80 rounded-2xl transition-all cursor-pointer flex items-center justify-between group shadow-xs"
+                className="w-full text-left p-4 bg-white hover:bg-neutral-50 border border-neutral-200/80 rounded-2xl transition-all cursor-pointer flex items-center justify-between gap-3 group shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-600 group-hover:scale-105 transition-transform">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-700 shrink-0 group-hover:scale-105 transition-transform">
                     <Store className="w-5 h-5" />
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-neutral-900 group-hover:text-rose-600 transition-colors">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-neutral-900 group-hover:text-primary transition-colors truncate">
                       {v.restaurante?.nome || "Restaurante"}
                     </h3>
-                    <div className="text-[11px] text-neutral-500 flex items-center gap-2 mt-0.5">
-                      <span>Mesa {v.mesa}</span>
+                    <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
+                      <span className="tabular-nums">Mesa {v.mesa}</span>
                       <span>•</span>
-                      <span>
+                      <span className="tabular-nums">
                         {new Date(v.dataHora).toLocaleDateString("pt-BR", {
                           day: "2-digit",
                           month: "2-digit",
@@ -202,27 +204,27 @@ export default function HistoricoComandasPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 shrink-0">
                   <div className="text-right">
-                    <div className="text-sm font-black text-neutral-900 font-mono">
+                    <div className="text-sm font-bold text-neutral-900 whitespace-nowrap tabular-nums">
                       {(v.totalPago || v.subtotal).toLocaleString("pt-BR", {
                         style: "currency",
                         currency: "BRL",
                       })}
                     </div>
-                    <div className="text-[10px] text-emerald-600 font-semibold">
+                    <div className="text-xs text-emerald-700 font-semibold">
                       {v.status === "concluido" ? "Concluído" : "Comprovante"}
                     </div>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-neutral-400 group-hover:text-neutral-700 group-hover:translate-x-0.5 transition-all" />
+                  <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}
 
         {/* RODAPÉ INFORMATIVO */}
-        <footer className="text-center pt-4 text-[11px] text-neutral-400">
+        <footer className="text-center pt-4 text-xs text-muted-foreground">
           Privacidade Absoluta • Seus dados nunca são compartilhados ou armazenados em cookies de terceiros.
         </footer>
       </div>

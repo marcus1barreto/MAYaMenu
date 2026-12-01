@@ -2,14 +2,13 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where([data-theme="never-dark"] *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter, var(--font-geist-sans), sans-serif);
-  --font-serif: var(--font-playfair, Georgia, serif);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter, ui-sans-serif, system-ui, sans-serif);
+  --font-mono: var(--font-geist-mono, ui-monospace, monospace);
   --font-heading: var(--font-heading-choice, var(--font-sans));
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -28,6 +27,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -51,16 +51,16 @@
 
 :root {
   /* ----------------------------------------------------
-     DESIGN SYSTEM OFICIAL: TEMA ÚNICO IFOOD STYLE
-     Fundo: #FFFFFF | Ação: #EA1D2C Vermelho iFood | Tipografia: Sans-serif (M3)
+     DESIGN SYSTEM OFICIAL: TEMA ÚNICO CLARO INDUSTRIAL BENTO
+     Fundo: #FFFFFF | Ação: #E11D48 (>= 4.69:1 AA c/ branco) | Tipografia: Inter + Geist Mono
   ----------------------------------------------------- */
   --background: hsl(0 0% 100%);
-  --foreground: hsl(0 0% 12%); /* Contraste ideal para leitura móvel */
+  --foreground: hsl(0 0% 12%); /* Contraste ideal para leitura móvel (16.5:1) */
   --card: hsl(0 0% 100%);
   --card-foreground: hsl(0 0% 12%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(0 0% 12%);
-  --primary: hsl(356 83% 51%); /* Vermelho Oficial iFood #EA1D2C */
+  --primary: hsl(347 77% 50%); /* #E11D48 — WCAG AA >= 4.69:1 com texto branco */
   --primary-foreground: hsl(0 0% 100%);
   --secondary: hsl(0 0% 96%);
   --secondary-foreground: hsl(0 0% 15%);
@@ -68,26 +68,26 @@
   --muted-foreground: hsl(0 0% 42%);
   --accent: hsl(0 0% 96%);
   --accent-foreground: hsl(0 0% 12%);
-  --destructive: hsl(0 84% 60%);
+  --destructive: hsl(0 72% 46%); /* #C92121 — WCAG AA >= 5.4:1 c/ branco e >= 4.8:1 em /10 */
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(0 0% 90%);
   --input: hsl(0 0% 90%);
-  --ring: hsl(356 83% 51%);
+  --ring: hsl(347 77% 50%);
   --radius: 0.875rem;
   --font-heading-choice: var(--font-sans);
   --sidebar: hsl(0 0% 98%);
   --sidebar-foreground: hsl(0 0% 12%);
-  --sidebar-primary: hsl(356 83% 51%);
+  --sidebar-primary: hsl(347 77% 50%);
   --sidebar-primary-foreground: hsl(0 0% 100%);
   --sidebar-accent: hsl(0 0% 96%);
   --sidebar-accent-foreground: hsl(0 0% 15%);
   --sidebar-border: hsl(0 0% 90%);
-  --sidebar-ring: hsl(356 83% 51%);
+  --sidebar-ring: hsl(347 77% 50%);
 }
 
 /* ----------------------------------------------------
    NEUTRALIZAÇÃO DE CLASSES LEGADAS DE TEMAS
-   (Garante que qualquer cache antigo herde o visual limpo iFood sem bugs)
+   (Garante que qualquer cache antigo herde o visual claro oficial sem regressões)
 ----------------------------------------------------- */
 .theme-fast-carbono,
 .theme-fast-furious,
@@ -111,7 +111,7 @@
   --card-foreground: hsl(0 0% 12%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(0 0% 12%);
-  --primary: hsl(356 83% 51%);
+  --primary: hsl(347 77% 50%);
   --primary-foreground: hsl(0 0% 100%);
   --secondary: hsl(0 0% 96%);
   --secondary-foreground: hsl(0 0% 15%);
@@ -119,9 +119,11 @@
   --muted-foreground: hsl(0 0% 42%);
   --accent: hsl(0 0% 96%);
   --accent-foreground: hsl(0 0% 12%);
+  --destructive: hsl(0 72% 46%);
+  --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(0 0% 90%);
   --input: hsl(0 0% 90%);
-  --ring: hsl(356 83% 51%);
+  --ring: hsl(347 77% 50%);
   --font-heading-choice: var(--font-sans);
 }
 

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { QrScannerModal } from "./qr-scanner-modal";
 import type { TicketPayload } from "@/lib/ticket";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Users,
   QrCode,
@@ -23,7 +24,7 @@ import {
   Play,
   Pause,
   Square,
-  LogOut,
+  Lock,
 } from "lucide-react";
 import {
   iniciarTurno,
@@ -45,11 +46,13 @@ import { MesaDetalheModal } from "@/components/salao/mesa-detalhe-modal";
 import { useSafeAuth } from "@/context/auth-context";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
-import type { ComandaCliente, PedidoRodada, PedidoComRef, StatusPedido } from "@/types";
+import type { ComandaCliente, MenuItem, PedidoRodada, PedidoComRef, StatusPedido } from "@/types";
 import { getLimitesLicenca } from "@/lib/licenca-limites";
 import { millisOu } from "@/lib/datas";
 import { construirMapaMesasSalao } from "@/lib/salao-operacao";
+import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
 import {
+  escutarCardapio,
   escutarComandasSalão,
   marcarComandaPagaFirestore,
   liberarMesaFirestore,
@@ -257,15 +260,23 @@ export function GarcomView({
   const [garconsAtivos, setGarconsAtivos] = useState<Array<{ uid: string; nome: string; fotoUrl?: string }>>([]);
   const [alterandoTurno, setAlterandoTurno] = useState(false);
   const [configsMesas, setConfigsMesas] = useState<Record<number, ConfigMesa>>({});
+  const [cardapioRestaurante, setCardapioRestaurante] = useState<MenuItem[]>([]);
+  const [carregandoMesas, setCarregandoMesas] = useState<boolean>(() => Boolean(restauranteId || slug));
 
-  // Escuta configurações estruturais de mesas (ativas, reservas, praças)
+  // Escuta configurações estruturais de mesas (ativas, reservas, praças) e cardápio real da loja
   useEffect(() => {
     const restId = restauranteId || restaurante?.id;
     if (!restId) return;
-    const unsub = escutarConfigsMesas(restId, (dados) => {
+    const unsubMesas = escutarConfigsMesas(restId, (dados) => {
       setConfigsMesas(dados);
     });
-    return () => unsub();
+    const unsubCardapio = escutarCardapio(restId, (itens) => {
+      setCardapioRestaurante(itens);
+    });
+    return () => {
+      unsubMesas();
+      unsubCardapio();
+    };
   }, [restauranteId, restaurante?.id]);
 
   // Carrega dados da sessão do colaborador (chave escopada por tenant, com fallback legado)
@@ -356,7 +367,12 @@ export function GarcomView({
     const restId = restauranteId || restaurante?.id;
     const uid = colaboradorAtivo?.uid || user?.uid;
     if (!restId || !uid) return;
-    if (!confirm("Deseja realmente encerrar seu serviço por hoje?")) return;
+    const confirmou = await confirmarAcao({
+      titulo: "Encerrar turno de serviço",
+      descricao: "Deseja realmente encerrar seu serviço por hoje?",
+      textoConfirmar: "Encerrar turno",
+    });
+    if (!confirmou) return;
     setAlterandoTurno(true);
     try {
       await encerrarTurno(restId, uid);
@@ -367,7 +383,13 @@ export function GarcomView({
     }
   };
 
-  const handleBloquearTerminal = () => {
+  const handleBloquearTerminal = async () => {
+    const confirmou = await confirmarAcao({
+      titulo: "Bloquear terminal",
+      descricao: "Deseja bloquear este aparelho e trocar o atendente com PIN ou crachá?",
+      textoConfirmar: "Bloquear terminal",
+    });
+    if (!confirmou) return;
     const restId = restauranteId || restaurante?.id || slug || restaurante?.slug;
     limparSessaoPinSetor("garcom", restId);
     // Limpa todas as chaves de desbloqueio de garçom nesta aba para garantir bloqueio real
@@ -435,6 +457,7 @@ export function GarcomView({
       const mapa = construirMapaMesasSalao(lista, maxMesas);
       setComandas(lista);
       setMesas(Array.from(mapa.values()));
+      setCarregandoMesas(false);
       setMesaSelecionada((prevSelecionada) => {
         if (!prevSelecionada) return null;
         return mapa.get(prevSelecionada.numero) || {
@@ -573,7 +596,7 @@ export function GarcomView({
       await marcarComandaPagaFirestore(idRestauranteFinal, mesaNumero, clienteId);
     } catch (err) {
       console.error("Falha ao confirmar pagamento da comanda no backend:", err);
-      alert(err instanceof Error ? err.message : "Não foi possível confirmar o pagamento.");
+      notificarToast(err instanceof Error ? err.message : "Não foi possível confirmar o pagamento.", "erro");
       return false;
     }
 
@@ -604,7 +627,7 @@ export function GarcomView({
     const comandasIds = mesaAlvo ? mesaAlvo.comandas.map((c) => c.id) : [];
     const idRestauranteFinal = restauranteId || restaurante?.id;
     if (!idRestauranteFinal || comandasIds.length === 0) {
-      alert("Não há comandas identificadas para liberar esta mesa.");
+      notificarToast("Não há comandas identificadas para liberar esta mesa.", "aviso");
       return false;
     }
     // O backend é a autoridade sobre o estado pago; não usar snapshot React possivelmente defasado.
@@ -612,7 +635,7 @@ export function GarcomView({
       await liberarMesaFirestore(idRestauranteFinal, mesaNumero, comandasIds);
     } catch (err: any) {
       console.warn("Falha ao liberar mesa no Firestore:", err);
-      alert("Erro ao liberar: " + (err?.message || "Falha na comunicação com o servidor"));
+      notificarToast("Erro ao liberar: " + (err?.message || "Falha na comunicação com o servidor"), "erro");
       return false;
     }
 
@@ -677,7 +700,7 @@ export function GarcomView({
       }
     } catch (err) {
       console.error("Falha ao assumir atendimento da mesa:", err);
-      alert("Erro ao assumir a mesa. Tente novamente.");
+      notificarToast("Erro ao assumir a mesa. Tente novamente.", "erro");
     }
   };
 
@@ -728,10 +751,10 @@ export function GarcomView({
             : null
         );
       }
-      alert(`Mesa ${mesaNumero} transferida com sucesso para ${novoGarcom.nome}!`);
+      notificarToast(`Mesa ${mesaNumero} transferida com sucesso para ${novoGarcom.nome}!`, "sucesso");
     } catch (err) {
       console.error("Falha ao transferir mesa:", err);
-      alert("Erro ao transferir a mesa. Tente novamente.");
+      notificarToast("Erro ao transferir a mesa. Tente novamente.", "erro");
     }
   };
 
@@ -778,21 +801,27 @@ export function GarcomView({
 
   if (bloqueadoPorAutoatendimento) {
     return (
-      <div className="min-h-screen bg-neutral-950 flex flex-col items-center justify-center p-6 text-center">
-        <div className="p-4 bg-rose-600/20 rounded-full mb-4">
-          <Utensils className="w-10 h-10 text-rose-500" />
-        </div>
-        <h1 className="text-2xl font-black text-white tracking-tight mb-2">
-          Restaurante em Modo Autoatendimento
-        </h1>
-        <p className="text-sm text-neutral-400 max-w-md mb-8 leading-relaxed">
-          O atendimento por garçons está desativado para este estabelecimento. Os pedidos são gerenciados diretamente pelo KDS da Cozinha e retirados no balcão.
-        </p>
-        <Link href="/admin">
-          <Button className="h-12 px-6 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-lg shadow-rose-950/40">
+      <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6 text-center">
+        <div className="max-w-md w-full bg-card border border-border rounded-3xl p-8 shadow-sm flex flex-col items-center">
+          <div className="p-4 bg-primary/10 rounded-2xl mb-4">
+            <Utensils className="w-10 h-10 text-primary" />
+          </div>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight mb-2">
+            Restaurante em Modo Autoatendimento
+          </h1>
+          <p className="text-sm text-muted-foreground mb-8 leading-relaxed">
+            O atendimento por garçons está desativado para este estabelecimento. Os pedidos são gerenciados diretamente pelo Monitor da Cozinha e retirados no balcão.
+          </p>
+          <Link
+            href="/admin"
+            className={cn(
+              buttonVariants({ variant: "default" }),
+              "h-12 px-6 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-xs inline-flex items-center justify-center"
+            )}
+          >
             Voltar ao Painel Admin
-          </Button>
-        </Link>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -802,11 +831,11 @@ export function GarcomView({
       {/* CABEÇALHO DA VISÃO DO GARÇOM */}
       <header className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-border">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-rose-600 rounded-2xl shadow-lg">
-            <Receipt className="w-6 h-6 text-white" />
+          <div className="p-2.5 bg-primary rounded-2xl shadow-sm">
+            <Receipt className="w-6 h-6 text-primary-foreground" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight">Mapa de Mesas do Salão</h1>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Mapa de Mesas do Salão</h1>
             <p className="text-xs text-muted-foreground">
               {nomeRestaurante} • Visão do Garçom & Fechamento de Contas
             </p>
@@ -824,7 +853,7 @@ export function GarcomView({
                 className="w-7 h-7 rounded-full object-cover border border-border"
               />
             ) : (
-              <div className="w-7 h-7 rounded-full bg-rose-500/20 text-rose-500 font-black text-xs flex items-center justify-center">
+              <div className="w-7 h-7 rounded-full bg-primary/15 text-primary font-bold text-xs flex items-center justify-center">
                 {colaboradorAtivo?.nome ? colaboradorAtivo.nome[0].toUpperCase() : "G"}
               </div>
             )}
@@ -834,17 +863,17 @@ export function GarcomView({
               </span>
               <div className="flex items-center gap-1.5">
                 {statusTurno === "em_servico" ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-500">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 motion-safe:animate-ping" />
                     Em Serviço
                   </span>
                 ) : statusTurno === "pausa" ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-500">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
                     Em Pausa
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground">
                     <span className="w-1.5 h-1.5 rounded-full bg-neutral-500" />
                     Fora de Turno
                   </span>
@@ -852,7 +881,7 @@ export function GarcomView({
               </div>
             </div>
 
-            {/* Ações Rápidas de Turno */}
+            {/* Ações Rápidas de Turno (>= 44px) */}
             <div className="flex items-center gap-1 border-l border-border pl-2">
               {statusTurno === "em_servico" ? (
                 <>
@@ -862,10 +891,11 @@ export function GarcomView({
                     variant="ghost"
                     disabled={alterandoTurno}
                     onClick={handlePausarTurno}
+                    aria-label="Pausar serviço"
                     title="Pausar serviço (refeição ou descanso)"
-                    className="h-7 px-2 text-[10px] text-amber-500 hover:text-amber-400 hover:bg-amber-500/10 rounded-lg flex items-center gap-1"
+                    className="min-h-11 min-w-11 px-2.5 text-xs text-amber-900 hover:text-amber-950 hover:bg-amber-50 rounded-xl flex items-center gap-1"
                   >
-                    <Pause className="w-3 h-3" />
+                    <Pause className="w-4 h-4" />
                     <span className="hidden md:inline">Pausar</span>
                   </Button>
                   <Button
@@ -874,11 +904,12 @@ export function GarcomView({
                     variant="ghost"
                     disabled={alterandoTurno}
                     onClick={handleEncerrarTurno}
+                    aria-label="Encerrar turno de serviço"
                     title="Encerrar turno de serviço"
-                    className="h-7 px-2 text-[10px] text-neutral-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg flex items-center gap-1"
+                    className="min-h-11 min-w-11 px-2.5 text-xs text-neutral-700 hover:text-destructive hover:bg-red-50 rounded-xl flex items-center gap-1"
                   >
-                    <Square className="w-3 h-3" />
-                    <span className="hidden md:inline">Sair</span>
+                    <Square className="w-4 h-4" />
+                    <span className="hidden md:inline">Encerrar</span>
                   </Button>
                 </>
               ) : statusTurno === "pausa" ? (
@@ -889,9 +920,9 @@ export function GarcomView({
                   disabled={alterandoTurno}
                   onClick={handleIniciarTurno}
                   title="Retomar serviço ativo"
-                  className="h-7 px-2 text-[10px] text-emerald-500 hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg flex items-center gap-1 font-bold"
+                  className="min-h-11 px-3 text-xs text-emerald-800 hover:text-emerald-950 hover:bg-emerald-50 rounded-xl flex items-center gap-1 font-bold"
                 >
-                  <Play className="w-3 h-3 fill-emerald-500" />
+                  <Play className="w-4 h-4 fill-emerald-700" />
                   <span>Retomar</span>
                 </Button>
               ) : (
@@ -902,9 +933,9 @@ export function GarcomView({
                   disabled={alterandoTurno}
                   onClick={handleIniciarTurno}
                   title="Abrir turno de serviço"
-                  className="h-7 px-2 text-[10px] text-emerald-500 hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg flex items-center gap-1 font-bold"
+                  className="min-h-11 px-3 text-xs text-emerald-800 hover:text-emerald-950 hover:bg-emerald-50 rounded-xl flex items-center gap-1 font-bold"
                 >
-                  <Play className="w-3 h-3 fill-emerald-500" />
+                  <Play className="w-4 h-4 fill-emerald-700" />
                   <span>Iniciar</span>
                 </Button>
               )}
@@ -912,12 +943,14 @@ export function GarcomView({
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 onClick={handleBloquearTerminal}
-                title="Trocar colaborador (bloquear com PIN)"
-                className="h-7 px-1.5 text-muted-foreground hover:text-foreground rounded-lg"
+                aria-label="Bloquear terminal e trocar colaborador"
+                title="Bloquear terminal e trocar colaborador com PIN"
+                className="min-h-11 px-2.5 ml-1.5 border-border bg-muted/40 hover:bg-muted text-foreground rounded-xl flex items-center gap-1.5 text-xs font-bold"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <Lock className="w-3.5 h-3.5 text-muted-foreground" />
+                <span className="hidden md:inline">Bloquear</span>
               </Button>
             </div>
           </div>
@@ -925,15 +958,15 @@ export function GarcomView({
           {/* INDICADOR DE GARÇONS EM SERVIÇO */}
           {garconsAtivos.length > 0 && (
             <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-card border border-border text-xs text-muted-foreground" title="Total de garçons em serviço ativo no momento">
-              <Users className="w-3.5 h-3.5 text-emerald-500" />
-              <span className="font-bold text-foreground">{garconsAtivos.length}</span>
+              <Users className="w-3.5 h-3.5 text-emerald-700" />
+              <span className="font-bold text-foreground tabular-nums">{garconsAtivos.length}</span>
               <span>no salão</span>
             </div>
           )}
           {pedidosOffline.length > 0 && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs font-semibold shadow-xs">
-              <WifiOff className="w-4 h-4 text-amber-500 shrink-0 animate-pulse" />
-              <span>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold shadow-xs">
+              <WifiOff className="w-4 h-4 text-amber-800 shrink-0 animate-pulse" />
+              <span className="tabular-nums">
                 {pedidosOffline.length} {pedidosOffline.length === 1 ? "pedido offline" : "pedidos offline"}
               </span>
               <Button
@@ -942,9 +975,9 @@ export function GarcomView({
                 variant="ghost"
                 disabled={sincronizandoOffline}
                 onClick={handleForcarDrenagem}
-                className="h-7 px-2 text-[10px] uppercase font-bold text-amber-400 hover:text-amber-300 hover:bg-amber-500/20 rounded-lg flex items-center gap-1 transition-all"
+                className="h-9 px-2.5 text-xs uppercase font-bold text-amber-900 hover:text-amber-950 hover:bg-amber-200/70 rounded-lg flex items-center gap-1 transition-all"
               >
-                <RefreshCw className={`w-3 h-3 ${sincronizandoOffline ? "animate-spin" : ""}`} />
+                <RefreshCw className={`w-3.5 h-3.5 ${sincronizandoOffline ? "animate-spin" : ""}`} />
                 <span>{sincronizandoOffline ? "Sincronizando..." : "Sincronizar"}</span>
               </Button>
             </div>
@@ -959,23 +992,24 @@ export function GarcomView({
               audioAlertService.setHabilitado(novo);
               setAudioAtivo(novo);
             }}
-            className={`h-10 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all ${
+            className={`h-11 px-3.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all ${
               audioAtivo
-                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                ? "bg-emerald-50 border-emerald-300 text-emerald-800"
                 : "bg-muted border-border text-muted-foreground"
             }`}
             title={audioAtivo ? "Alertas sonoros ativados" : "Alertas sonoros silenciados"}
           >
-            {audioAtivo ? <Volume2 className="w-4 h-4 text-emerald-500" /> : <VolumeX className="w-4 h-4 text-muted-foreground" />}
+            {audioAtivo ? <Volume2 className="w-4 h-4 text-emerald-700" /> : <VolumeX className="w-4 h-4 text-muted-foreground" />}
             <span className="hidden sm:inline">{audioAtivo ? "Som Ativo" : "Silenciado"}</span>
           </Button>
 
           <Button
             type="button"
+            variant="outline"
             onClick={() => setScannerAberto(true)}
-            className="h-10 px-4 bg-card border border-border hover:bg-muted text-rose-500 font-bold text-xs rounded-xl flex items-center gap-2 shadow-xs transition-all"
+            className="h-11 px-4 bg-card border-border hover:bg-muted text-primary font-bold text-xs rounded-xl flex items-center gap-2 shadow-xs transition-all"
           >
-            <QrCode className="w-4 h-4 text-rose-500" />
+            <QrCode className="w-4 h-4 text-primary" />
             <span>Ler QR Code (Contingência)</span>
           </Button>
         </div>
@@ -983,13 +1017,13 @@ export function GarcomView({
 
       {/* BANNER DE STATUS DE TURNO DO GARÇOM */}
       {statusTurno === "fora_de_turno" && (
-        <div className="mt-4 p-4 rounded-2xl bg-amber-500/10 border-2 border-amber-500/30 shadow-md flex flex-col sm:flex-row items-center justify-between gap-3 text-amber-500">
+        <div className="mt-4 p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-amber-950">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5 text-amber-500" />
+            <div className="w-10 h-10 rounded-xl bg-amber-200/70 border border-amber-300 flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5 text-amber-900" />
             </div>
             <div className="text-left">
-              <h3 className="text-sm font-black text-foreground">Você está Fora de Serviço</h3>
+              <h3 className="text-sm font-bold text-foreground">Você está Fora de Serviço</h3>
               <p className="text-xs text-muted-foreground">
                 Inicie seu serviço para se tornar apto a aceitar mesas e receber alertas sonoros de chamados.
               </p>
@@ -999,7 +1033,7 @@ export function GarcomView({
             type="button"
             disabled={alterandoTurno}
             onClick={handleIniciarTurno}
-            className="w-full sm:w-auto h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all shrink-0"
+            className="w-full sm:w-auto h-11 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all shrink-0"
           >
             {alterandoTurno ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -1012,9 +1046,9 @@ export function GarcomView({
       )}
 
       {statusTurno === "pausa" && (
-        <div className="mt-4 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-amber-500 font-bold">
-            <Pause className="w-4 h-4 shrink-0" />
+        <div className="mt-4 p-3 rounded-2xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-amber-950 font-bold">
+            <Pause className="w-4 h-4 text-amber-800 shrink-0" />
             <span>Serviço em pausa (refeição/descanso). Alertas sonoros silenciados temporariamente.</span>
           </div>
           <Button
@@ -1022,7 +1056,7 @@ export function GarcomView({
             size="sm"
             disabled={alterandoTurno}
             onClick={handleIniciarTurno}
-            className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shrink-0 flex items-center gap-1.5"
+            className="h-10 px-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shrink-0 flex items-center gap-1.5"
           >
             <Play className="w-3.5 h-3.5 fill-white" />
             <span>Retomar</span>
@@ -1032,28 +1066,28 @@ export function GarcomView({
 
       {/* ALERTA DE SUCESSO DE INJEÇÃO */}
       {feedbackInjecao && (
-        <div className="mt-4 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs rounded-xl flex items-center gap-2 animate-bounce">
-          <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+        <div className="mt-4 p-3 bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-semibold rounded-xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-700 flex-shrink-0" />
           <span>{feedbackInjecao}</span>
         </div>
       )}
 
-      {/* BANDEJA DE AVISOS DE ENTREGA (PRATOS PRONTOS NA COZINHA) */}
+      {/* BANDEJA DE AVISOS DE ENTREGA (PRATOS PRONTOS NA COZINHA — ESMERALDA ALINHADO AO KDS) */}
       {pedidosProntos.length > 0 && (
-        <section className="mt-4 p-4 bg-gradient-to-r from-amber-950/60 via-amber-900/40 to-orange-950/60 border-2 border-amber-500/60 rounded-2xl shadow-xl shadow-amber-950/40 space-y-3">
-          <div className="flex items-center justify-between">
+        <section className="mt-4 p-4 bg-emerald-50 border-2 border-emerald-400 rounded-2xl shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="relative flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-500" />
+                <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-700" />
               </span>
-              <h2 className="text-sm font-black text-amber-300 flex items-center gap-1.5 uppercase tracking-wide">
-                <ChefHat className="w-4 h-4 text-amber-400" />
+              <h2 className="text-sm font-bold text-emerald-950 flex items-center gap-1.5 uppercase tracking-wide tabular-nums">
+                <ChefHat className="w-4 h-4 text-emerald-700" />
                 Bandeja de Entrega ({pedidosProntos.length}{" "}
                 {pedidosProntos.length === 1 ? "pronto" : "prontos"})
               </h2>
             </div>
-            <Badge className="bg-amber-500 text-neutral-950 text-[10px] font-black uppercase px-2 py-0.5">
+            <Badge className="bg-emerald-700 text-white text-xs font-bold uppercase px-2.5 py-0.5">
               Pronto para Servir
             </Badge>
           </div>
@@ -1061,26 +1095,29 @@ export function GarcomView({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {pedidosProntos.map((p) => {
               const estaAtualizando = atualizandoPedidoId === p.id;
-              const totalItens = p.itens.reduce((acc, it) => acc + (it.quantidade || 1), 0);
 
               return (
                 <div
                   key={p.id}
-                  className="p-3 bg-neutral-900/90 border border-amber-500/40 rounded-xl flex items-center justify-between gap-3 shadow-md"
+                  className="p-3.5 bg-card border border-emerald-300 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-black text-xs">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-bold text-xs tabular-nums">
                         Mesa {p.mesa || p.numeroMesa || "?"}
                       </span>
-                      <span className="text-xs font-bold text-white truncate">
+                      <span className="text-xs font-bold text-foreground truncate">
                         {p.nomeCliente || "Cliente"}
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-neutral-300 truncate mt-1">
-                      {p.itens.map((it) => `${it.quantidade}x ${it.nome}`).join(", ")}
-                    </p>
+                    <div className="text-xs text-muted-foreground mt-1.5 space-y-0.5">
+                      {p.itens.map((it, iIdx) => (
+                        <p key={iIdx} className="leading-snug">
+                          <span className="font-bold text-foreground tabular-nums">{it.quantidade}x</span> {it.nome}
+                        </p>
+                      ))}
+                    </div>
                   </div>
 
                   <Button
@@ -1088,10 +1125,10 @@ export function GarcomView({
                     size="sm"
                     disabled={estaAtualizando}
                     onClick={() => handleMarcarEntregue(p.refPath, p.id, p.pedidoRefPath)}
-                    className="h-9 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] rounded-lg shrink-0 flex items-center gap-1.5 shadow-md active:scale-95 transition-all"
+                    className="h-11 px-3.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shrink-0 flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{estaAtualizando ? "Entregando..." : "Marcar como Entregue"}</span>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{estaAtualizando ? "Entregando..." : "Marcar Entregue"}</span>
                   </Button>
                 </div>
               );
@@ -1101,27 +1138,31 @@ export function GarcomView({
       )}
 
       {/* RESUMO DO SALÃO */}
-      <div className="mt-6 flex items-center gap-3 text-xs font-semibold">
-        <span className="flex items-center gap-1.5 text-neutral-400">
-          <span className="w-2.5 h-2.5 rounded-full bg-neutral-700" />
+      <div className="mt-6 flex flex-wrap items-center gap-3 text-xs font-semibold">
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <span className="w-2.5 h-2.5 rounded-full bg-neutral-400" />
           Livre
         </span>
-        <span className="flex items-center gap-1.5 text-neutral-400">
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <span className="w-2.5 h-2.5 rounded-full bg-sky-600" />
           Ocupada
         </span>
+        <span className="flex items-center gap-1.5 text-amber-900">
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+          Chamando
+        </span>
         <span
-          className={`flex items-center gap-1.5 ${
+          className={`flex items-center gap-1.5 tabular-nums ${
             mesasComContaPedida > 0
-              ? "text-rose-400 font-bold"
-              : "text-neutral-400"
+              ? "text-primary font-bold"
+              : "text-muted-foreground"
           }`}
         >
           <span className="relative flex w-2.5 h-2.5">
             {mesasComContaPedida > 0 && (
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+              <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
             )}
-            <span className="relative inline-flex rounded-full w-2.5 h-2.5 bg-rose-500" />
+            <span className="relative inline-flex rounded-full w-2.5 h-2.5 bg-primary" />
           </span>
           Conta Pedida ({mesasComContaPedida})
         </span>
@@ -1129,6 +1170,25 @@ export function GarcomView({
 
       {/* GRID DO MAPA DE MESAS */}
       <main className="flex-1 mt-6">
+        {carregandoMesas && mesas.length === 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4" aria-busy="true">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="p-4 sm:p-5 rounded-3xl border border-border bg-card min-h-[168px] animate-pulse flex flex-col justify-between"
+              >
+                <div className="flex items-start justify-between">
+                  <div className="w-10 h-10 rounded-2xl bg-muted" />
+                  <div className="h-5 w-16 rounded-full bg-muted" />
+                </div>
+                <div className="space-y-2">
+                  <div className="h-3.5 w-20 rounded bg-muted" />
+                  <div className="h-5 w-24 rounded bg-muted" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {mesas.map((m) => {
             const ehChamado = Boolean(m.chamandoGarcom);
@@ -1146,67 +1206,81 @@ export function GarcomView({
             return (
               <div
                 key={m.numero}
+                role={isAtiva ? "button" : undefined}
+                tabIndex={isAtiva ? 0 : undefined}
+                aria-label={isAtiva ? `Abrir detalhes da Mesa ${m.numero}` : `Mesa ${m.numero} inativa`}
                 onClick={() => isAtiva && setMesaSelecionada(m)}
-                className={`p-5 rounded-3xl border-2 text-left transition-all relative overflow-hidden flex flex-col justify-between h-40 select-none ${
-                  isAtiva ? "cursor-pointer active:scale-95" : "cursor-default opacity-40"
+                onKeyDown={(e) => {
+                  if (!isAtiva) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setMesaSelecionada(m);
+                  }
+                }}
+                className={`p-4 sm:p-5 rounded-3xl border-2 text-left transition-all relative flex flex-col justify-between gap-3 min-h-[168px] select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  isAtiva ? "cursor-pointer active:scale-[0.98]" : "cursor-default opacity-50"
                 } ${
                   !isAtiva
-                    ? "opacity-30 border-dashed border-border bg-muted/20"
+                    ? "border-dashed border-border bg-muted/40"
                     : ehMinhaPraca && isAtiva
-                    ? "ring-1 ring-blue-500/50 shadow-md"
+                    ? "ring-2 ring-sky-500/40 shadow-sm"
                     : ""
                 } ${
                   ehChamado
-                    ? "bg-amber-950/30 border-amber-400 ring-2 ring-amber-400/50 shadow-xl shadow-amber-950/50 animate-pulse"
+                    ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/40 shadow-md"
                     : ehConta
-                    ? "bg-rose-950/20 border-rose-500 shadow-lg shadow-rose-950/40"
+                    ? "bg-rose-50/90 border-primary shadow-sm"
                     : ehPagaOcupada
-                    ? "bg-emerald-950/30 border-emerald-500 ring-1 ring-emerald-500/40 shadow-lg shadow-emerald-950/50 hover:border-emerald-400"
+                    ? "bg-emerald-50/90 border-emerald-500 shadow-sm hover:border-emerald-600"
                     : ehOcupada
-                    ? "bg-card border-amber-500/60 hover:border-amber-500 shadow-xs"
-                    : "bg-card/40 border-border"
+                    ? "bg-sky-50/70 border-sky-400 hover:border-sky-500 shadow-xs"
+                    : isReservada
+                    ? "bg-purple-50/80 border-purple-300 shadow-xs"
+                    : "bg-card border-border hover:border-neutral-300"
                 }`}
               >
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div
-                    className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-lg ${
+                    className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-lg shrink-0 tabular-nums ${
                       !isAtiva
-                        ? "bg-neutral-800 text-neutral-500"
+                        ? "bg-muted text-muted-foreground"
                         : ehChamado
-                        ? "bg-amber-400 text-neutral-950 animate-bounce"
+                        ? "bg-amber-400 text-neutral-950"
                         : ehConta
-                        ? "bg-rose-600 text-white"
+                        ? "bg-primary text-primary-foreground"
                         : ehPagaOcupada
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-emerald-700 text-white"
                         : ehOcupada
-                        ? "bg-amber-500 text-neutral-950"
-                        : "bg-muted text-muted-foreground"
+                        ? "bg-sky-700 text-white"
+                        : isReservada
+                        ? "bg-purple-700 text-white"
+                        : "bg-muted text-neutral-700"
                     }`}
                   >
                     {m.numero}
                   </div>
 
-                  <div className="flex flex-col items-end gap-1">
+                  <div className="flex flex-col items-end gap-1 min-w-0">
                     {!isAtiva && (
-                      <Badge variant="outline" className="text-[9px] uppercase font-bold text-neutral-500 border-neutral-700">
+                      <Badge variant="outline" className="text-xs uppercase font-bold text-muted-foreground border-border">
                         Inativa
                       </Badge>
                     )}
 
                     {isReservada && isAtiva && (
-                      <Badge className="bg-purple-600/90 text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 shadow-sm">
+                      <Badge className="bg-purple-700 text-white text-xs font-bold px-2 py-0.5 shadow-xs">
                         Reserva {cfg.reserva?.horario ? `(${cfg.reserva.horario})` : ""}
                       </Badge>
                     )}
 
                     {garcomTitular && isAtiva && (
-                      <span className="text-[10px] font-bold text-blue-400 bg-blue-500/10 border border-blue-500/30 px-1.5 py-0.5 rounded-md truncate max-w-[100px]">
-                        👤 {garcomTitular}
+                      <span className="text-xs font-bold text-sky-800 bg-sky-100 border border-sky-300 px-2 py-0.5 rounded-md truncate max-w-[110px]">
+                        {garcomTitular}
                       </span>
                     )}
 
                     {ehChamado && (
-                      <Badge className="bg-amber-400 text-neutral-950 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 flex items-center gap-1 shadow-md">
+                      <Badge className="bg-amber-400 text-neutral-950 text-xs font-bold uppercase tracking-wider px-2 py-0.5 flex items-center gap-1 shadow-xs">
                         <Bell className="w-3 h-3 fill-neutral-950" />
                         Garçom!
                       </Badge>
@@ -1215,9 +1289,9 @@ export function GarcomView({
                     {ehConta && !ehChamado && (
                       <Badge className={`${
                         m.comandas.some((cmd) => cmd.metodoPagamento === "pix")
-                          ? "bg-teal-600 text-white border-teal-400"
-                          : "bg-rose-600 text-white"
-                      } text-[10px] font-black uppercase tracking-wider px-2 py-0.5 flex items-center gap-1 shadow-sm`}>
+                          ? "bg-teal-700 text-white border-teal-600"
+                          : "bg-primary text-primary-foreground"
+                      } text-xs font-bold uppercase tracking-wider px-2 py-0.5 flex items-center gap-1 shadow-xs`}>
                         {m.comandas.some((cmd) => cmd.metodoPagamento === "pix") ? (
                           <>
                             <QrCode className="w-3 h-3" />
@@ -1230,22 +1304,22 @@ export function GarcomView({
                     )}
 
                     {ehPagaOcupada && !ehChamado && (
-                      <Badge className="bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider px-2 py-0.5 shadow-md flex items-center gap-1">
+                      <Badge className="bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider px-2 py-0.5 shadow-xs flex items-center gap-1">
                         <CheckCircle2 className="w-3 h-3" />
                         Paga / Ocupada
                       </Badge>
                     )}
 
                     {mesasOfflineSet.has(m.numero) && (
-                      <Badge className="bg-amber-600/90 text-white border border-amber-400/50 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 shadow-md flex items-center gap-1 animate-pulse">
+                      <Badge className="bg-amber-400 text-neutral-950 border border-amber-500 text-xs font-bold uppercase tracking-wider px-2 py-0.5 shadow-xs flex items-center gap-1">
                         <WifiOff className="w-3 h-3" />
-                        Sync Pendente
+                        Aguardando envio
                       </Badge>
                     )}
 
                     {m.alertaUpsell && (
-                      <Badge className="bg-purple-900/90 text-purple-200 border border-purple-500/50 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 shadow-md flex items-center gap-1 animate-pulse">
-                        ⏳ +15m parada (Sugerir Upsell?)
+                      <Badge className="bg-purple-100 text-purple-900 border border-purple-300 text-xs font-bold px-2 py-0.5 shadow-xs flex items-center gap-1">
+                        +15m paga
                       </Badge>
                     )}
                   </div>
@@ -1254,13 +1328,13 @@ export function GarcomView({
                 <div>
                   {m.comandas.length > 0 ? (
                     <>
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium tabular-nums">
                         <Users className="w-3.5 h-3.5" />
                         <span>
                           {m.comandas.length} {m.comandas.length === 1 ? "pessoa" : "pessoas"}
                         </span>
                       </div>
-                      <span className="text-base font-black text-foreground block mt-1 tracking-tight">
+                      <span className="text-base font-bold text-foreground block mt-1 tracking-tight tabular-nums">
                         {totalMesa.toLocaleString("pt-BR", {
                           style: "currency",
                           currency: "BRL",
@@ -1269,7 +1343,7 @@ export function GarcomView({
                     </>
                   ) : isReservada && isAtiva ? (
                     <div className="space-y-1.5">
-                      <span className="text-[11px] text-purple-300 font-bold block truncate">
+                      <span className="text-xs text-purple-900 font-bold block truncate">
                         {cfg?.reserva?.nomeCliente || "Mesa Reservada"}
                       </span>
                       <button
@@ -1284,21 +1358,23 @@ export function GarcomView({
                             });
                           } catch (err) {
                             console.error("Falha ao liberar reserva:", err);
+                            notificarToast("Não foi possível liberar a reserva.", "erro");
                           }
                         }}
-                        className="w-full py-1 px-2 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 border border-purple-400/40 text-purple-100 text-[10px] font-black uppercase tracking-wide transition-colors cursor-pointer"
+                        className="w-full min-h-11 py-2 px-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold transition-colors cursor-pointer"
                       >
                         Liberar Reserva
                       </button>
                     </div>
                   ) : (
-                    <span className="text-xs text-muted-foreground font-bold block">Mesa Livre</span>
+                    <span className="text-xs text-muted-foreground font-semibold block">Mesa Livre</span>
                   )}
                 </div>
               </div>
             );
           })}
         </div>
+        )}
       </main>
 
       {/* MODAL OPERACIONAL DE CONTROLE DA MESA */}
@@ -1308,6 +1384,8 @@ export function GarcomView({
         onClose={() => setMesaSelecionada(null)}
         slug={slug}
         restauranteId={restaurante?.id || restauranteId}
+        nomeRestaurante={restaurante?.nome || nomeRestaurante}
+        cardapio={cardapioRestaurante.length > 0 ? cardapioRestaurante : undefined}
         pedidosOffline={pedidosOffline}
         taxaServicoPercentual={restaurante?.configuracoes?.taxaServico}
         permitirPagamentoAntecipado={Boolean(restaurante?.configuracoes?.permitirPagamentoAntecipado)}
@@ -1425,6 +1503,7 @@ export function GarcomView({
         isOpen={scannerAberto}
         onClose={() => setScannerAberto(false)}
         onTicketLido={handleTicketLido}
+        cardapio={cardapioRestaurante}
       />
     </div>
   );

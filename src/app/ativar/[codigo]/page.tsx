@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { AuthProvider, useAuth } from "@/context/auth-context";
 import { validarLicencaParaAtivacao } from "@/lib/licenca-service";
 import type { Licenca } from "@/types";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import {
   Sparkles,
   Store,
@@ -151,7 +152,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
             <Flame className="w-8 h-8" />
           </div>
           <span className="text-xs uppercase font-bold tracking-widest text-neutral-500 animate-pulse">
-            Validando Link de Ativação Efêmero...
+            Validando seu link de ativação...
           </span>
         </div>
       </div>
@@ -163,7 +164,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4 text-neutral-900">
         <div className="w-full max-w-md p-8 bg-white border border-neutral-200/80 rounded-3xl shadow-xl text-center space-y-6">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
             <Ban className="w-7 h-7" />
           </div>
 
@@ -173,23 +174,28 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
             </h1>
             <p className="text-xs text-neutral-500 leading-relaxed">
               {erroBloqueio ||
-                "Este link de ativação já foi utilizado e extinto. Caso precise de uma nova instância, solicite um novo convite à MAYaRAnas Sistemas."}
+                "Este link de ativação já foi utilizado ou expirou. Caso precise de um novo convite, fale com a MAYaRAnas Sistemas."}
             </p>
           </div>
 
           <div className="pt-2 flex flex-col gap-2">
-            <Link href="/admin">
-              <Button className="w-full h-11 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs uppercase tracking-wider shadow-sm">
-                Ir para Login de Lojistas
-              </Button>
+            <Link
+              href="/admin"
+              className={cn(
+                buttonVariants({ variant: "default" }),
+                "w-full min-h-11 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs uppercase tracking-wider shadow-sm"
+              )}
+            >
+              Ir para Login de Lojistas
             </Link>
-            <Link href="/">
-              <Button
-                variant="ghost"
-                className="w-full text-xs text-neutral-500 hover:text-neutral-900"
-              >
-                Voltar ao Início
-              </Button>
+            <Link
+              href="/"
+              className={cn(
+                buttonVariants({ variant: "ghost" }),
+                "w-full min-h-11 text-xs text-neutral-600 hover:text-neutral-900 rounded-xl"
+              )}
+            >
+              Voltar ao Início
             </Link>
           </div>
         </div>
@@ -200,7 +206,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
   // 3. CENÁRIO A: LICENÇA VÁLIDA E DISPONÍVEL (Formulário Limpo de Onboarding)
   return (
     <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4 text-neutral-900">
-      <div className="w-full max-w-lg p-8 md:p-10 bg-white border border-neutral-200/80 rounded-3xl shadow-xl space-y-6">
+      <div className="w-full max-w-lg p-5 sm:p-8 md:p-10 bg-white border border-neutral-200/80 rounded-3xl shadow-xl space-y-6">
         {/* CABEÇALHO */}
         <div className="text-center space-y-2">
           <div className="inline-flex p-3 bg-rose-50 border border-rose-200 rounded-2xl text-rose-600 mb-1">
@@ -210,7 +216,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
             Boas-vindas ao MAYaMenu
           </h1>
           <p className="text-xs text-neutral-500">
-            Configure seu novo estabelecimento para ativar sua instância oficial.
+            Configure seu estabelecimento para ativar sua conta oficial.
           </p>
 
           {/* BADGE DE CONFIRMAÇÃO DA LICENÇA (Código embutido e imutável) */}
@@ -219,7 +225,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
               <ShieldCheck className="w-3.5 h-3.5" />
               Licença Verificada: {licenca.id} ({licenca.plano.toUpperCase()})
             </Badge>
-            <span className="text-[11px] font-medium text-neutral-500">
+            <span className="text-xs font-medium text-neutral-500">
               Até {licenca.limites?.maxMesas ?? (licenca.plano === "pro" ? 20 : 5)} mesas • Cardápio sem limite de itens
             </span>
           </div>
@@ -251,21 +257,21 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
           <div className="space-y-1.5">
             <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-rose-600" />
-              Slug da URL Pública do Cardápio
+              Endereço Público do Cardápio
             </label>
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-xs font-mono select-none">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono select-none">
                 /r/
               </span>
               <Input
                 value={slug}
                 onChange={handleSlugChange}
-                placeholder="burger-do-marcus"
+                placeholder="ex-burger-da-casa"
                 required
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 rounded-xl h-11 pl-9 font-mono text-xs focus:bg-white"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 rounded-xl h-11 pl-9 font-mono text-base sm:text-sm focus:bg-white"
               />
             </div>
-            <p className="text-[10px] text-neutral-400">
+            <p className="text-xs text-muted-foreground">
               Endereço único que seus clientes acessarão na mesa através do QR Code.
             </p>
           </div>
@@ -286,73 +292,78 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
                     : "bg-neutral-50 border-neutral-200 text-neutral-600 hover:border-neutral-300"
                 }`}
               >
-                <span className="text-xs font-bold block text-neutral-900">Híbrido (Padrão)</span>
-                <span className="text-[10px] text-neutral-500 block mt-0.5 leading-snug">
+                  <span className="text-xs font-bold block text-foreground">Sem Garçom</span>
+                <span className="text-xs text-neutral-600 block mt-0.5 leading-snug">
                   Pedido vai direto à cozinha; garçom dá suporte, serve e cobra.
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setModoOperacao("com_garcom")}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  modoOperacao === "com_garcom"
-                    ? "bg-rose-50 border-rose-500 text-rose-950 shadow-xs ring-1 ring-rose-400/30"
-                    : "bg-neutral-50 border-neutral-200 text-neutral-600 hover:border-neutral-300"
-                }`}
-              >
-                <span className="text-xs font-bold block text-neutral-900">Com Garçom</span>
-                <span className="text-[10px] text-neutral-500 block mt-0.5 leading-snug">
-                  Garçom valida cada pedido antes de liberar para a cozinha.
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setModoOperacao("balcao")}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  modoOperacao === "balcao"
-                    ? "bg-rose-50 border-rose-500 text-rose-950 shadow-xs ring-1 ring-rose-400/30"
-                    : "bg-neutral-50 border-neutral-200 text-neutral-600 hover:border-neutral-300"
-                }`}
-              >
-                <span className="text-xs font-bold block text-neutral-900">Sem Garçom</span>
-                <span className="text-[10px] text-neutral-500 block mt-0.5 leading-snug">
-                  Autoatendimento: cliente pede e retira no balcão / paga no caixa.
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setModoOperacao("com_garcom")}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    modoOperacao === "com_garcom"
+                      ? "bg-rose-50 border-rose-500 text-rose-900 shadow-xs ring-1 ring-rose-400/30"
+                      : "bg-neutral-50 border-neutral-200 text-muted-foreground hover:border-neutral-300"
+                  }`}
+                >
+                  <span className="text-xs font-bold block text-foreground">Com Garçom</span>
+                  <span className="text-xs text-muted-foreground block mt-0.5 leading-snug">
+                    Garçom valida cada pedido antes de liberar para a cozinha.
+                  </span>
+                </button>
+              
+                <button
+                  type="button"
+                  onClick={() => setModoOperacao("balcao")}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    modoOperacao === "balcao"
+                      ? "bg-rose-50 border-rose-500 text-rose-900 shadow-xs ring-1 ring-rose-400/30"
+                      : "bg-neutral-50 border-neutral-200 text-muted-foreground hover:border-neutral-300"
+                  }`}
+                >
+                  <span className="text-xs font-bold block text-foreground">Sem Garçom</span>
+                  <span className="text-xs text-muted-foreground block mt-0.5 leading-snug">
+                    Autoatendimento: cliente pede e retira no balcão / paga no caixa.
+                  </span>
+                </button>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 flex items-center gap-1.5">
+              <label htmlFor="ativar-email" className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5 text-neutral-500" />
                 E-mail do Administrador
               </label>
               <Input
+                id="ativar-email"
                 type="email"
+                inputMode="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="marcus@email.com"
+                placeholder="admin@restaurante.com.br"
                 required
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 rounded-xl h-11 text-xs focus:bg-white"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 rounded-xl min-h-11 text-base sm:text-sm focus:bg-white"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 flex items-center gap-1.5">
+              <label htmlFor="ativar-senha" className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5 text-neutral-500" />
                 Senha de Acesso
               </label>
               <Input
+                id="ativar-senha"
                 type="password"
+                autoComplete="new-password"
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
                 placeholder="••••••••"
                 required
                 minLength={6}
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 rounded-xl h-11 text-xs focus:bg-white"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 rounded-xl min-h-11 text-base sm:text-sm focus:bg-white"
               />
             </div>
           </div>
@@ -363,7 +374,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
             className="w-full h-12 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-md shadow-rose-600/20 mt-4 flex items-center justify-center gap-2 text-xs uppercase tracking-wider"
           >
             {submetendo ? (
-              "Ativando Instância..."
+              "Ativando estabelecimento..."
             ) : (
               <>
                 Ativar Estabelecimento & Entrar
@@ -372,9 +383,9 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
             )}
           </Button>
 
-          <p className="text-[11px] text-neutral-400 text-center flex items-center justify-center gap-1.5 pt-1">
-            <Flame className="w-3.5 h-3.5 text-rose-500" />
-            Padrão Burn-After-Reading: este link será extinto logo após o envio.
+          <p className="text-xs text-muted-foreground text-center flex items-center justify-center gap-1.5 pt-1">
+            <Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+            Por segurança, este link é de uso único e expira logo após a ativação.
           </p>
         </form>
       </div>

@@ -14,8 +14,9 @@ import {
   EMAILS_SUPERADMIN_AUTORIZADOS,
   sincronizarCookieSessao,
 } from "@/lib/superadmin-auth";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 interface UseSuperAdminOperadorAuthOptions {
   onLoginSuccess?: () => void;
@@ -172,7 +173,7 @@ export function SuperAdminAcessoBloqueado({
             <h2 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight">
               MAYaRAnas • SuperAdmin
             </h2>
-            <p className="text-sm sm:text-xs text-neutral-500 leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed">
               {subtitulo}
             </p>
           </div>
@@ -193,7 +194,7 @@ export function SuperAdminAcessoBloqueado({
                 type="email"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@mayamenu.com ou marcus1fialho@gmail.com"
+                placeholder="operador@mayamenu.com.br"
                 required
                 className="bg-neutral-50 border-neutral-200 text-neutral-900 rounded-xl h-11 text-base sm:text-sm focus:bg-white"
               />
@@ -216,31 +217,31 @@ export function SuperAdminAcessoBloqueado({
             <Button
               type="submit"
               disabled={autenticando}
-              className="w-full bg-rose-600 hover:bg-rose-500 text-white font-bold h-11 rounded-xl text-sm sm:text-xs uppercase tracking-wider shadow-md shadow-rose-600/20"
+              className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold h-11 rounded-xl text-sm uppercase tracking-wider shadow-md shadow-rose-600/20"
             >
               {autenticando ? "Autenticando..." : "Entrar como Operador"}
             </Button>
           </form>
 
           <div className="pt-3 flex flex-wrap items-center justify-center gap-2 border-t border-neutral-100">
-            <Link href="/admin">
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-xs sm:text-sm text-neutral-600 hover:text-neutral-950 h-9"
-              >
-                Login de Restaurantes
-              </Button>
+            <Link
+              href="/admin"
+              className={cn(
+                buttonVariants({ variant: "ghost" }),
+                "text-xs sm:text-sm text-neutral-600 hover:text-neutral-950 min-h-10 sm:min-h-9 rounded-xl"
+              )}
+            >
+              Login de Restaurantes
             </Link>
-            <Link href="/">
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-xs sm:text-sm text-neutral-600 hover:text-neutral-950 h-9 flex items-center gap-1.5"
-              >
-                <Home className="w-3.5 h-3.5" />
-                <span>Voltar ao Início</span>
-              </Button>
+            <Link
+              href="/"
+              className={cn(
+                buttonVariants({ variant: "ghost" }),
+                "text-xs sm:text-sm text-neutral-600 hover:text-neutral-950 min-h-10 sm:min-h-9 rounded-xl inline-flex items-center gap-1.5"
+              )}
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Voltar ao Início</span>
             </Link>
           </div>
         </div>
@@ -274,7 +275,7 @@ export function SuperAdminAcessoBloqueado({
             <span>Controle de Acesso MAYaRAnas</span>
           </div>
           <p className="leading-relaxed">
-            Para acessar o painel de Gerência Geral, entre com um dos e-mails autorizados (ex: admin@mayamenu.com ou marcus1fialho@gmail.com).
+            Para acessar o painel de Gerência Geral, entre com uma conta de operador SuperAdmin autorizada.
           </p>
         </div>
 
@@ -288,14 +289,14 @@ export function SuperAdminAcessoBloqueado({
             Sair e Entrar com Conta de Operador
           </Button>
 
-          <Link href="/admin">
-            <Button
-              type="button"
-              variant="ghost"
-              className="w-full text-xs sm:text-sm text-neutral-500 hover:text-neutral-900 h-10 rounded-xl"
-            >
-              Voltar para o Painel do Restaurante
-            </Button>
+          <Link
+            href="/admin"
+            className={cn(
+              buttonVariants({ variant: "ghost" }),
+              "w-full text-xs sm:text-sm text-neutral-500 hover:text-neutral-900 min-h-10 rounded-xl"
+            )}
+          >
+            Voltar para o Painel do Restaurante
           </Link>
         </div>
       </div>

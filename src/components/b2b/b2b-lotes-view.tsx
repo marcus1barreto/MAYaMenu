@@ -42,42 +42,42 @@ export function B2BLotesView({ lotes }: B2BLotesViewProps) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 rounded-3xl bg-white border border-neutral-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
               Total de Cotas Contratadas
             </span>
-            <span className="text-3xl font-black text-neutral-950 mt-1 block">
+            <span className="text-3xl font-bold text-neutral-950 mt-1 block tabular-nums">
               {totalGeral}
             </span>
           </div>
-          <div className="p-3 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600">
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-primary">
             <Layers className="w-6 h-6" />
           </div>
         </div>
 
         <div className="p-5 rounded-3xl bg-white border border-neutral-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
               Restaurantes Ativos
             </span>
-            <span className="text-3xl font-black text-emerald-600 mt-1 block">
+            <span className="text-3xl font-bold text-emerald-700 mt-1 block tabular-nums">
               {ativadasGeral}
             </span>
           </div>
-          <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-2xl text-emerald-600">
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-700">
             <Store className="w-6 h-6" />
           </div>
         </div>
 
         <div className="p-5 rounded-3xl bg-white border border-neutral-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
               Cotas Disponíveis para Ativação
             </span>
-            <span className="text-3xl font-black text-amber-600 mt-1 block">
+            <span className="text-3xl font-bold text-amber-800 mt-1 block tabular-nums">
               {disponiveisGeral}
             </span>
           </div>
-          <div className="p-3 bg-amber-50 border border-amber-100 rounded-2xl text-amber-600">
+          <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl text-amber-800">
             <Sparkles className="w-6 h-6" />
           </div>
         </div>
@@ -107,7 +107,7 @@ export function B2BLotesView({ lotes }: B2BLotesViewProps) {
             <Plus className="w-4 h-4" />
             <span>Novos lotes sob aprovação</span>
           </Button>
-          <p className="text-[10px] text-neutral-400 mt-1">Cotas adicionais são liberadas após validação contratual.</p>
+          <p className="text-xs text-muted-foreground mt-1">Cotas adicionais são liberadas após validação contratual.</p>
         </div>
       </div>
 
@@ -125,28 +125,31 @@ export function B2BLotesView({ lotes }: B2BLotesViewProps) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {lotes.map((lote) => {
-            const perc = Math.min(100, Math.round(((lote.licencasAtivadas || 0) / lote.totalLicencas) * 100));
+            const perc =
+              lote.totalLicencas > 0
+                ? Math.min(100, Math.round(((lote.licencasAtivadas || 0) / lote.totalLicencas) * 100))
+                : 0;
             const expirado = new Date(lote.dataExpiracao) < new Date();
 
             return (
               <div
                 key={lote.id}
-                className="p-6 rounded-3xl bg-white border border-neutral-200/80 shadow-xs flex flex-col justify-between gap-5 hover:border-neutral-300 transition-colors"
+                className="p-5 sm:p-6 rounded-3xl bg-white border border-neutral-200/80 shadow-xs flex flex-col justify-between gap-5 hover:border-neutral-300 transition-colors"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-3">
-                    <div>
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-block font-bold">
+                    <div className="min-w-0">
+                      <span className="text-xs font-mono uppercase tracking-wider text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-block font-bold break-all">
                         VOUCHER: {lote.codigoCampanha}
                       </span>
-                      <h4 className="text-base font-black text-neutral-950 mt-1.5">{lote.nome}</h4>
+                      <h4 className="text-base font-bold text-neutral-950 mt-1.5 leading-snug">{lote.nome}</h4>
                     </div>
 
                     <Badge
-                      className={`text-[10px] font-bold ${
+                      className={`text-xs font-bold shrink-0 ${
                         expirado
-                          ? "bg-red-50 text-red-700 border-red-200"
-                          : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                          ? "bg-red-50 text-red-800 border-red-300"
+                          : "bg-emerald-50 text-emerald-800 border-emerald-300"
                       }`}
                     >
                       {expirado ? "Expirado" : "Campanha Ativa"}
@@ -155,31 +158,31 @@ export function B2BLotesView({ lotes }: B2BLotesViewProps) {
 
                   {/* Barra de Progresso do Lote */}
                   <div className="space-y-1.5 mt-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-neutral-500">Ativações Realizadas:</span>
-                      <span className="font-bold text-neutral-900">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                      <span className="text-muted-foreground">Ativações Realizadas:</span>
+                      <span className="font-bold text-neutral-900 tabular-nums">
                         {lote.licencasAtivadas || 0} de {lote.totalLicencas} cotas ({perc}%)
                       </span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-neutral-100 overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-rose-600 to-amber-500 transition-all duration-500"
+                        className="h-full bg-primary transition-all duration-500"
                         style={{ width: `${perc}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-xs text-neutral-400 mt-3">
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-3 tabular-nums">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>Validade: {new Date(lote.dataExpiracao).toLocaleDateString("pt-BR")}</span>
                   </div>
                 </div>
 
                 {/* BOTÕES DE COMPARTILHAMENTO DE VOUCHER */}
-                <div className="p-3.5 bg-neutral-50 border border-neutral-200/80 rounded-2xl flex items-center justify-between gap-2">
-                  <div className="truncate">
-                    <span className="text-[10px] uppercase font-bold text-neutral-400 block">Link de Convite Direto</span>
-                    <span className="text-xs font-mono text-neutral-700 truncate block font-semibold">
+                <div className="p-3.5 bg-neutral-50 border border-neutral-200/80 rounded-2xl flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    <span className="text-xs uppercase font-bold text-muted-foreground block">Link de Convite Direto</span>
+                    <span className="text-xs font-mono text-neutral-800 break-all block font-semibold">
                       /ativar/{lote.codigoCampanha}
                     </span>
                   </div>
@@ -188,12 +191,12 @@ export function B2BLotesView({ lotes }: B2BLotesViewProps) {
                     type="button"
                     size="sm"
                     onClick={() => copiarLinkVoucher(lote.codigoCampanha)}
-                    className="h-8 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 shadow-2xs transition-all active:scale-95"
+                    className="min-h-11 px-3.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs flex items-center gap-1.5 shrink-0 shadow-2xs transition-all active:scale-95"
                   >
                     {copiadoId === lote.codigoCampanha ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-400">Copiado!</span>
+                        <Check className="w-3.5 h-3.5 text-emerald-300" />
+                        <span className="text-emerald-300">Copiado!</span>
                       </>
                     ) : (
                       <>

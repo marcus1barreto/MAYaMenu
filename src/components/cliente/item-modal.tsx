@@ -3,10 +3,11 @@
 import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import { X, Check, Minus, Plus } from "lucide-react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import type { MenuItem } from "@/types";
 import { useCart } from "@/context/cart-context";
+import { resolverContrasteCorPrimaria } from "@/lib/cor-contraste";
 
 interface ItemModalProps {
   item: MenuItem | null;
@@ -141,26 +142,20 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
 
   if (!item) return null;
 
+  const ctaTema = resolverContrasteCorPrimaria(corPrimaria);
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      {/* Ocultando o botão X nativo porque fizemos um customizado */}
-      <DialogContent className="max-w-md w-full bg-white border-none p-0 rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl h-[95dvh] sm:h-auto sm:max-h-[90vh] flex flex-col [&>button]:hidden">
-        {/* BOTÃO VOLTAR FLUTUANTE (ESQUERDA) */}
+      <DialogContent
+        showCloseButton={false}
+        className="max-w-md w-full max-w-full sm:max-w-md top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 bg-white border-none p-0 rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl h-[92dvh] sm:h-auto sm:max-h-[90vh] flex flex-col gap-0"
+      >
+        {/* BOTÃO DE FECHAR FLUTUANTE ÚNICO (>= 44x44px) */}
         <button
           type="button"
           onClick={onClose}
-          aria-label="Voltar ao cardápio"
-          className="absolute top-4 left-4 z-50 h-10 px-3.5 bg-black/50 backdrop-blur-md hover:bg-black/70 text-white rounded-full flex items-center gap-1.5 text-xs font-bold transition-all shadow-lg cursor-pointer"
-        >
-          <span>←</span>
-          <span>Voltar</span>
-        </button>
-
-        {/* BOTÃO DE FECHAR CUSTOMIZADO FLUTUANTE */}
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute top-4 right-4 z-50 w-10 h-10 bg-black/40 backdrop-blur-md hover:bg-black/60 text-white rounded-full flex items-center justify-center transition-all shadow-lg cursor-pointer"
+          aria-label="Fechar detalhes do item"
+          className="absolute top-3.5 right-3.5 z-50 size-11 bg-neutral-900/75 backdrop-blur-md hover:bg-neutral-900 text-white rounded-full flex items-center justify-center transition-all shadow-lg cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -175,7 +170,7 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
                 alt={item.nome}
                 fill
                 loading="lazy"
-                sizes="(max-width: 640px) 100vw, 512px"
+                sizes="(max-width: 640px) 448px, 448px"
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
@@ -188,13 +183,13 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
               item.fotoUrl ? "-mt-6 rounded-t-3xl" : "pt-16"
             }`}
           >
-            <h2 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight leading-tight">
+            <DialogTitle className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight leading-tight pr-10">
               {item.nome}
-            </h2>
-            <p className="text-sm text-neutral-500 mt-2 leading-relaxed">
+            </DialogTitle>
+            <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
               {item.descricao}
             </p>
-            <div className="mt-4 font-black text-xl text-neutral-900">
+            <div className="mt-4 font-bold text-xl text-neutral-900 tabular-nums">
               {item.precoBase.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
             </div>
           </div>
@@ -227,8 +222,8 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
                       {/* Badge de Obrigatório / Feito */}
                       {grupo.obrigatorio && (
                         <div
-                          className={`px-2 py-1 text-[10px] font-black uppercase rounded-md ${
-                            faltaMinimo ? "bg-neutral-800 text-white" : "bg-emerald-500 text-white"
+                          className={`px-2.5 py-1 text-xs font-bold uppercase rounded-md ${
+                            faltaMinimo ? "bg-neutral-800 text-white" : "bg-emerald-700 text-white"
                           }`}
                         >
                           {faltaMinimo ? "Obrigatório" : "OK"}
@@ -255,7 +250,7 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
                                 {opt.nome}
                               </span>
                               {opt.precoAdicional > 0 && (
-                                <span className="text-xs font-bold text-neutral-500 mt-0.5 block">
+                                <span className="text-xs font-bold text-neutral-600 mt-0.5 block tabular-nums">
                                   + {opt.precoAdicional.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                                 </span>
                               )}
@@ -264,7 +259,8 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
                             {/* Interface Visual: Radio (max=1) ou Checkbox (max>1) */}
                             <div className="shrink-0 ml-4">
                               <input
-                                type="checkbox"
+                                type={maxVal === 1 ? "radio" : "checkbox"}
+                                name={maxVal === 1 ? `grupo-${grupo.id || gIdx}` : undefined}
                                 className="sr-only"
                                 checked={selecionado}
                                 disabled={disabled}
@@ -272,14 +268,14 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
                               />
                               <div
                                 className={`flex items-center justify-center border-2 transition-all ${
-                                  maxVal === 1 ? "rounded-full w-5 h-5" : "rounded-md w-5 h-5"
+                                  maxVal === 1 ? "rounded-full w-6 h-6" : "rounded-md w-6 h-6"
                                 } ${
                                   selecionado
-                                    ? "border-emerald-500 bg-emerald-500"
-                                    : "border-neutral-300 bg-white"
+                                    ? "border-emerald-700 bg-emerald-700"
+                                    : "border-neutral-400 bg-white"
                                 }`}
                               >
-                                {selecionado && <Check className="w-3.5 h-3.5 text-white" />}
+                                {selecionado && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
                               </div>
                             </div>
                           </label>
@@ -294,15 +290,16 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
 
           {/* Observações da Cozinha */}
           <div className="p-5 border-t border-neutral-200 bg-white">
-            <label className="font-bold text-sm text-neutral-900 block mb-2">
+            <label htmlFor="item-modal-observacoes" className="font-bold text-sm text-neutral-900 block mb-2">
               Alguma observação?
             </label>
             <textarea
+              id="item-modal-observacoes"
               rows={2}
               placeholder="Ex: Tirar cebola, maionese à parte..."
               value={observacoes}
               onChange={(e) => setObservacoes(e.target.value)}
-              className="w-full bg-neutral-100 border border-neutral-200 rounded-xl p-3 text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-900 resize-none"
+              className="w-full bg-neutral-100 border border-neutral-200 rounded-xl p-3 text-base sm:text-sm text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-900 resize-none"
             />
           </div>
         </div>
@@ -310,19 +307,22 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
         {/* RODAPÉ FIXO (Controles de Quantidade e Adicionar ao Carrinho) */}
         <div className="p-4 sm:p-5 pb-safe-bottom bg-white border-t border-neutral-200 shrink-0 flex items-center gap-2.5 sm:gap-3">
           {/* Controle de Quantidade */}
-          <div className="flex items-center justify-between bg-neutral-100 rounded-xl p-1 h-12 sm:h-14 w-28 sm:w-32 border border-neutral-200 shrink-0">
+          <div className="flex items-center justify-between bg-neutral-100 rounded-xl p-1 h-12 sm:h-14 w-32 border border-neutral-200 shrink-0">
             <button
               type="button"
+              disabled={quantidade <= 1}
+              aria-label="Diminuir quantidade"
               onClick={() => setQuantidade((q) => Math.max(1, q - 1))}
-              className="w-10 h-10 flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-white rounded-lg transition-colors cursor-pointer"
+              className="size-11 flex items-center justify-center text-neutral-700 hover:text-neutral-950 hover:bg-white rounded-lg transition-colors cursor-pointer disabled:opacity-40"
             >
               <Minus className="w-5 h-5" />
             </button>
-            <span className="font-black text-lg text-neutral-900 w-8 text-center">{quantidade}</span>
+            <span className="font-bold text-lg text-neutral-900 w-7 text-center tabular-nums">{quantidade}</span>
             <button
               type="button"
+              aria-label="Aumentar quantidade"
               onClick={() => setQuantidade((q) => q + 1)}
-              className="w-10 h-10 flex items-center justify-center text-neutral-500 hover:text-neutral-900 hover:bg-white rounded-lg transition-colors cursor-pointer"
+              className="size-11 flex items-center justify-center text-neutral-700 hover:text-neutral-950 hover:bg-white rounded-lg transition-colors cursor-pointer"
             >
               <Plus className="w-5 h-5" />
             </button>
@@ -333,15 +333,19 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: It
             type="button"
             disabled={!podeAdicionar}
             onClick={handleAdicionarAoCarrinho}
-            style={{ backgroundColor: podeAdicionar ? corPrimaria : undefined }}
+            style={
+              podeAdicionar
+                ? { backgroundColor: ctaTema.bg, color: ctaTema.text }
+                : undefined
+            }
             className={`flex-1 h-14 rounded-xl flex items-center justify-between px-4 transition-all shadow-lg active:scale-[0.98] ${
-              !podeAdicionar ? "bg-neutral-200 text-neutral-400" : "text-white"
+              !podeAdicionar ? "bg-neutral-200 text-neutral-700 disabled:opacity-100" : ""
             }`}
           >
-            <span className="font-bold text-sm">
-              {podeAdicionar ? "Adicionar" : "Escolha o que falta"}
+            <span className="font-bold text-sm truncate">
+              {podeAdicionar ? "Adicionar" : "Faltam opções"}
             </span>
-            <span className="font-black text-lg">
+            <span className="font-bold text-base sm:text-lg tabular-nums shrink-0 pl-2">
               {precoCalculado.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
             </span>
           </Button>

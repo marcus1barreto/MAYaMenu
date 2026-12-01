@@ -5,6 +5,7 @@ import { moduloAtivo } from "@/lib/modules";
 import { useAuth } from "@/context/auth-context";
 import type { MenuItem, ComandaCliente, HistoricoSessaoMesa, TipoChavePix, FichaTecnicaItem } from "@/types";
 import { getLimitesLicenca, getPlanoRestaurante } from "@/lib/licenca-limites";
+import { LIMITES_POR_PLANO } from "@/lib/licenca-service";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { simularImpressaoTermicaPDF } from "@/lib/thermal-pdf-simulator";
@@ -24,6 +25,7 @@ import {
 } from "@/lib/restaurante-service";
 import { construirMapaMesasSalao } from "@/lib/salao-operacao";
 import { formatarMoedaBRL } from "@/lib/formatadores";
+import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
 import { GuidedEmptyCardapio } from "./guided-empty-cardapio";
 import { ImportarCardapioModal } from "./importar-cardapio-modal";
 import { ImportarCardapioIAModal } from "./importar-cardapio-ia-modal";
@@ -42,10 +44,11 @@ import {
   confirmarPagamentoProBackend,
 } from "@/lib/mercadopago-service";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -291,7 +294,7 @@ export function AdminDashboard({
           }
           setAvisoCheckout({
             tipo: "sucesso",
-            msg: "Pagamento confirmado pelo Mercado Pago. Sua assinatura MAYaMenu PRO está ativa, com 30 mesas e 60 itens de menu.",
+            msg: `Pagamento confirmado pelo Mercado Pago. Seu Plano Pro está ativo com até ${LIMITES_POR_PLANO.pro.maxMesas} mesas e cardápio ${LIMITES_POR_PLANO.pro.maxPratos >= 999 ? "sem limite de itens" : `de até ${LIMITES_POR_PLANO.pro.maxPratos} itens`}.`,
           });
         } else if (["pending", "in_process", "authorized"].includes(resultado.status)) {
           setAvisoCheckout({
@@ -586,7 +589,7 @@ export function AdminDashboard({
       await marcarComandaPagaFirestore(restaurante.id, mesaNumero, clienteId);
     } catch (err) {
       console.error("Falha ao confirmar pagamento da comanda:", err);
-      alert(err instanceof Error ? err.message : "Não foi possível confirmar o pagamento.");
+      notificarToast(err instanceof Error ? err.message : "Não foi possível confirmar o pagamento.", "erro");
       return false;
     }
 
@@ -625,7 +628,7 @@ export function AdminDashboard({
     const mesaAlvo = mesas.find((m) => m.numero === mesaNumero);
     const comandasIds = mesaAlvo ? mesaAlvo.comandas.map((c) => c.id) : [];
     if (comandasIds.length === 0) {
-      alert("Não há comandas identificadas para liberar esta mesa.");
+      notificarToast("Não há comandas identificadas para liberar esta mesa.", "aviso");
       return false;
     }
 
@@ -640,7 +643,7 @@ export function AdminDashboard({
       ).catch(() => { });
     } catch (err) {
       console.error("Falha ao liberar mesa no backend:", err);
-      alert(err instanceof Error ? err.message : "Não foi possível liberar a mesa.");
+      notificarToast(err instanceof Error ? err.message : "Não foi possível liberar a mesa.", "erro");
       return false;
     }
 
@@ -691,7 +694,7 @@ export function AdminDashboard({
       await atenderGarcomFirestore(restaurante.id, mesaNumero, clienteId);
     } catch (err) {
       console.error("Falha ao desarmar chamado no Firestore:", err);
-      alert(err instanceof Error ? err.message : "Não foi possível encerrar o chamado.");
+      notificarToast(err instanceof Error ? err.message : "Não foi possível encerrar o chamado.", "erro");
       return;
     }
 
@@ -874,6 +877,7 @@ export function AdminDashboard({
 
   // Modal de Adicionar / Editar Prato
   const [modalPratoAberto, setModalPratoAberto] = useState(false);
+  const [isEditandoPrato, setIsEditandoPrato] = useState(false);
   const [itemEmEdicao, setItemEmEdicao] = useState<Partial<MenuItem> | null>(null);
   const [salvandoPrato, setSalvandoPrato] = useState(false);
   const [arquivoFoto, setArquivoFoto] = useState<File | null>(null);
@@ -881,6 +885,7 @@ export function AdminDashboard({
   const [enviandoFoto, setEnviandoFoto] = useState(false);
 
   const handleAbrirNovoPrato = () => {
+    setIsEditandoPrato(false);
     setArquivoFoto(null);
     setPreviewFoto(null);
     setItemEmEdicao({
@@ -898,6 +903,7 @@ export function AdminDashboard({
   };
 
   const handleEditarPrato = (item: MenuItem) => {
+    setIsEditandoPrato(true);
     setArquivoFoto(null);
     setPreviewFoto(item.fotoUrl || null);
     setItemEmEdicao({ ...item });
@@ -910,16 +916,22 @@ export function AdminDashboard({
 
     // Limite de 5MB
     if (file.size > 5 * 1024 * 1024) {
-      alert("A imagem selecionada ultrapassa o limite de 5MB. Escolha uma imagem menor.");
+      notificarToast("A imagem selecionada ultrapassa o limite de 5 MB. Escolha uma imagem menor.", "aviso");
       return;
     }
 
+    if (previewFoto && previewFoto.startsWith("blob:")) {
+      URL.revokeObjectURL(previewFoto);
+    }
     setArquivoFoto(file);
     const objectUrl = URL.createObjectURL(file);
     setPreviewFoto(objectUrl);
   };
 
   const handleRemoverFoto = () => {
+    if (previewFoto && previewFoto.startsWith("blob:")) {
+      URL.revokeObjectURL(previewFoto);
+    }
     setArquivoFoto(null);
     setPreviewFoto(null);
     if (itemEmEdicao) {
@@ -956,7 +968,7 @@ export function AdminDashboard({
       } catch (uploadErr) {
         console.error("Falha ao enviar foto para o Storage:", uploadErr);
         // Resiliência: avisa o usuário mas permite continuar o salvamento dos dados do prato
-        alert("Não foi possível enviar a foto no momento. O prato será salvo com as informações de texto.");
+        notificarToast("Não foi possível enviar a foto no momento. O prato será salvo com as informações de texto.", "aviso");
       } finally {
         setEnviandoFoto(false);
       }
@@ -1048,13 +1060,21 @@ export function AdminDashboard({
   const handleExcluirPrato = async (id: string, fotoUrl?: string) => {
     const itemAlvo = itensCardapio.find((it) => it.id === id);
     if (itemAlvo && ((itemAlvo as any).bloqueadoParaExclusao || (itemAlvo as any).origemPatrocinadorId)) {
-      alert(
-        "Este produto faz parte do programa de patrocínio oficial com a marca parceira e não pode ser excluído do cardápio enquanto a concessão patrocinada estiver ativa. Você pode alterar o preço de venda ou desativar temporariamente a disponibilidade se estiver sem estoque."
+      notificarToast(
+        "Este produto faz parte do programa de patrocínio oficial e não pode ser excluído enquanto a concessão estiver ativa. Você pode ajustar o preço ou pausar a disponibilidade.",
+        "aviso",
+        7000
       );
       return;
     }
 
-    if (!window.confirm("Tem certeza que deseja excluir este prato do cardápio?")) return;
+    const confirmou = await confirmarAcao({
+      titulo: "Excluir prato do cardápio",
+      descricao: "Tem certeza que deseja excluir este prato do cardápio?",
+      textoConfirmar: "Excluir prato",
+      destrutivo: true,
+    });
+    if (!confirmou) return;
     if (restaurante?.id) {
       try {
         await excluirItemCardapio(restaurante.id, id, fotoUrl);
@@ -1130,7 +1150,7 @@ export function AdminDashboard({
       {modo !== "operacao" && restaurante?.plano !== "pro" && !restaurante?.patrocinio?.ativo && (
         <div className="bg-neutral-950 text-white border-b border-neutral-800 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shadow-xs z-30">
           <div className="flex items-center gap-2 mx-auto sm:mx-0 flex-wrap justify-center">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-rose-500/20 border border-amber-500/40 text-[10px] font-black uppercase tracking-wider text-amber-300">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/20 to-rose-500/20 border border-amber-500/40 text-xs font-black uppercase tracking-wider text-amber-300">
               🖤 BLACK FREEDAY
             </span>
             <span className="text-neutral-200 font-medium">
@@ -1164,25 +1184,25 @@ export function AdminDashboard({
                 {restaurante?.nome || "Painel MAYaMenu"}
               </h1>
               {restaurante?.patrocinio?.ativo ? (
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 shrink-0 shadow-2xs">
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 shrink-0 shadow-2xs">
                   <Sparkles className="w-2.5 h-2.5 text-amber-600" />
                   Patrocinado por {restaurante.patrocinio.patrocinadorNome}
                 </span>
               ) : restaurante?.plano === "pro" ? (
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 shrink-0 shadow-2xs">
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 shrink-0 shadow-2xs">
                   <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
-                  Plano PRO Ativo
+                   Plano PRO Ativo (assinatura)
                 </span>
               ) : (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                     Plano Free
                   </span>
                   {modo !== "operacao" && (
                     <button
                       type="button"
                       onClick={() => setModalConfigAberto(true)}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                      className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
                       title="Possui um voucher de patrocinador? Clique para ativar"
                     >
                       <span>Voucher</span>
@@ -1217,7 +1237,7 @@ export function AdminDashboard({
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
             <span>Operação</span>
             {mesas.filter((m) => m.status !== "livre").length > 0 && (
-              <Badge className="bg-amber-500 text-neutral-950 text-[10px] font-black px-1.5 py-0 h-4">
+              <Badge className="bg-amber-500 text-neutral-950 text-xs font-black px-1.5 py-0 h-4">
                 {mesas.filter((m) => m.status !== "livre").length}
               </Badge>
             )}
@@ -1249,101 +1269,94 @@ export function AdminDashboard({
         </nav>
 
         {/* AÇÕES CONTEXTUAIS DA ROTA ATUAL */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {modo === "operacao" && (
             <>
               <Button
                 type="button"
                 onClick={() => setScannerBalcaoAberto(true)}
-                className="bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs h-9 px-3 rounded-xl flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
+                className="bg-amber-400 hover:bg-amber-500 text-neutral-950 font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
                 title="Escanear comanda do cliente no balcão para baixa imediata"
               >
-                <QrCode className="w-3.5 h-3.5 text-neutral-950" />
+                <QrCode className="w-4 h-4 text-neutral-950" />
                 <span className="hidden sm:inline">Escanear Comanda</span>
               </Button>
 
-              <Link href={restaurante?.id ? `/cozinha?r=${encodeURIComponent(restaurante.id)}` : "/cozinha"} target="_blank">
-                <Button
-                  variant="outline"
-                  className="bg-card border-border hover:bg-muted text-amber-600 dark:text-amber-400 font-bold text-xs h-9 px-3 rounded-xl flex items-center gap-1.5"
-                >
-                  <ChefHat className="w-3.5 h-3.5" />
-                  <span>KDS Cozinha</span>
-                  <ExternalLink className="w-3 h-3 opacity-60" />
-                </Button>
+              <Link
+                href={restaurante?.id ? `/cozinha?r=${encodeURIComponent(restaurante.id)}` : "/cozinha"}
+                target="_blank"
+                className="bg-card border border-border hover:bg-muted text-amber-900 font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 transition-colors"
+              >
+                <ChefHat className="w-4 h-4 text-amber-800" />
+                <span>KDS Cozinha</span>
+                <ExternalLink className="w-3 h-3 opacity-60" />
               </Link>
 
-              <Link href={restaurante?.id ? `/garcom?r=${encodeURIComponent(restaurante.id)}` : "/garcom"} target="_blank" className="relative group">
-                <Button
-                  variant="outline"
-                  className="bg-card border-border hover:bg-muted text-emerald-600 dark:text-emerald-400 font-bold text-xs h-9 px-3 rounded-xl flex items-center gap-1.5 shadow-2xs hover:border-emerald-300 transition-all"
-                  title={!moduloAtivo("mod.garcom_salao") ? "Disponível na versão Pro" : "Abrir o Terminal de Pedidos e Atendimento do Garçom em nova aba"}
-                >
-                  <UtensilsCrossed className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>App Garçom</span>
+              <Link
+                href={restaurante?.id ? `/garcom?r=${encodeURIComponent(restaurante.id)}` : "/garcom"}
+                target="_blank"
+                className="relative group bg-card border border-border hover:bg-muted text-emerald-800 font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 shadow-2xs hover:border-emerald-300 transition-all"
+                title={!moduloAtivo("mod.garcom_salao") ? "Disponível na versão Pro" : "Abrir o Terminal de Pedidos e Atendimento do Garçom em nova aba"}
+              >
+                <UtensilsCrossed className="w-4 h-4 text-emerald-700" />
+                 <span>Aplicativo do Garçom</span> {/* maiusculado e em pt-BR claro */}
+                 {/* substituições planeja`das: exp. KdsView, GarcomView, terminologia KDS, garçom e turnos a seguir */}
                   {!moduloAtivo("mod.garcom_salao") && (
-                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase text-amber-600">
-                      Pro
-                    </span>
+                   <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-xs font-bold uppercase text-amber-900">
+                     Apenas PRO
+                   </span>
                   )}
-                  <ExternalLink className="w-3 h-3 opacity-60" />
-                </Button>
-                {!moduloAtivo("mod.garcom_salao") && (
-                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-50 whitespace-nowrap rounded-lg bg-neutral-900 px-2.5 py-1 text-[10px] font-bold text-white shadow-lg">
-                    Disponível na versão Pro
-                  </span>
-                )}
+                <ExternalLink className="w-3 h-3 opacity-60" />
               </Link>
 
-              <Link href={`${urlPublica}?mesa=1`} target="_blank">
-                <Button
-                  variant="outline"
-                  className="bg-card border-border hover:bg-muted text-foreground font-bold text-xs h-9 px-3 rounded-xl flex items-center gap-1.5"
-                  title="Visualizar o cardápio digital como cliente"
-                >
-                  <Smartphone className="w-3.5 h-3.5 text-rose-500" />
-                  <span className="hidden md:inline">Cardápio PWA</span>
-                  <ExternalLink className="w-3 h-3 opacity-60" />
-                </Button>
+              <Link
+                href={`${urlPublica}?mesa=1`}
+                target="_blank"
+                className="bg-card border border-border hover:bg-muted text-foreground font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 transition-colors"
+                title="Visualizar o cardápio digital como cliente"
+              >
+                <Smartphone className="w-4 h-4 text-primary" />
+                <span className="hidden md:inline">Cardápio PWA</span>
+                <ExternalLink className="w-3 h-3 opacity-60" />
               </Link>
 
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => setTourForcadoAberto((v) => !v)}
-                className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl text-xs h-9 px-2.5 flex items-center gap-1"
+                aria-label="Abrir guia rápido"
+                className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl text-xs min-h-11 sm:min-h-10 px-3 flex items-center gap-1"
                 title="Abrir Guia Rápido (Tour de 4 passos)"
               >
-                <HelpCircle className="w-3.5 h-3.5" />
+                <HelpCircle className="w-4 h-4" />
                 <span className="hidden xl:inline">Guia</span>
               </Button>
             </>
           )}
 
           {modo === "gerencial" && (
-            <Link href={`${urlPublica}?mesa=1`} target="_blank">
-              <Button
-                variant="outline"
-                className="bg-card border-border hover:bg-muted text-foreground font-bold text-xs h-9 px-3 rounded-xl flex items-center gap-1.5"
-                title="Visualizar o cardápio publicado para os clientes"
-              >
-                <Smartphone className="w-3.5 h-3.5 text-rose-500" />
-                <span>Ver Cardápio PWA</span>
-                <ExternalLink className="w-3 h-3 opacity-60" />
-              </Button>
+            <Link
+              href={`${urlPublica}?mesa=1`}
+              target="_blank"
+              className="bg-card border border-border hover:bg-muted text-foreground font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 transition-colors"
+              title="Visualizar o cardápio publicado para os clientes"
+            >
+              <Smartphone className="w-4 h-4 text-primary" />
+              <span>Ver Cardápio PWA</span>
+              <ExternalLink className="w-3 h-3 opacity-60" />
             </Link>
           )}
 
           {modo === "setup" && (
-            <div className="flex items-center gap-1 p-1 bg-muted/60 border border-border/80 rounded-xl">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-muted/60 border border-border/80 rounded-xl">
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => setModalConfigAberto(true)}
-                className="text-foreground hover:bg-card font-bold text-xs h-7 px-2.5 rounded-lg flex items-center gap-1.5"
+                className="text-foreground hover:bg-card font-bold text-xs min-h-11 sm:min-h-9 px-3 rounded-lg flex items-center gap-1.5"
                 title="Ajustes da Loja, Pix, Taxa e Aparência"
               >
-                <Settings className="w-3.5 h-3.5 text-primary" />
+                <Settings className="w-4 h-4 text-primary" />
                 <span>Loja &amp; Pix</span>
               </Button>
 
@@ -1371,22 +1384,22 @@ export function AdminDashboard({
                     "   Simulador Termico PDF - MAYaMenu",
                   ])
                 }
-                className="text-muted-foreground hover:text-foreground hover:bg-card font-semibold text-xs h-7 px-2.5 rounded-lg flex items-center gap-1.5"
+                aria-label="Testar impressão térmica 80mm"
+                className="text-muted-foreground hover:text-foreground hover:bg-card font-semibold text-xs min-h-11 sm:min-h-9 px-3 rounded-lg flex items-center gap-1.5"
                 title="Simulador de Impressora Térmica (PDF 80mm)"
               >
-                <Printer className="w-3.5 h-3.5" />
+                <Printer className="w-4 h-4" />
                 <span className="hidden sm:inline">Teste 80mm</span>
               </Button>
 
-              <Link href="/manual" target="_blank">
-                <Button
-                  variant="ghost"
-                  className="text-muted-foreground hover:text-foreground hover:bg-card font-semibold text-xs h-7 px-2.5 rounded-lg flex items-center gap-1.5"
-                  title="Abrir Manual Completo"
-                >
-                  <BookOpen className="w-3.5 h-3.5 text-rose-500" />
-                  <span className="hidden sm:inline">Manual</span>
-                </Button>
+              <Link
+                href="/manual"
+                target="_blank"
+                className="text-muted-foreground hover:text-foreground hover:bg-card font-semibold text-xs min-h-11 sm:min-h-9 px-3 rounded-lg inline-flex items-center gap-1.5 transition-colors"
+                title="Abrir Manual Completo"
+              >
+                <BookOpen className="w-4 h-4 text-primary" />
+                <span className="hidden sm:inline">Manual</span>
               </Link>
             </div>
           )}
@@ -1395,10 +1408,10 @@ export function AdminDashboard({
             type="button"
             variant="outline"
             onClick={() => setModalEspecialistaAberto(true)}
-            className="bg-card border-border hover:bg-muted text-foreground font-bold text-xs h-9 px-3 rounded-xl flex items-center gap-1.5"
+            className="bg-card border-border hover:bg-muted text-foreground font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl flex items-center gap-1.5"
             title="Abrir Central de Ajuda Contextual com IA"
           >
-            <HelpCircle className="w-3.5 h-3.5 text-rose-500" />
+            <HelpCircle className="w-4 h-4 text-primary" />
             <span className="hidden sm:inline">Ajuda IA</span>
           </Button>
 
@@ -1484,12 +1497,12 @@ export function AdminDashboard({
                   <BarChart3 className="w-4 h-4 text-amber-500" />
                   <span className="flex items-center gap-1.5">
                     MAYa Inteligência
-                    <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[9px] font-black uppercase px-1.5 py-0">
+                    <Badge className="bg-amber-500/15 text-amber-600 border border-amber-500/30 text-xs font-black uppercase px-1.5 py-0">
                       PRO 🚀
                     </Badge>
                   </span>
                   {!moduloAtivo("mod.analytics_historico") && getPlanoRestaurante(restaurante) === "free" && (
-                    <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 top-full mt-1 z-50 whitespace-nowrap rounded-lg bg-neutral-900 px-2.5 py-1 text-[10px] font-bold text-white shadow-lg">
+                    <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 top-full mt-1 z-50 whitespace-nowrap rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white shadow-lg">
                       Disponível na versão Pro
                     </span>
                   )}
@@ -1522,7 +1535,7 @@ export function AdminDashboard({
                   <Users className="w-4 h-4" />
                   <span>Equipe, PINs &amp; QRs de Setor</span>
                   {moduloAtivo("core.chef") && (
-                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase px-1.5 py-0">
+                    <Badge className="bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-xs font-black uppercase px-1.5 py-0">
                       Chef Free
                     </Badge>
                   )}
@@ -1591,7 +1604,7 @@ export function AdminDashboard({
             {carregandoCardapio ? (
               <div className="py-20 flex flex-col items-center justify-center space-y-3">
                 <Loader2 className="w-8 h-8 text-rose-500 animate-spin" />
-                <p className="text-xs font-bold text-neutral-400">Carregando cardápio...</p>
+                <p className="text-xs font-bold text-muted-foreground">Carregando cardápio...</p>
               </div>
             ) : itensCardapio.length === 0 ? (
               /* GUIDED EMPTY STATE: CONVITE AO ESPAÇO DO CHEF OU WIZARD LOCAL */
@@ -1603,8 +1616,8 @@ export function AdminDashboard({
                       <p className="text-xs font-black text-foreground">
                         Prefere criar os pratos junto com a Cozinha e já salvar a Ficha Técnica?
                       </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        O Admin entra direto no Espaço do Chef (`/cozinha/receitas`) sem precisar digitar PIN.
+                      <p className="text-xs text-muted-foreground">
+                        O administrador entra direto no Espaço do Chef sem precisar digitar PIN.
                       </p>
                     </div>
                   </div>
@@ -1614,13 +1627,12 @@ export function AdminDashboard({
                         ? `/cozinha/receitas?r=${encodeURIComponent(restaurante.id)}`
                         : "/cozinha/receitas"
                     }
+                    className={cn(
+                      buttonVariants({ variant: "default" }),
+                      "min-h-10 sm:min-h-9 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-neutral-950 font-black text-xs"
+                    )}
                   >
-                    <Button
-                      type="button"
-                      className="h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-black text-xs"
-                    >
-                      Criar 1º Item no Espaço do Chef
-                    </Button>
+                    Criar 1º Item no Espaço do Chef
                   </Link>
                   <Button
                     type="button"
@@ -1666,16 +1678,14 @@ export function AdminDashboard({
                           : "/cozinha/receitas"
                       }
                       target="_blank"
+                      className={cn(
+                        buttonVariants({ variant: "outline" }),
+                        "min-h-10 sm:min-h-9 px-3.5 rounded-xl text-xs font-bold border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 inline-flex items-center gap-1.5"
+                      )}
                     >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-9 px-3.5 rounded-xl text-xs font-bold border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 flex items-center gap-1.5"
-                      >
-                        <BookOpen className="w-3.5 h-3.5" />
-                        <span>Livro do Chef</span>
-                        <ExternalLink className="w-3 h-3 opacity-60" />
-                      </Button>
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Livro do Chef</span>
+                      <ExternalLink className="w-3 h-3 opacity-60" />
                     </Link>
 
                     <Button
@@ -1718,7 +1728,7 @@ export function AdminDashboard({
                           <h3 className="text-xs font-black uppercase tracking-wider text-neutral-900 flex items-center gap-1.5">
                             <span>{catNome} ({itensDaCat.length})</span>
                             {temPatrocinadoNestaCat && (
-                              <span className="text-[9px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold uppercase">
+                              <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold uppercase">
                                 Patrocinador Master
                               </span>
                             )}
@@ -1747,57 +1757,62 @@ export function AdminDashboard({
                                 <div className="flex items-center gap-3 min-w-0">
                                   {item.fotoUrl && (
                                     <div className="relative w-14 h-14 rounded-xl overflow-hidden bg-neutral-100 flex-shrink-0 border-2 border-neutral-200 shadow-xs">
-                                      <Image src={item.fotoUrl} alt={item.nome} fill className="object-cover" />
+                                      <img
+                                        src={item.fotoUrl}
+                                        alt={item.nome}
+                                        width={56}
+                                        height={56}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="w-full h-full object-cover"
+                                      />
                                     </div>
                                   )}
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <h4 className="text-sm font-black text-neutral-950 truncate">{item.nome}</h4>
+                                      <h4 className="text-sm font-bold text-neutral-950 line-clamp-2 leading-snug">{item.nome}</h4>
                                       {precoPendente && (
-                                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1 shrink-0">
+                                        <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1 shrink-0">
                                           Preço pendente
                                         </span>
                                       )}
                                       {!item.ativo && (
-                                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 border border-neutral-300 shrink-0">
+                                        <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 border border-neutral-300 shrink-0">
                                           Indisponível
                                         </span>
                                       )}
                                       {ehPatrocinado && (
-                                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 shrink-0 shadow-2xs">
-                                          <Sparkles className="w-2.5 h-2.5 text-amber-600" />
+                                        <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 flex items-center gap-1 shrink-0 shadow-2xs">
+                                          <Sparkles className="w-3 h-3 text-amber-700" />
                                           {item.seloPatrocinador || "Parceiro Oficial"} • Fixado no Topo
                                         </span>
                                       )}
                                       {fichasPorItem[item.id] && (
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 shrink-0">
-                                          <BookOpen className="w-2.5 h-2.5 text-emerald-600" />
+                                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 flex items-center gap-1 shrink-0">
+                                          <BookOpen className="w-3 h-3 text-emerald-700" />
                                           Ficha Técnica
                                         </span>
                                       )}
-                                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200 font-bold">
+                                      <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200 font-bold tabular-nums">
                                         #{idx + 1}
                                       </span>
                                     </div>
-                                    <p className="text-xs text-neutral-500 truncate max-w-md mt-0.5">
+                                    <p className="text-xs text-muted-foreground line-clamp-2 max-w-md mt-0.5">
                                       {item.descricao}
                                     </p>
                                     <div className="flex flex-wrap items-center gap-2 mt-1">
                                       <span
-                                        className={`text-xs font-black ${
-                                          precoPendente ? "text-amber-800" : "text-rose-600"
+                                        className={`text-sm font-bold tabular-nums ${
+                                          precoPendente ? "text-amber-900" : "text-primary"
                                         }`}
                                       >
-                                        {(Number.isFinite(item.precoBase) ? item.precoBase : 0).toLocaleString("pt-BR", {
-                                          style: "currency",
-                                          currency: "BRL",
-                                        })}
+                                        {formatarMoedaBRL(Number.isFinite(item.precoBase) ? item.precoBase : 0)}
                                       </span>
                                       {precoPendente && (
                                         <button
                                           type="button"
                                           onClick={() => handleEditarPrato(item)}
-                                          className="text-[11px] font-bold text-amber-900 underline underline-offset-2 hover:text-amber-700"
+                                          className="min-h-9 px-2 text-xs font-bold text-amber-900 underline underline-offset-2 hover:text-amber-700"
                                         >
                                           Definir preço
                                         </button>
@@ -1806,67 +1821,71 @@ export function AdminDashboard({
                                   </div>
                                 </div>
 
-                                <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-border">
+                                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-border">
                                   {/* CONTROLES TÁTEIS DE ORDENAÇÃO */}
                                   <div className="flex items-center gap-1 bg-muted/60 border border-border p-1 rounded-xl">
                                     <button
                                       type="button"
                                       onClick={() => handleMoverItem(item, "cima")}
                                       disabled={ehPrimeiro || ehPatrocinado}
+                                      aria-label={`Mover ${item.nome} para cima`}
                                       title={ehPatrocinado ? "Item patrocinado com posição contratual fixa no topo" : "Mover para cima"}
-                                      className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-90"
+                                      className="size-11 sm:size-9 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-90"
                                     >
-                                      <ArrowUp className="w-3.5 h-3.5" />
+                                      <ArrowUp className="w-4 h-4" />
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleMoverItem(item, "baixo")}
                                       disabled={ehUltimo || ehPatrocinado}
+                                      aria-label={`Mover ${item.nome} para baixo`}
                                       title={ehPatrocinado ? "Item patrocinado com posição contratual fixa no topo" : "Mover para baixo"}
-                                      className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-90"
+                                      className="size-11 sm:size-9 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-30 disabled:pointer-events-none transition-all active:scale-90"
                                     >
-                                      <ArrowDown className="w-3.5 h-3.5" />
+                                      <ArrowDown className="w-4 h-4" />
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleFixarTopo(item)}
                                       disabled={ehPrimeiro || ehPatrocinado}
+                                      aria-label={`Fixar ${item.nome} no topo da categoria`}
                                       title={ehPatrocinado ? "Item já está no topo por patrocínio" : "Destacar no Topo desta categoria"}
-                                      className="px-2 py-1 rounded-lg text-[10px] font-black uppercase text-amber-500 hover:bg-amber-500/10 disabled:opacity-30 disabled:pointer-events-none transition-all flex items-center gap-1"
+                                      className="min-h-11 sm:min-h-9 px-2.5 rounded-lg text-xs font-bold uppercase text-amber-900 hover:bg-amber-50 disabled:opacity-30 disabled:pointer-events-none transition-all flex items-center gap-1"
                                     >
-                                      <Pin className="w-3 h-3" />
+                                      <Pin className="w-3.5 h-3.5" />
                                       <span>Topo</span>
                                     </button>
                                   </div>
 
                                   {/* AÇÕES DE EDIÇÃO & DISPONIBILIDADE */}
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
                                     <button
                                       type="button"
                                       onClick={() => setItemEditandoFicha(item)}
-                                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors border flex items-center gap-1 ${
+                                      className={`min-h-11 sm:min-h-9 px-3 rounded-xl text-xs font-bold transition-colors border flex items-center gap-1.5 ${
                                         fichasPorItem[item.id]
-                                          ? "bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200"
+                                          ? "bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300"
                                           : "bg-card hover:bg-muted text-muted-foreground border-border"
                                       }`}
                                       title="Cadastrar ou editar receita, gramatura e modo de preparo deste prato"
                                     >
-                                      <BookOpen className="w-3.5 h-3.5 text-amber-600" />
+                                      <BookOpen className="w-3.5 h-3.5 text-amber-800" />
                                       <span>Ficha</span>
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleEditarPrato(item)}
-                                      className="px-2.5 py-1.5 bg-muted hover:bg-muted/80 text-foreground rounded-lg text-xs font-semibold transition-colors border border-border"
+                                      className="min-h-11 sm:min-h-9 px-3 bg-muted hover:bg-muted/80 text-foreground rounded-xl text-xs font-semibold transition-colors border border-border"
                                     >
                                       Editar
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleExcluirPrato(item.id, item.fotoUrl)}
-                                      className={`p-1.5 rounded-lg text-xs transition-colors border ${item.bloqueadoParaExclusao
-                                        ? "bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800 border-amber-200 cursor-help"
-                                        : "bg-red-500/10 hover:bg-red-500/20 text-red-500 border-red-500/20"
+                                      aria-label={`Excluir ${item.nome}`}
+                                      className={`size-11 sm:size-9 flex items-center justify-center rounded-xl text-xs transition-colors border ${item.bloqueadoParaExclusao
+                                        ? "bg-amber-50 text-amber-800 hover:bg-amber-100 border-amber-300 cursor-help"
+                                        : "bg-red-50 hover:bg-red-100 text-destructive border-red-200"
                                         }`}
                                       title={
                                         item.bloqueadoParaExclusao
@@ -1925,15 +1944,19 @@ export function AdminDashboard({
               </div>
 
               <div className="flex flex-wrap items-center gap-4">
-                {/* Legenda de Status */}
-                <div className="flex items-center gap-3 text-xs font-semibold">
+                {/* Legenda de Status — Mapa Semântico Unificado */}
+                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
                   <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <span className="w-2.5 h-2.5 rounded-full bg-neutral-400 dark:bg-neutral-600" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-neutral-400" />
                     Livre
                   </span>
                   <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-sky-600" />
                     Ocupada
+                  </span>
+                  <span className="flex items-center gap-1.5 text-amber-900">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-500" />
+                    Chamando
                   </span>
                   {(() => {
                     const qtdContaPedida = mesas.filter(
@@ -1942,34 +1965,25 @@ export function AdminDashboard({
                     const temContaPedida = qtdContaPedida > 0;
                     return (
                       <span
-                        className={`flex items-center gap-1.5 ${
+                        className={`flex items-center gap-1.5 tabular-nums ${
                           temContaPedida
-                            ? "text-rose-600 dark:text-rose-400 font-bold"
+                            ? "text-primary font-bold"
                             : "text-muted-foreground"
                         }`}
                       >
-                        <span className="relative flex w-2.5 h-2.5">
-                          {temContaPedida && (
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-                          )}
-                          <span className="relative inline-flex rounded-full w-2.5 h-2.5 bg-rose-500" />
-                        </span>
+                        <span className="w-2.5 h-2.5 rounded-full bg-primary" />
                         Pediu Conta{temContaPedida ? ` (${qtdContaPedida})` : ""}
                       </span>
                     );
                   })()}
                 </div>
 
-                <Link href="/admin/setup">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-3 rounded-xl text-xs font-bold border-border text-muted-foreground hover:text-foreground flex items-center gap-1.5"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    <span>Setup de Mesas</span>
-                  </Button>
+                <Link
+                  href="/admin/setup"
+                  className="min-h-11 sm:min-h-10 px-3.5 rounded-xl text-xs font-bold border border-border bg-card text-foreground hover:bg-muted inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>Setup de Mesas</span>
                 </Link>
               </div>
             </div>
@@ -1982,62 +1996,64 @@ export function AdminDashboard({
                     const qtdClientes = mesa.comandas.length;
 
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={num}
                         onClick={() => handleAbrirMesa(num)}
-                        className={`p-3.5 sm:p-4 rounded-2xl border-2 text-left transition-all flex flex-col justify-between min-h-[140px] group relative overflow-hidden cursor-pointer select-none active:scale-[0.98] ${ehChamado
-                          ? "bg-amber-50 border-amber-500 ring-2 ring-amber-400/50 shadow-md shadow-amber-500/10 animate-pulse"
+                        aria-label={`Abrir detalhes da Mesa ${num}`}
+                        className={`p-3.5 sm:p-4 rounded-2xl border-2 text-left transition-all flex flex-col justify-between min-h-[144px] group relative overflow-hidden cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ehChamado
+                          ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/50 shadow-md"
                           : mesa.status === "conta_pedida"
-                            ? "bg-rose-50/90 border-rose-500 ring-2 ring-rose-400/50 hover:border-rose-600 shadow-md shadow-rose-600/10"
+                            ? "bg-rose-50/90 border-primary ring-2 ring-primary/30 hover:border-primary shadow-sm"
                             : mesa.status === "paga_ocupada"
-                              ? "bg-emerald-50/90 border-emerald-500 shadow-md shadow-emerald-600/10"
+                              ? "bg-emerald-50/90 border-emerald-500 shadow-sm"
                               : mesa.status === "ocupada"
-                                ? "bg-amber-50/70 border-amber-400 hover:border-amber-500 shadow-sm"
-                                : "bg-white border-neutral-200/90 hover:border-neutral-400 shadow-sm hover:shadow-md"
+                                ? "bg-sky-50 border-sky-300 hover:border-sky-500 shadow-xs"
+                                : "bg-white border-neutral-200/90 hover:border-neutral-400 shadow-xs hover:shadow-sm"
                           }`}
                       >
                         {/* Indicador de Status Superior */}
-                        <div className="flex items-start justify-between w-full">
+                        <div className="flex items-start justify-between w-full gap-1.5">
                           <div
-                            className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm transition-transform group-hover:scale-105 ${ehChamado
-                              ? "bg-amber-400 text-neutral-950 font-black shadow-md shadow-amber-400/50 animate-bounce"
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm tabular-nums transition-transform group-hover:scale-105 shrink-0 ${ehChamado
+                              ? "bg-amber-400 text-neutral-950 shadow-xs"
                               : mesa.status === "conta_pedida"
-                                ? "bg-rose-600 text-white shadow-md shadow-rose-600/40 animate-pulse"
+                                ? "bg-primary text-primary-foreground shadow-xs"
                                 : mesa.status === "paga_ocupada"
-                                  ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/40"
+                                  ? "bg-emerald-700 text-white shadow-xs"
                                   : mesa.status === "ocupada"
-                                    ? "bg-amber-500 text-neutral-950 font-black shadow-md"
+                                    ? "bg-sky-700 text-white shadow-xs"
                                     : "bg-neutral-100 text-neutral-900 border border-neutral-200 group-hover:bg-neutral-200/70"
                               }`}
                           >
                             {num}
                           </div>
 
-                          <div className="flex flex-col items-end gap-1">
+                          <div className="flex flex-col items-end gap-1 min-w-0">
                             {ehChamado && (
-                              <Badge className="bg-amber-400 text-neutral-950 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 flex items-center gap-1 shadow-md">
-                                <Bell className="w-2.5 h-2.5 fill-neutral-950" />
+                              <Badge className="bg-amber-400 text-neutral-950 text-xs font-bold uppercase tracking-wider px-2 py-0.5 flex items-center gap-1 shadow-xs">
+                                <Bell className="w-3 h-3 fill-neutral-950" />
                                 Garçom!
                               </Badge>
                             )}
 
                             <Badge
                               variant="outline"
-                              className={`text-[9px] uppercase font-black tracking-wider px-2 py-0.5 rounded-full ${mesa.status === "conta_pedida"
+                              className={`text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${mesa.status === "conta_pedida"
                                 ? mesa.comandas.some((cmd) => cmd.metodoPagamento === "pix")
-                                  ? "bg-teal-100 text-teal-800 border-teal-300 font-black flex items-center gap-1"
-                                  : "bg-rose-100 text-rose-700 border-rose-300 font-black"
+                                  ? "bg-teal-100 text-teal-900 border-teal-300 flex items-center gap-1"
+                                  : "bg-rose-100 text-rose-800 border-rose-300"
                                 : mesa.status === "paga_ocupada"
-                                  ? "bg-emerald-100 text-emerald-800 border-emerald-300 font-black"
+                                  ? "bg-emerald-100 text-emerald-900 border-emerald-300"
                                   : mesa.status === "ocupada"
-                                    ? "bg-amber-100 text-amber-900 border-amber-300 font-black"
-                                    : "bg-neutral-100 text-neutral-600 border-neutral-200 font-bold"
+                                    ? "bg-sky-100 text-sky-900 border-sky-300"
+                                    : "bg-neutral-100 text-neutral-700 border-neutral-300"
                                 }`}
                             >
                               {mesa.status === "conta_pedida" ? (
                                 mesa.comandas.some((cmd) => cmd.metodoPagamento === "pix") ? (
                                   <>
-                                    <QrCode className="w-2.5 h-2.5" />
+                                    <QrCode className="w-3 h-3" />
                                     PIX
                                   </>
                                 ) : (
@@ -2053,8 +2069,8 @@ export function AdminDashboard({
                             </Badge>
 
                             {mesa.alertaUpsell && (
-                              <Badge className="bg-purple-100 text-purple-900 border border-purple-300 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 shadow-xs flex items-center gap-1 animate-pulse">
-                                ⏳ +15m parada
+                              <Badge className="bg-purple-100 text-purple-900 border border-purple-300 text-xs font-bold uppercase tracking-wider px-2 py-0.5 shadow-xs flex items-center gap-1 tabular-nums">
+                                +15m parada
                               </Badge>
                             )}
                           </div>
@@ -2062,29 +2078,26 @@ export function AdminDashboard({
 
                         {/* Resumo da Mesa */}
                         <div className="mt-3">
-                          <span className="text-xs font-black text-neutral-950 block">Mesa {num}</span>
+                          <span className="text-xs font-bold text-neutral-950 block tabular-nums">Mesa {num}</span>
                           {mesa.status !== "livre" ? (
                             <div className="mt-1">
-                              <span className="text-sm font-black text-rose-600 block leading-none">
+                              <span className="text-sm font-bold text-foreground block leading-none tabular-nums">
                                 {(() => {
                                   const subTotal = mesa.comandas.reduce((acc, c) => acc + (c.subtotal || 0), 0);
                                   const taxaPct = restaurante?.configuracoes?.taxaServico ?? 10;
-                                  return (subTotal + subTotal * (taxaPct / 100)).toLocaleString("pt-BR", {
-                                    style: "currency",
-                                    currency: "BRL",
-                                  });
+                                  return formatarMoedaBRL(subTotal + subTotal * (taxaPct / 100));
                                 })()}
                               </span>
-                              <span className="text-[10px] text-neutral-500 flex items-center gap-1 mt-1 font-semibold">
-                                <Users className="w-3 h-3 text-neutral-500" />
+                              <span className="text-xs text-muted-foreground flex items-center gap-1 mt-1 font-medium tabular-nums">
+                                <Users className="w-3 h-3 text-muted-foreground" />
                                 {qtdClientes} {qtdClientes === 1 ? "pessoa" : "pessoas"}
                               </span>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-emerald-600 font-bold block mt-1">● Disponível</span>
+                            <span className="text-xs text-emerald-700 font-semibold block mt-1">Disponível</span>
                           )}
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
             </div>
@@ -2107,16 +2120,15 @@ export function AdminDashboard({
                 </p>
               </div>
 
-              <Link href="/admin/operacao">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-3 rounded-xl text-xs font-bold border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 flex items-center gap-1.5"
-                >
-                  <Activity className="w-3.5 h-3.5" />
-                  <span>Voltar ao Salão ao Vivo</span>
-                </Button>
+              <Link
+                href="/admin/operacao"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "min-h-10 sm:min-h-8 px-3 rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1.5"
+                )}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                <span>Voltar ao Salão ao Vivo</span>
               </Link>
             </div>
 
@@ -2181,7 +2193,7 @@ export function AdminDashboard({
                           onClick={() => setSubAbaAnalytics("laboratorio")}
                           className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${subAbaAnalytics === "laboratorio"
                             ? "bg-purple-600 text-white shadow-xs"
-                            : "text-muted-foreground hover:text-purple-600 dark:hover:text-purple-300"
+                            : "text-muted-foreground hover:text-purple-600:text-purple-300"
                             }`}
                         >
                           <Zap className="w-3.5 h-3.5" />
@@ -2215,7 +2227,7 @@ export function AdminDashboard({
                               <div className="bg-white border-2 border-neutral-200/90 p-5 rounded-2xl space-y-2 shadow-sm hover:shadow-md transition-all">
                                 <div className="flex justify-between items-start">
                                   <span className="text-xs font-black text-neutral-600 uppercase tracking-wider">Faturamento Concluído</span>
-                                  <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black">Real</Badge>
+                                  <Badge className="bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-black">Real</Badge>
                                 </div>
                                 <div className="text-3xl font-black text-neutral-950">
                                   {formatarMoedaBRL(totalFaturado)}
@@ -2227,7 +2239,7 @@ export function AdminDashboard({
                               <div className="bg-white border-2 border-neutral-200/90 p-5 rounded-2xl space-y-2 shadow-sm hover:shadow-md transition-all">
                                 <div className="flex justify-between items-start">
                                   <span className="text-xs font-black text-neutral-600 uppercase tracking-wider">Ticket Médio por Mesa</span>
-                                  <Badge className="bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-black">Média</Badge>
+                                  <Badge className="bg-rose-100 text-rose-800 border border-rose-300 text-xs font-black">Média</Badge>
                                 </div>
                                 <div className="text-3xl font-black text-rose-600">
                                   {formatarMoedaBRL(ticketMedio)}
@@ -2239,7 +2251,7 @@ export function AdminDashboard({
                               <div className="bg-white border-2 border-neutral-200/90 p-5 rounded-2xl space-y-2 shadow-sm hover:shadow-md transition-all">
                                 <div className="flex justify-between items-start">
                                   <span className="text-xs font-black text-neutral-600 uppercase tracking-wider">Atendimentos Concluídos</span>
-                                  <Badge className="bg-blue-100 text-blue-800 border border-blue-300 text-[10px] font-black">Salão</Badge>
+                                  <Badge className="bg-blue-100 text-blue-800 border border-blue-300 text-xs font-black">Salão</Badge>
                                 </div>
                                 <div className="text-3xl font-black text-neutral-950">{totalSessoes}</div>
                                 <p className="text-[11px] text-neutral-500 font-medium">Média de {(totalSessoes / Math.max(mesas.length, 1)).toFixed(1)} giros por mesa</p>
@@ -2258,7 +2270,7 @@ export function AdminDashboard({
                             {/* Diagnóstico dos Extremos */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                               <div className="p-4 bg-emerald-50 border-2 border-emerald-200/90 rounded-2xl space-y-1 shadow-xs">
-                                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 flex items-center gap-1">
+                                <span className="text-xs font-black uppercase tracking-wider text-emerald-800 flex items-center gap-1">
                                   🔥 Ponto Quente (Mais Procurada)
                                 </span>
                                 <div className="text-base font-black text-neutral-950">
@@ -2270,7 +2282,7 @@ export function AdminDashboard({
                               </div>
 
                               <div className="p-4 bg-purple-50 border-2 border-purple-200/90 rounded-2xl space-y-1 shadow-xs">
-                                <span className="text-[10px] font-black uppercase tracking-wider text-purple-800 flex items-center gap-1">
+                                <span className="text-xs font-black uppercase tracking-wider text-purple-800 flex items-center gap-1">
                                   ❄️ Ponto Frio (Diagnóstico Espacial)
                                 </span>
                                 <div className="text-base font-black text-neutral-950">
@@ -2311,7 +2323,7 @@ export function AdminDashboard({
                                       className={`p-3 rounded-xl border-2 text-center transition-all ${corCalor}`}
                                     >
                                       <div className="text-xs font-black">Mesa {m.numero}</div>
-                                      <div className="text-[10px] font-mono mt-0.5 opacity-90">
+                                      <div className="text-xs font-mono mt-0.5 opacity-90">
                                         {m.vezesOcupada}x
                                       </div>
                                     </div>
@@ -2337,7 +2349,7 @@ export function AdminDashboard({
                           <Lock className="w-8 h-8" />
                         </div>
 
-                        <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-widest px-3 py-1 mb-3 shadow-xs">
+                        <Badge className="bg-rose-500/15 text-rose-600 border border-rose-500/30 text-xs font-black uppercase tracking-widest px-3 py-1 mb-3 shadow-xs">
                           Módulo Exclusivo MAYaMenu PRO
                         </Badge>
 
@@ -2348,19 +2360,19 @@ export function AdminDashboard({
                         {/* TEASER PERSUASIVO COM NÚMEROS REAIS ACUMULADOS */}
                         {sessoesAcumuladas > 0 ? (
                           <div className="my-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 max-w-lg w-full text-left space-y-2">
-                            <span className="text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-amber-700 flex items-center gap-1.5">
                               <Sparkles className="w-3.5 h-3.5" />
                               Métricas capturadas na sua operação este mês:
                             </span>
                             <div className="grid grid-cols-2 gap-3 pt-1">
                               <div>
-                                <span className="text-[10px] text-muted-foreground uppercase font-bold block">Faturamento Rastreado</span>
+                                <span className="text-xs text-muted-foreground uppercase font-bold block">Faturamento Rastreado</span>
                                 <span className="text-base font-black text-foreground">
                                   {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(faturadoAcumulado)}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-[10px] text-muted-foreground uppercase font-bold block">Pessoas Atendidas</span>
+                                <span className="text-xs text-muted-foreground uppercase font-bold block">Pessoas Atendidas</span>
                                 <span className="text-base font-black text-foreground">{clientesAcumulados} clientes</span>
                               </div>
                             </div>
@@ -2425,7 +2437,7 @@ export function AdminDashboard({
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 mx-auto flex items-center justify-center mb-2.5 shadow-lg shadow-rose-600/20">
               <Sparkles className="w-6 h-6 text-white" />
             </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 text-[10px] font-black uppercase tracking-wider mx-auto mb-1 border border-rose-200 dark:border-rose-800">
+            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-50 text-rose-600 text-xs font-black uppercase tracking-wider mx-auto mb-1 border border-rose-200">
               ⚡ Ativação Instantânea via Mercado Pago
             </div>
             <DialogTitle className="text-2xl font-black text-foreground tracking-tight">
@@ -2440,10 +2452,10 @@ export function AdminDashboard({
           {avisoCheckout && (
             <div
               className={`p-3 rounded-2xl text-xs font-semibold border flex items-start gap-2.5 ${avisoCheckout.tipo === "sucesso"
-                ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 text-emerald-800 dark:text-emerald-300"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
                 : avisoCheckout.tipo === "info"
-                  ? "bg-blue-50 dark:bg-blue-950/30 border-blue-200 text-blue-800 dark:text-blue-300"
-                  : "bg-rose-50 dark:bg-rose-950/30 border-rose-200 text-rose-800 dark:text-rose-300"
+                  ? "bg-blue-50 border-blue-200 text-blue-800"
+                  : "bg-rose-50 border-rose-200 text-rose-800"
                 }`}
             >
               {avisoCheckout.tipo === "sucesso" ? (
@@ -2464,7 +2476,7 @@ export function AdminDashboard({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-black text-foreground">Pagamento Instantâneo via PIX</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
                     ⚡ Libera na Hora
                   </span>
                 </div>
@@ -2477,7 +2489,7 @@ export function AdminDashboard({
               <span className="text-[11px] font-extrabold text-emerald-600 flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" /> 100% Automático
               </span>
-              <span className="text-[10px] text-muted-foreground">Sem espera bancária</span>
+              <span className="text-xs text-muted-foreground">Sem espera bancária</span>
             </div>
           </div>
 
@@ -2487,8 +2499,8 @@ export function AdminDashboard({
             <div
               onClick={() => setPlanoCheckoutSelecionado("pro_mensal")}
               className={`relative cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${planoCheckoutSelecionado === "pro_mensal"
-                ? "border-rose-600 bg-rose-50/40 dark:bg-rose-950/20 shadow-md ring-2 ring-rose-600/20"
-                : "border-border bg-card hover:border-slate-300 dark:hover:border-slate-700"
+                ? "border-rose-600 bg-rose-50/40 shadow-md ring-2 ring-rose-600/20"
+                : "border-border bg-card hover:border-slate-300:border-slate-700"
                 }`}
             >
               <div>
@@ -2510,7 +2522,7 @@ export function AdminDashboard({
                   Pagamento pré-pago de 1 mês, sem renovação automática.
                 </p>
               </div>
-              <div className="mt-3 pt-2 border-t border-border/60 text-[10px] font-semibold text-muted-foreground">
+              <div className="mt-3 pt-2 border-t border-border/60 text-xs font-semibold text-muted-foreground">
                 Ideal para testar o ritmo
               </div>
             </div>
@@ -2519,11 +2531,11 @@ export function AdminDashboard({
             <div
               onClick={() => setPlanoCheckoutSelecionado("pro_semestral")}
               className={`relative cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between ${planoCheckoutSelecionado === "pro_semestral"
-                ? "border-rose-600 bg-rose-50/40 dark:bg-rose-950/20 shadow-md ring-2 ring-rose-600/20"
-                : "border-border bg-card hover:border-slate-300 dark:hover:border-slate-700"
+                ? "border-rose-600 bg-rose-50/40 shadow-md ring-2 ring-rose-600/20"
+                : "border-border bg-card hover:border-slate-300:border-slate-700"
                 }`}
             >
-              <div className="absolute -top-2.5 right-3 bg-neutral-950 border border-amber-500/50 text-amber-300 text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1">
+              <div className="absolute -top-2.5 right-3 bg-neutral-950 border border-amber-500/50 text-amber-300 text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-md flex items-center gap-1">
                 <span>🖤 BLACK FREEDAY • 17% OFF</span>
               </div>
               <div>
@@ -2545,96 +2557,100 @@ export function AdminDashboard({
                   Apenas <strong>R$ 41,50/mês</strong>. Até 12x no cartão de crédito ou Pix.
                 </p>
               </div>
-              <div className="mt-3 pt-2 border-t border-border/60 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                ⭐ Mais vantajoso
+              <div className="mt-3 pt-2 border-t border-border/60 text-xs font-bold text-amber-900">
+                Mais vantajoso
               </div>
             </div>
           </div>
 
           {/* BENEFÍCIOS INCLUSOS */}
           <div className="space-y-2 py-3 border-y border-border my-2">
-            <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground block">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
               Tudo o que está incluso no seu plano:
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600 stroke-[3] shrink-0" />
-                <span><strong>Até 30 Mesas</strong> no Salão</span>
+                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
+                <span className="tabular-nums"><strong>Até {LIMITES_POR_PLANO.pro.maxMesas} Mesas</strong> no Salão (+ extras sob demanda)</span>
               </div>
               <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600 stroke-[3] shrink-0" />
-                <span><strong>Até 60 Itens</strong> no Menu</span>
+                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
+                <span>
+                  {LIMITES_POR_PLANO.pro.maxPratos >= 999
+                    ? <><strong>Cardápio Ilimitado</strong> (sem limite de itens)</>
+                    : <><strong>{LIMITES_POR_PLANO.pro.maxPratos} itens</strong> no cardápio</>}
+                </span>
               </div>
               <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600 stroke-[3] shrink-0" />
-                <span>KDS Cozinha em Tempo Real</span>
+                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
+                <span>Monitor da Cozinha (KDS) em Tempo Real</span>
               </div>
               <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600 stroke-[3] shrink-0" />
+                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
                 <span>App do Garçom com Chamados</span>
               </div>
               <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600 stroke-[3] shrink-0" />
-                <span>Relatórios de Giro & Vendas</span>
+                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
+                <span>Relatórios de Giro &amp; Vendas</span>
               </div>
               <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600 stroke-[3] shrink-0" />
+                <Check className="w-4 h-4 text-emerald-700 stroke-[3] shrink-0" />
                 <span>Suporte Prioritário</span>
               </div>
             </div>
           </div>
 
           {/* BANDEIRAS HONESTAS DE SEGURANÇA E CONFIANÇA */}
-          <div className="space-y-2 my-2 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-2xl border border-border">
-            <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-muted-foreground mb-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Ambiente de Pagamento Certificado & Seguro</span>
+          <div className="space-y-2 my-2 bg-muted/40 p-3 rounded-2xl border border-border">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Ambiente de Pagamento Certificado &amp; Seguro</span>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="flex items-center gap-2 p-1.5 rounded-lg bg-card border border-border">
-                <div className="w-6 h-6 rounded-md bg-[#009EE3] text-white flex items-center justify-center font-black text-[9px] shrink-0 shadow-2xs">
+                <div className="w-6 h-6 rounded-md bg-[#009EE3] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
                   MP
                 </div>
                 <div>
                   <span className="font-bold text-foreground block leading-tight">Mercado Pago</span>
-                  <span className="text-[10px] text-muted-foreground">Checkout Oficial</span>
+                  <span className="text-xs text-muted-foreground">Checkout Oficial</span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 p-1.5 rounded-lg bg-card border border-border">
-                <div className="w-6 h-6 rounded-md bg-emerald-600 text-white flex items-center justify-center font-black text-[9px] shrink-0 shadow-2xs">
+                <div className="w-6 h-6 rounded-md bg-emerald-600 text-white flex items-center justify-center font-black text-xs shrink-0 shadow-2xs">
                   SSL
                 </div>
                 <div>
                   <span className="font-bold text-foreground block leading-tight">Site Seguro</span>
-                  <span className="text-[10px] text-muted-foreground">Criptografia 256-Bit</span>
+                  <span className="text-xs text-muted-foreground">Criptografia 256-Bit</span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 p-1.5 rounded-lg bg-card border border-border">
-                <div className="w-6 h-6 rounded-md bg-rose-600 text-white flex items-center justify-center font-black text-[9px] shrink-0 shadow-2xs">
+                <div className="w-6 h-6 rounded-md bg-rose-600 text-white flex items-center justify-center font-black text-xs shrink-0 shadow-2xs">
                   ⚡
                 </div>
                 <div>
                   <span className="font-bold text-foreground block leading-tight">Pix ou Cartão</span>
-                  <span className="text-[10px] text-muted-foreground">Até 12x no Crédito</span>
+                  <span className="text-xs text-muted-foreground">Até 12x no Crédito</span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 p-1.5 rounded-lg bg-card border border-border">
-                <div className="w-6 h-6 rounded-md bg-blue-600 text-white flex items-center justify-center font-black text-[9px] shrink-0 shadow-2xs">
+                <div className="w-6 h-6 rounded-md bg-blue-600 text-white flex items-center justify-center font-black text-xs shrink-0 shadow-2xs">
                   LGPD
                 </div>
                 <div>
                   <span className="font-bold text-foreground block leading-tight">Privacidade</span>
-                  <span className="text-[10px] text-muted-foreground">Dados Protegidos</span>
+                  <span className="text-xs text-muted-foreground">Dados Protegidos</span>
                 </div>
               </div>
             </div>
 
             {/* AVISO SOBRE CONDIÇÕES INSTITUCIONAIS */}
-            <div className="mt-2 pt-2 border-t border-border flex items-start gap-2 text-[10px] text-muted-foreground">
-              <div className="w-4 h-4 rounded bg-muted text-muted-foreground flex items-center justify-center font-black text-[8px] shrink-0 mt-0.5">
+            <div className="mt-2 pt-2 border-t border-border flex items-start gap-2 text-xs text-muted-foreground">
+              <div className="w-4 h-4 rounded bg-muted text-muted-foreground flex items-center justify-center font-black text-xs shrink-0 mt-0.5">
                 i
               </div>
               <p className="leading-snug">
@@ -2712,11 +2728,11 @@ export function AdminDashboard({
 
       {/* MODAL DE ADICIONAR / EDITAR PRATO DO CARDÁPIO */}
       <Dialog open={modalPratoAberto} onOpenChange={(open) => !open && setModalPratoAberto(false)}>
-        <DialogContent className="max-w-xl bg-card border-border text-card-foreground rounded-3xl p-0 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
-          <DialogHeader className="px-6 pt-6 pb-4 shrink-0 border-b border-border">
-            <DialogTitle className="text-lg font-black text-foreground flex items-center gap-2">
-              <UtensilsCrossed className="w-5 h-5 text-primary" />
-              <span>{itemEmEdicao?.nome ? "Editar Prato" : "Novo Prato no Cardápio"}</span>
+        <DialogContent className="w-[95vw] max-w-xl bg-card border-border text-card-foreground rounded-3xl p-0 shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden">
+          <DialogHeader className="px-6 pt-6 pb-4 pr-12 shrink-0 border-b border-border">
+            <DialogTitle className="text-lg font-bold text-foreground flex items-center gap-2">
+              <UtensilsCrossed className="w-5 h-5 text-primary shrink-0" />
+              <span>{isEditandoPrato ? "Editar Prato" : "Novo Prato no Cardápio"}</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               Preencha os detalhes do prato. As alterações são sincronizadas em tempo real com todos os clientes.
@@ -2725,32 +2741,34 @@ export function AdminDashboard({
 
           {itemEmEdicao && (
             <form onSubmit={handleSalvarPrato} className="flex flex-col flex-1 overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar">
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 custom-scrollbar">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  <label htmlFor="prato-nome" className="text-xs font-bold uppercase tracking-wider text-foreground">
                     Nome do Prato *
                   </label>
                   <Input
+                    id="prato-nome"
                     required
                     placeholder="Ex: Smash Burger Duplo"
                     value={itemEmEdicao.nome || ""}
                     onChange={(e) => setItemEmEdicao({ ...itemEmEdicao, nome: e.target.value })}
-                    className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl"
+                    className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {/* 1. Categoria (Digitação livre + Sugestões) */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    <label htmlFor="prato-categoria" className="text-xs font-bold uppercase tracking-wider text-foreground">
                       Categoria *
                     </label>
                     <Input
+                      id="prato-categoria"
                       list="lista-categorias"
                       placeholder="Ex: Combos Promocionais"
                       value={itemEmEdicao.categoria || ""}
                       onChange={(e) => setItemEmEdicao({ ...itemEmEdicao, categoria: e.target.value })}
-                      className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl text-sm h-9 w-full"
+                      className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl text-base sm:text-sm min-h-11 sm:min-h-10 w-full"
                     />
                     <datalist id="lista-categorias">
                       <option value="Hambúrgueres" />
@@ -2763,10 +2781,11 @@ export function AdminDashboard({
 
                   {/* 2. Preço Base (Aceita qualquer valor com centavos) */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    <label htmlFor="prato-preco" className="text-xs font-bold uppercase tracking-wider text-foreground">
                       Preço Base (R$) *
                     </label>
                     <Input
+                      id="prato-preco"
                       required
                       type="number"
                       step="0.01"
@@ -2777,18 +2796,20 @@ export function AdminDashboard({
                       onChange={(e) =>
                         setItemEmEdicao({ ...itemEmEdicao, precoBase: parseFloat(e.target.value) || 0 })
                       }
-                      className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl font-mono text-sm h-9"
+                      className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl font-sans tabular-nums text-base sm:text-sm min-h-11 sm:min-h-10"
                     />
                   </div>
 
                   {/* 3. Tempo de Preparo Estimado (Mantido do Agrupamento Ágil) */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-amber-500" />
+                    <label htmlFor="prato-tempo" className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-amber-800" />
                       Preparo (min)
                     </label>
                     <Input
+                      id="prato-tempo"
                       type="number"
+                      inputMode="numeric"
                       min="1"
                       max="180"
                       placeholder="15"
@@ -2799,7 +2820,7 @@ export function AdminDashboard({
                           tempoPreparoEstimado: parseInt(e.target.value, 10) || undefined,
                         })
                       }
-                      className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl font-mono text-sm h-9"
+                      className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl font-sans tabular-nums text-base sm:text-sm min-h-11 sm:min-h-10"
                     />
                   </div>
                 </div>
@@ -2841,18 +2862,27 @@ export function AdminDashboard({
                       <Camera className="w-3.5 h-3.5 text-primary" />
                       Foto do Prato
                     </span>
-                    <span className="text-[10px] text-muted-foreground font-normal">Máx 5MB (JPG, PNG, WebP)</span>
+                    <span className="text-xs text-muted-foreground font-normal">Máx 5MB (JPG, PNG, WebP)</span>
                   </label>
 
                   {/* PREVIEW DA IMAGEM SE HOUVER */}
                   {previewFoto ? (
                     <div className="relative w-full h-44 rounded-2xl overflow-hidden bg-muted border border-border group">
-                      <Image
-                        src={previewFoto}
-                        alt="Prévia do prato"
-                        fill
-                        className="object-cover"
-                      />
+                      {previewFoto.startsWith("blob:") ? (
+                        <img
+                          src={previewFoto}
+                          alt="Prévia do prato"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Image
+                          src={previewFoto}
+                          alt="Prévia do prato"
+                          fill
+                          sizes="(max-width: 640px) 100vw, 512px"
+                          className="object-cover"
+                        />
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end justify-between p-3 opacity-90 group-hover:opacity-100 transition-opacity">
                         <span className="text-[11px] text-white truncate max-w-[200px]">
                           {arquivoFoto ? arquivoFoto.name : "Imagem atual do prato"}
@@ -2865,7 +2895,7 @@ export function AdminDashboard({
                           className="h-8 px-2.5 bg-red-600/90 hover:bg-red-600 text-white rounded-xl text-xs flex items-center gap-1 shadow-sm"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          Remover
+                           Remover (apagar)
                         </Button>
                       </div>
                     </div>
@@ -2879,7 +2909,7 @@ export function AdminDashboard({
                         <p className="text-xs font-bold text-foreground">
                           Clique para enviar ou tirar foto real do prato
                         </p>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Otimizada automaticamente até 800×800 px (WebP/JPEG leve) no Firebase Storage
                         </p>
                       </div>
@@ -2916,7 +2946,7 @@ export function AdminDashboard({
                               : "border-border hover:border-muted-foreground/60 opacity-80 hover:opacity-100"
                               }`}
                           >
-                            <Image src={foto.thumbnail} alt={foto.titulo} fill className="object-cover" />
+                            <Image src={foto.thumbnail} alt={foto.titulo} fill sizes="96px" className="object-cover" />
                             {selecionada && (
                               <div className="absolute inset-0 bg-primary/25 flex items-center justify-center">
                                 <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
@@ -2978,6 +3008,7 @@ export function AdminDashboard({
       <AdminQrScannerModal
         isOpen={scannerBalcaoAberto}
         onClose={() => setScannerBalcaoAberto(false)}
+        cardapio={itensCardapio}
         onComandaConfirmada={handleConfirmarComandaBalcao}
       />
 
@@ -3001,10 +3032,10 @@ export function AdminDashboard({
 
       {/* MODAL DE CONFIGURAÇÕES GLOBAIS DA LOJA */}
       <Dialog open={modalConfigAberto} onOpenChange={setModalConfigAberto}>
-        <DialogContent className="bg-card border-border text-card-foreground max-w-lg w-[95vw] rounded-2xl p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
-          <DialogHeader>
-            <div className="flex items-center gap-2 mb-1">
-              <div className="p-2 rounded-xl bg-primary/10 text-primary">
+        <DialogContent className="bg-card border-border text-card-foreground max-w-lg w-[95vw] rounded-3xl p-0 max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+          <DialogHeader className="px-5 sm:px-6 pt-5 sm:pt-6 pb-4 pr-12 border-b border-border shrink-0">
+            <div className="flex items-center gap-2">
+              <div className="p-2 rounded-xl bg-primary/10 text-primary shrink-0">
                 <Settings className="w-5 h-5" />
               </div>
               <div>
@@ -3016,7 +3047,7 @@ export function AdminDashboard({
             </div>
           </DialogHeader>
 
-          <div className="space-y-6 pt-2">
+          <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-6">
             {/* MODELO OPERACIONAL DO SALÃO */}
             <div className="space-y-3 p-4 rounded-xl bg-muted/30 border border-border">
               <label className="text-xs font-bold uppercase tracking-wider text-foreground block">
@@ -3039,8 +3070,8 @@ export function AdminDashboard({
                     <span className="text-xs font-bold text-foreground">Híbrido / Suporte (Padrão)</span>
                     {modoOperacao === "hibrido" && <Check className="w-4 h-4 text-primary" />}
                   </div>
-                  <span className="text-[10px] text-muted-foreground block mt-1 leading-snug">
-                    O pedido vai direto para a cozinha. O garçom atende chamados e fecha contas.
+                  <span className="text-xs text-muted-foreground block mt-1 leading-snug">
+                    O pedido é enviado diretamente para a cozinha. O garçom recebe e gerencia as solicitações.
                   </span>
                 </button>
 
@@ -3056,7 +3087,7 @@ export function AdminDashboard({
                     <span className="text-xs font-bold text-foreground">Garçom Obrigatório</span>
                     {modoOperacao === "com_garcom" && <Check className="w-4 h-4 text-primary" />}
                   </div>
-                  <span className="text-[10px] text-muted-foreground block mt-1 leading-snug">
+                  <span className="text-xs text-muted-foreground block mt-1 leading-snug">
                     O pedido fica pendente e o garçom valida antes de enviar para a cozinha.
                   </span>
                 </button>
@@ -3073,7 +3104,7 @@ export function AdminDashboard({
                     <span className="text-xs font-bold text-foreground">Sem Garçom (Autoatendimento)</span>
                     {modoOperacao === "balcao" && <Check className="w-4 h-4 text-primary" />}
                   </div>
-                  <span className="text-[10px] text-muted-foreground block mt-1 leading-snug">
+                  <span className="text-xs text-muted-foreground block mt-1 leading-snug">
                     O cliente pede na mesa e retira diretamente no balcão/caixa.
                   </span>
                 </button>
@@ -3084,7 +3115,7 @@ export function AdminDashboard({
             <div className="space-y-4 pt-4 border-t border-border">
               <div className="flex flex-col gap-1">
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-amber-500" />
+                  <Zap className="w-4 h-4 text-amber-600" />
                   Modo de Operação do KDS (Cozinha)
                 </h3>
                 <p className="text-xs text-muted-foreground">
@@ -3124,8 +3155,8 @@ export function AdminDashboard({
                       Sequencial (Padrão)
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Pedidos entram na fila por ordem de chegada (First-In, First-Out). Ideal para dias de movimento tranquilo ou cozinhas lineares.
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Pedidos entram na fila por ordem de chegada. Ideal para dias de movimento tranquilo ou cozinhas lineares.
                   </p>
                 </label>
 
@@ -3144,27 +3175,27 @@ export function AdminDashboard({
                     onChange={() => setModoFilaKds("agrupamento")}
                     className="sr-only"
                   />
-                  <div className="absolute top-3 right-3 bg-muted px-2 py-0.5 rounded text-[9px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
-                    Pro
+                  <div className="absolute top-3 right-3 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-xs font-bold text-emerald-800 uppercase tracking-wider">
+                     Apenas PRO
                   </div>
                   <div className="flex items-center gap-2">
                     <div
                       className={`p-1.5 rounded-lg ${modoFilaKds === "agrupamento"
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-emerald-700 text-white"
                         : "bg-muted text-muted-foreground"
                         }`}
                     >
                       <Layers className="w-4 h-4" />
                     </div>
                     <span
-                      className={`text-sm font-bold ${modoFilaKds === "agrupamento" ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"
+                      className={`text-sm font-bold ${modoFilaKds === "agrupamento" ? "text-emerald-700" : "text-foreground"
                         }`}
                     >
                       Agrupamento Ágil
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Consolida tickets da mesma mesa e prioriza pratos com base no tempo de preparo. Essencial para não travar o salão nos horários de pico.
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Consolida pedidos da mesma mesa e prioriza pratos com base no tempo de preparo. Essencial para horários de pico.
                   </p>
                 </label>
               </div>
@@ -3187,42 +3218,37 @@ export function AdminDashboard({
               <div className="pt-3 border-t border-border/60 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold text-foreground">Permitir pagamento antecipado</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Libera o botão Cobrar mesmo com itens ainda não entregues na mesa.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={permitirPagamentoAntecipado}
-                  onClick={() => setPermitirPagamentoAntecipado((v) => !v)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${permitirPagamentoAntecipado ? "bg-emerald-600" : "bg-muted"
-                    }`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${permitirPagamentoAntecipado ? "translate-x-5" : "translate-x-0"
-                      }`}
-                  />
-                </button>
+                <Switch
+                  aria-label="Permitir pagamento antecipado"
+                  checked={permitirPagamentoAntecipado}
+                  onCheckedChange={setPermitirPagamentoAntecipado}
+                />
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <Input
+                  id="config-taxa-servico"
+                  aria-label="Percentual da taxa de serviço"
                   type="number"
+                  inputMode="numeric"
                   min="0"
                   max="30"
                   step="1"
                   value={taxaServicoConfig}
                   onChange={(e) => setTaxaServicoConfig(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                  className="bg-background border-input text-foreground font-mono text-xs h-10 w-28"
+                  className="bg-background border-input text-foreground font-sans tabular-nums text-base sm:text-sm min-h-11 sm:min-h-10 w-24"
                 />
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {[0, 10, 12, 13, 15].map((sugestao) => (
                     <button
                       key={sugestao}
                       type="button"
                       onClick={() => setTaxaServicoConfig(sugestao)}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${taxaServicoConfig === sugestao
-                        ? "bg-primary text-primary-foreground shadow-xs"
+                      className={`min-h-11 sm:min-h-10 px-3 rounded-xl text-xs font-bold tabular-nums transition-all ${taxaServicoConfig === sugestao
+                        ? "bg-neutral-900 text-white shadow-xs"
                         : "bg-card border border-border text-foreground hover:bg-muted"
                         }`}
                     >
@@ -3235,22 +3261,23 @@ export function AdminDashboard({
 
             {/* LOCALIZAÇÃO PADRONIZADA DO ESTABELECIMENTO (UF E MUNICÍPIO) */}
             <div className="space-y-3 p-4 rounded-xl bg-muted/30 border border-border">
-              <label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5 text-primary" />
                 Localização do Estabelecimento
-              </label>
+              </span>
               <p className="text-xs text-muted-foreground">
                 Informe estado (UF) e município padronizados do estabelecimento.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="text-[11px] font-bold text-foreground block mb-1">
+                  <label htmlFor="config-uf-restaurante" className="text-xs font-bold text-foreground block mb-1">
                     UF
                   </label>
                   <select
+                    id="config-uf-restaurante"
                     value={ufRestaurante}
                     onChange={(e) => setUfRestaurante(e.target.value)}
-                    className="w-full h-10 px-3 bg-background border border-input rounded-xl text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full min-h-11 sm:min-h-10 px-3 bg-background border border-input rounded-xl text-base sm:text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                   >
                     <option value="">Selecione...</option>
                     {UFS_BRASIL.map((uf) => (
@@ -3262,16 +3289,17 @@ export function AdminDashboard({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="text-[11px] font-bold text-foreground block mb-1">
+                  <label htmlFor="config-municipio-restaurante" className="text-xs font-bold text-foreground block mb-1">
                     Município
                   </label>
                   <Input
+                    id="config-municipio-restaurante"
                     type="text"
                     maxLength={80}
                     placeholder="Ex: São Paulo"
                     value={municipioRestaurante}
                     onChange={(e) => setMunicipioRestaurante(e.target.value)}
-                    className="bg-background border-input text-foreground text-xs h-10"
+                    className="bg-background border-input text-foreground text-base sm:text-sm min-h-11 sm:min-h-10"
                   />
                 </div>
               </div>
@@ -3279,20 +3307,20 @@ export function AdminDashboard({
 
             {/* CONFIGURAÇÃO DE PIX DO ESTABELECIMENTO (BACEN) */}
             <div className="space-y-3 p-4 rounded-xl bg-muted/30 border border-border">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                  <QrCode className="w-3.5 h-3.5 text-emerald-600" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="config-pix-ativo" className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                  <QrCode className="w-3.5 h-3.5 text-emerald-700" />
                   Recebimento Instantâneo via Pix
                 </label>
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-muted-foreground">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-xs font-bold text-muted-foreground">
                     {pixAtivo ? "Ativado" : "Desativado"}
                   </span>
-                  <input
-                    type="checkbox"
+                  <Switch
+                    id="config-pix-ativo"
+                    aria-label="Ativar recebimento instantâneo via Pix"
                     checked={pixAtivo}
-                    onChange={(e) => setPixAtivo(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-600 accent-emerald-600 cursor-pointer"
+                    onCheckedChange={setPixAtivo}
                   />
                 </div>
               </div>
@@ -3304,13 +3332,14 @@ export function AdminDashboard({
                 <div className="space-y-3 pt-2 border-t border-border">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-[11px] font-bold text-foreground block mb-1">
+                      <label htmlFor="config-pix-tipo" className="text-xs font-bold text-foreground block mb-1">
                         Tipo de Chave Pix
                       </label>
                       <select
+                        id="config-pix-tipo"
                         value={pixTipoChave}
                         onChange={(e) => setPixTipoChave(e.target.value as TipoChavePix)}
-                        className="w-full h-10 px-3 bg-background border border-input rounded-xl text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                        className="w-full min-h-11 sm:min-h-10 px-3 bg-background border border-input rounded-xl text-base sm:text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                       >
                         <option value="cpf">CPF</option>
                         <option value="cnpj">CNPJ</option>
@@ -3321,48 +3350,60 @@ export function AdminDashboard({
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-bold text-foreground block mb-1">
+                      <label htmlFor="config-pix-chave" className="text-xs font-bold text-foreground block mb-1">
                         Chave Pix
                       </label>
                       <Input
+                        id="config-pix-chave"
                         type="text"
+                        inputMode={
+                          pixTipoChave === "cpf" || pixTipoChave === "cnpj"
+                            ? "numeric"
+                            : pixTipoChave === "telefone"
+                              ? "tel"
+                              : pixTipoChave === "email"
+                                ? "email"
+                                : "text"
+                        }
                         placeholder="Ex: 12345678909 ou chave@pix.com"
                         value={pixChave}
                         onChange={(e) => setPixChave(e.target.value)}
-                        className="bg-background border-input text-foreground text-xs h-10"
+                        className="bg-background border-input text-foreground text-base sm:text-sm min-h-11 sm:min-h-10"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-[11px] font-bold text-foreground block mb-1">
+                      <label htmlFor="config-pix-beneficiario" className="text-xs font-bold text-foreground block mb-1">
                         Nome do Beneficiário / Titular
                       </label>
                       <Input
+                        id="config-pix-beneficiario"
                         type="text"
                         maxLength={25}
                         placeholder="Ex: Bar do Marcus"
                         value={pixBeneficiario}
                         onChange={(e) => setPixBeneficiario(e.target.value)}
-                        className="bg-background border-input text-foreground text-xs h-10"
+                        className="bg-background border-input text-foreground text-base sm:text-sm min-h-11 sm:min-h-10"
                       />
-                      <span className="text-[10px] text-muted-foreground">Máximo 25 caracteres (padrão BACEN)</span>
+                      <span className="text-xs text-muted-foreground">Máximo 25 caracteres (padrão BACEN)</span>
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-bold text-foreground block mb-1">
+                      <label htmlFor="config-pix-cidade" className="text-xs font-bold text-foreground block mb-1">
                         Cidade do Estabelecimento
                       </label>
                       <Input
+                        id="config-pix-cidade"
                         type="text"
                         maxLength={15}
                         placeholder="Ex: Sao Paulo"
                         value={pixCidade}
                         onChange={(e) => setPixCidade(e.target.value)}
-                        className="bg-background border-input text-foreground text-xs h-10"
+                        className="bg-background border-input text-foreground text-base sm:text-sm min-h-11 sm:min-h-10"
                       />
-                      <span className="text-[10px] text-muted-foreground">Máximo 15 caracteres (padrão BACEN)</span>
+                      <span className="text-xs text-muted-foreground">Máximo 15 caracteres (padrão BACEN)</span>
                     </div>
                   </div>
                 </div>
@@ -3371,13 +3412,13 @@ export function AdminDashboard({
 
             {/* PATROCÍNIO OFICIAL DE MARCAS & ATIVAÇÃO DE VOUCHER B2B (+6 MESES PRO) */}
             <div className="space-y-3 p-4 rounded-xl bg-rose-50/40 border border-rose-200/80">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-black uppercase tracking-wider text-rose-950 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-950 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-primary" />
                   Patrocínio de Marcas & Voucher Corporativo B2B
-                </label>
+                </span>
                 {restaurante?.patrocinio?.ativo && (
-                  <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[10px] font-bold uppercase">
+                  <Badge className="bg-emerald-50 text-emerald-800 border-emerald-300 text-xs font-bold uppercase">
                     PRO Patrocinado Ativo
                   </Badge>
                 )}
@@ -3386,39 +3427,40 @@ export function AdminDashboard({
               {restaurante?.patrocinio?.ativo ? (
                 <div className="space-y-3">
                   <div className="p-3 bg-white rounded-xl border border-rose-100 text-xs space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
                       <span className="font-bold text-neutral-900">
                         {restaurante.patrocinio.patrocinadorNome}
                       </span>
                       {restaurante.patrocinio.dataExpiracao && (
-                        <span className="text-[11px] text-muted-foreground font-mono">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                           Validade: {new Date(restaurante.patrocinio.dataExpiracao).toLocaleDateString("pt-BR")}
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    <p className="text-xs text-muted-foreground leading-relaxed">
                       Sua conta conta com todos os recursos da <strong>Linha PRO</strong> subsidiados por marcas parceiras.
                     </p>
                   </div>
 
                   {/* Campo para Inserir Patrocinador Complementar (+6 meses adicionais) */}
                   <div className="pt-2 border-t border-rose-100 space-y-2">
-                    <label className="text-[11px] font-bold text-neutral-800 block">
+                    <label htmlFor="config-voucher-extra" className="text-xs font-bold text-neutral-800 block">
                       Adicionar Novo Patrocinador Não Concorrente (+6 Meses Grátis):
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Input
+                        id="config-voucher-extra"
                         type="text"
                         placeholder="Ex: NOVOVOUCHER2026"
                         value={voucherPatrocinioInput}
                         onChange={(e) => setVoucherPatrocinioInput(e.target.value.toUpperCase())}
-                        className="bg-white border-rose-200 text-neutral-900 font-mono text-xs h-9 uppercase"
+                        className="flex-1 min-w-[160px] bg-white border-rose-200 text-neutral-900 font-mono text-base sm:text-sm min-h-11 sm:min-h-10 uppercase"
                       />
                       <Button
                         type="button"
                         onClick={handleAtivarPatrocinio}
                         disabled={ativandoPatrocinio}
-                        className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs h-9 px-4 rounded-xl shrink-0"
+                        className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs min-h-11 sm:min-h-10 px-4 rounded-xl shrink-0"
                       >
                         {ativandoPatrocinio ? "Validando..." : "Somar +6 Meses"}
                       </Button>
@@ -3430,19 +3472,21 @@ export function AdminDashboard({
                   <p className="text-xs text-neutral-600 leading-relaxed">
                     Recebeu o MAYaMenu de uma marca parceira (cervejaria, indústria de carnes ou destilados)? Insira o código do voucher para liberar todos os recursos da <strong>Linha PRO</strong> por 6 meses:
                   </p>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Input
+                      id="config-voucher-inicial"
+                      aria-label="Código do voucher de parceiro"
                       type="text"
-                      placeholder="Ex: BIGULA2026 ou VOUCHER"
+                      placeholder="Ex: PARCEIRO2026 ou VOUCHER"
                       value={voucherPatrocinioInput}
                       onChange={(e) => setVoucherPatrocinioInput(e.target.value.toUpperCase())}
-                      className="bg-white border-rose-200 text-neutral-900 font-mono text-xs h-10 uppercase"
+                      className="flex-1 min-w-[160px] bg-white border-rose-200 text-neutral-900 font-mono text-base sm:text-sm min-h-11 sm:min-h-10 uppercase"
                     />
                     <Button
                       type="button"
                       onClick={handleAtivarPatrocinio}
                       disabled={ativandoPatrocinio}
-                      className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs h-10 px-5 rounded-xl shrink-0 shadow-sm"
+                      className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs min-h-11 sm:min-h-10 px-5 rounded-xl shrink-0 shadow-sm"
                     >
                       {ativandoPatrocinio ? "Ativando..." : "Ativar Patrocínio (+6m PRO)"}
                     </Button>
@@ -3464,7 +3508,7 @@ export function AdminDashboard({
             </div>
 
             {/* LINKS JURÍDICOS E CONFORMIDADE */}
-            <div className="pt-3 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
               <span>Conformidade & Legal</span>
               <div className="flex items-center gap-3">
                 <Link
@@ -3486,42 +3530,42 @@ export function AdminDashboard({
             </div>
 
             {erroConfig && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
+              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 text-xs font-medium">
                 {erroConfig}
               </div>
             )}
+          </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setErroConfig(null);
-                  setModalConfigAberto(false);
-                }}
-                className="text-muted-foreground hover:text-foreground rounded-xl text-xs"
-              >
-                Fechar
-              </Button>
-              <Button
-                type="button"
-                onClick={async () => {
-                  const ok = await handleSalvarConfiguracoes();
-                  if (ok) setModalConfigAberto(false);
-                }}
-                disabled={salvandoConfig}
-                className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs h-10 px-5 shadow-xs flex items-center gap-1.5"
-              >
-                {salvandoConfig ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Salvando...
-                  </>
-                ) : (
-                  "Salvar Alterações"
-                )}
-              </Button>
-            </div>
+          <div className="px-5 sm:px-6 py-4 bg-muted/20 border-t border-border shrink-0 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setErroConfig(null);
+                setModalConfigAberto(false);
+              }}
+              className="text-muted-foreground hover:text-foreground rounded-xl text-xs min-h-11 sm:min-h-10"
+            >
+              Fechar
+            </Button>
+            <Button
+              type="button"
+              onClick={async () => {
+                const ok = await handleSalvarConfiguracoes();
+                if (ok) setModalConfigAberto(false);
+              }}
+              disabled={salvandoConfig}
+              className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs min-h-11 sm:min-h-10 px-5 shadow-xs flex items-center gap-1.5"
+            >
+              {salvandoConfig ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Salvando...
+                </>
+              ) : (
+                "Salvar Alterações"
+              )}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

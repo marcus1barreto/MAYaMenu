@@ -52,20 +52,16 @@ export function B2BLogin({ onAutenticado }: B2BLoginProps) {
 
   return (
     <div className="relative w-full max-w-lg mx-auto p-6 sm:p-10 bg-white border border-neutral-200/80 rounded-3xl shadow-xl text-neutral-900 overflow-hidden">
-      {/* Glows de ambientação corporativa suave */}
-      <div className="absolute -top-24 -right-24 w-52 h-52 rounded-full bg-rose-600/5 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-52 h-52 rounded-full bg-amber-500/5 blur-3xl pointer-events-none" />
-
       {/* CABEÇALHO */}
       <div className="relative text-center space-y-2 mb-8">
         <div className="inline-flex p-3.5 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 mb-2 shadow-xs">
           <Building2 className="w-7 h-7" />
         </div>
-        <div className="flex items-center justify-center gap-2">
-          <span className="text-[10px] uppercase font-black tracking-widest px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <span className="text-xs uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
             MAYaMenu Enterprise
           </span>
-          <span className="text-[10px] uppercase font-black tracking-widest px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+          <span className="text-xs uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
             B2B Trade Marketing
           </span>
         </div>

@@ -241,14 +241,12 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
           codigoLicenca={concessaoEmitida.codigoLicenca}
           slug={concessaoEmitida.slug}
           whatsapp={concessaoEmitida.whatsapp}
+          planoNome={patrocinioValidado ? "Plano Pro Patrocinado" : "Plano Gratuito"}
           onConcluir={handleConcluirConcessao}
         />
       )}
 
       <div className="relative w-full max-w-md mx-auto p-6 sm:p-8 bg-white border border-neutral-200/80 rounded-3xl shadow-xl text-neutral-900 overflow-hidden">
-        {/* Glows de ambientação suave */}
-        <div className="absolute -top-20 -right-20 w-44 h-44 rounded-full bg-rose-600/5 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-20 -left-20 w-44 h-44 rounded-full bg-amber-500/5 blur-3xl pointer-events-none" />
 
         {/* CABEÇALHO */}
         <div className="relative text-center space-y-2 mb-6">
@@ -379,81 +377,91 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             )}
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1">
-                <Store className="w-3 h-3 text-neutral-400" />
+              <label htmlFor="cadastro-nome-restaurante" className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1">
+                <Store className="w-3.5 h-3.5 text-neutral-500" />
                 Nome do Estabelecimento
               </label>
               <Input
+                id="cadastro-nome-restaurante"
                 type="text"
                 value={nomeRestaurante}
                 onChange={(e) => setNomeRestaurante(e.target.value)}
                 placeholder="Ex: Cantina da Nona, Burger House"
                 required
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 rounded-xl h-10 text-xs focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-500 rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm focus:bg-white focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1">
-                <Phone className="w-3 h-3 text-neutral-400" />
+              <label htmlFor="cadastro-whatsapp" className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1">
+                <Phone className="w-3.5 h-3.5 text-neutral-500" />
                 WhatsApp do Responsável (com DDD)
               </label>
               <Input
+                id="cadastro-whatsapp"
                 type="tel"
+                inputMode="tel"
+                autoComplete="tel"
                 value={whatsapp}
                 onChange={(e) => setWhatsapp(e.target.value)}
                 placeholder="Ex: (11) 98765-4321"
                 required
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 rounded-xl h-10 text-xs focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-500 rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm focus:bg-white focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1">
-                <Mail className="w-3 h-3 text-neutral-400" />
+              <label htmlFor="cadastro-email" className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1">
+                <Mail className="w-3.5 h-3.5 text-neutral-500" />
                 E-mail para Login
               </label>
               <Input
+                id="cadastro-email"
                 type="email"
+                inputMode="email"
+                autoComplete="email"
                 value={cadastroEmail}
                 onChange={(e) => setCadastroEmail(e.target.value)}
                 placeholder="contato@seurestaurante.com"
                 required
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 rounded-xl h-10 text-xs focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-500 rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm focus:bg-white focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1">
-                <Lock className="w-3 h-3 text-neutral-400" />
+              <label htmlFor="cadastro-senha" className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center gap-1">
+                <Lock className="w-3.5 h-3.5 text-neutral-500" />
                 Senha de Acesso (mínimo 6 dígitos)
               </label>
               <Input
+                id="cadastro-senha"
                 type="password"
+                autoComplete="new-password"
                 value={cadastroSenha}
                 onChange={(e) => setCadastroSenha(e.target.value)}
                 placeholder="••••••••"
                 required
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 rounded-xl h-10 text-xs focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-500 rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm focus:bg-white focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </div>
 
             {/* Voucher de Patrocínio Opcional */}
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-neutral-700 flex items-center justify-between">
+              <label htmlFor="cadastro-voucher" className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center justify-between">
                 <span className="flex items-center gap-1">
-                  <Tag className="w-3 h-3 text-neutral-400" />
+                  <Tag className="w-3.5 h-3.5 text-neutral-500" />
                   Voucher de Patrocínio / Parceria
                 </span>
-                <span className="text-[10px] text-neutral-400 font-normal">Opcional</span>
+                <span className="text-xs text-muted-foreground font-normal normal-case">Opcional</span>
               </label>
               <Input
+                id="cadastro-voucher"
                 type="text"
                 value={voucherPatrocinio}
                 onChange={(e) => setVoucherPatrocinio(e.target.value.toUpperCase())}
                 onBlur={handleValidarVoucherAoSair}
-                placeholder="Ex: BIERHAUS2026"
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 rounded-xl h-10 text-xs font-mono uppercase focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                placeholder="Ex: PARCEIRO2026"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-500 rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm font-mono uppercase focus:bg-white focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </div>
 
@@ -498,7 +506,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
               disabled={submetendo || !aceitouTermos}
               className={`w-full h-11 text-white font-black rounded-xl shadow-xs mt-2 transition-all flex items-center justify-center gap-2 ${
                 !aceitouTermos
-                  ? "bg-neutral-300 dark:bg-neutral-800 text-neutral-500 cursor-not-allowed"
+                  ? "bg-neutral-300 text-neutral-500 cursor-not-allowed"
                   : "bg-rose-600 hover:bg-rose-700 active:scale-95 cursor-pointer"
               }`}
             >
@@ -516,7 +524,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
 
         {/* RODAPÉ COM LINK PARA MANUAL E POLÍTICAS LEGAIS */}
         <div className="relative mt-6 pt-5 border-t border-neutral-100 flex flex-col gap-2 text-xs text-neutral-500">
-          <p className="text-[11px] text-neutral-400 text-center pb-1">
+          <p className="text-xs text-muted-foreground text-center pb-1">
             Ou aponte a câmera para o <strong>QR Administrativo opcional</strong> (quando ativado pelo proprietário em Equipe &amp; Chef).
           </p>
           <div className="flex items-center justify-between">
@@ -532,7 +540,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             </a>
           </div>
 
-          <div className="flex items-center justify-center gap-3 pt-2 text-[11px] text-neutral-400 border-t border-neutral-100">
+          <div className="flex items-center justify-center gap-3 pt-2 text-xs text-muted-foreground border-t border-neutral-100">
             <Link href="/termos-de-uso" target="_blank" className="hover:text-rose-600 underline">
               Termos de Uso
             </Link>

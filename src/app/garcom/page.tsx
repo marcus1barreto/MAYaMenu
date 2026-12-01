@@ -53,7 +53,7 @@ function GarcomPageContent() {
           <div className="w-10 h-10 rounded-2xl bg-rose-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-rose-600/20">
             M
           </div>
-          <div className="text-xs font-bold tracking-wider uppercase text-neutral-400">
+          <div className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
             Carregando Terminal do Garçom...
           </div>
         </div>

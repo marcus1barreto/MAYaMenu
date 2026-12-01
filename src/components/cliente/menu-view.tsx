@@ -26,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ensureClienteAnonimo, auth, db } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, updateDoc, serverTimestamp, onSnapshot } from "firebase/firestore";
@@ -33,6 +34,9 @@ import { obterCardapioDoRestaurante, escutarRestaurante, chamarGarcomFirestore, 
 import { simularImpressaoTermicaPDF } from "@/lib/thermal-pdf-simulator";
 import { moduloAtivo } from "@/lib/modules";
 import { marcarVisitaAtualComoPaga, limparSessaoClienteLocal } from "@/lib/historico-cliente";
+import { resolverContrasteCorPrimaria } from "@/lib/cor-contraste";
+import { formatarMetodoPagamento } from "@/lib/formatadores";
+import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
 import { MesaScannerModal } from "./mesa-scanner-modal";
 import cartStorage from "@/lib/cart-storage.cjs";
 
@@ -387,6 +391,10 @@ export function MenuView({
   }, [cooldownAtivo]);
 
   const corPrimaria = restaurante.configuracoes?.corPrimaria || "#E11D48";
+  const temaPrimario = useMemo(
+    () => resolverContrasteCorPrimaria(corPrimaria),
+    [corPrimaria]
+  );
   const modoOperacao = restaurante.configuracoes?.modoOperacao || "hibrido";
   const ehAutoatendimento = modoOperacao === "balcao";
 
@@ -413,7 +421,7 @@ export function MenuView({
       setGarcomChamadoSucesso(false);
       setSegundosCooldown(0);
       const msg = err?.message || "Não foi possível chamar o atendimento. Verifique se o QR Code da mesa foi escaneado.";
-      alert(msg);
+      notificarToast(msg, "erro");
     } finally {
       setChamandoGarcom(false);
     }
@@ -429,7 +437,11 @@ export function MenuView({
       : metodo === "pix"
       ? "Confirmar envio do aviso de pagamento via Pix para conciliação no salão?"
       : "Deseja pedir a conta da sua mesa ao garçom?";
-    const confirmou = window.confirm(msgConfirmacao);
+    const confirmou = await confirmarAcao({
+      titulo: metodo === "pix" ? "Confirmar pagamento Pix" : "Solicitar fechamento da conta",
+      descricao: msgConfirmacao,
+      textoConfirmar: "Confirmar",
+    });
     if (!confirmou) return;
 
     setPedindoConta(true);
@@ -479,7 +491,7 @@ export function MenuView({
       console.warn("Falha ao enviar solicitação de conta:", e);
       // Não sinaliza sucesso quando o Firestore rejeita a solicitação.
       setContaPedidaSucesso(false);
-      window.alert("Não foi possível enviar sua solicitação. Verifique a conexão e tente novamente.");
+      notificarToast("Não foi possível enviar sua solicitação. Verifique a conexão e tente novamente.", "erro");
     } finally {
       setPedindoConta(false);
     }
@@ -515,16 +527,16 @@ export function MenuView({
 
   if (restaurante.suspenso || restaurante.configuracoes?.suspenso) {
     return (
-      <main className="min-h-screen bg-neutral-950 text-white flex flex-col items-center justify-center p-6 text-center antialiased">
-        <div className="max-w-md w-full bg-neutral-900/80 border border-rose-900/40 p-8 rounded-3xl backdrop-blur-md shadow-2xl flex flex-col items-center space-y-5 animate-in fade-in duration-300">
-          <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-500 flex items-center justify-center">
+      <main className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6 text-center antialiased">
+        <div className="max-w-md w-full bg-card border border-border p-6 sm:p-8 rounded-3xl shadow-sm flex flex-col items-center space-y-5 animate-in fade-in duration-300">
+          <div className="w-16 h-16 rounded-2xl bg-red-50 border border-red-200 text-red-700 flex items-center justify-center">
             <Store className="w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
               {restaurante.nome}
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed">
+            <p className="text-sm text-muted-foreground leading-relaxed">
               O atendimento digital deste estabelecimento está temporariamente pausado. Por favor, solicite atendimento diretamente à equipe no local.
             </p>
           </div>
@@ -618,7 +630,7 @@ export function MenuView({
   }
 
   return (
-    <div className="min-h-screen bg-background pb-36 text-foreground antialiased selection:bg-primary selection:text-white transition-colors duration-200 overflow-x-hidden">
+    <div className="min-h-screen bg-background pb-44 text-foreground antialiased selection:bg-primary selection:text-white transition-colors duration-200 overflow-x-clip">
       {/* 1. HEADER MOBILE COMPACTO & ELEGANTE */}
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md border-b border-border text-foreground transition-all shadow-xs">
         <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
@@ -627,11 +639,11 @@ export function MenuView({
             <button
               type="button"
               onClick={() => setMenuLateralAberto(true)}
-              className="w-9 h-9 rounded-xl bg-card hover:bg-muted border border-border text-foreground flex items-center justify-center transition-all active:scale-90 shrink-0 shadow-xs"
+              className="size-11 rounded-xl bg-card hover:bg-muted border border-border text-foreground flex items-center justify-center transition-all active:scale-90 shrink-0 shadow-xs"
               title="Menu e Opções da Mesa"
               aria-label="Abrir menu"
             >
-              <MenuIcon className="w-4 h-4" />
+              <MenuIcon className="w-5 h-5" />
             </button>
 
             <div className="flex items-center gap-2 min-w-0">
@@ -641,7 +653,6 @@ export function MenuView({
                     src={restaurante.configuracoes.logoUrl}
                     alt={restaurante.nome}
                     fill
-                    priority={true}
                     fetchPriority="high"
                     sizes="28px"
                     className="object-cover"
@@ -649,28 +660,28 @@ export function MenuView({
                 </div>
               ) : (
                 <div
-                  style={{ backgroundColor: corPrimaria }}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black text-white shrink-0 shadow-xs"
+                  style={{ backgroundColor: temaPrimario.bg, color: temaPrimario.text }}
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 shadow-xs"
                 >
                   {restaurante.nome.charAt(0).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0">
-                <h1 className="text-sm font-black tracking-tight truncate leading-none text-foreground">
+                <h1 className="text-sm font-bold tracking-tight truncate leading-none text-foreground">
                   {restaurante.nome}
                 </h1>
-                <span className="text-[10px] text-muted-foreground font-medium">Mesa {numeroMesa}</span>
+                <span className="text-xs text-muted-foreground font-medium tabular-nums">Mesa {numeroMesa}</span>
               </div>
             </div>
           </div>
 
-          {/* DIREITA: ÍCONE DE BUSCA + ÍCONE DA COMANDA COM BADGE */}
+          {/* DIREITA: ÍCONE DE BUSCA */}
           <div className="flex items-center gap-2 shrink-0">
             {/* Ícone de Busca Alternável */}
             <button
               type="button"
               onClick={() => setBuscaAberta(!buscaAberta)}
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all active:scale-90 ${
+              className={`size-11 rounded-xl border flex items-center justify-center transition-all active:scale-90 ${
                 buscaAberta || busca.trim().length > 0
                   ? "bg-primary/15 border-primary/40 text-primary"
                   : "bg-card hover:bg-muted border-border text-muted-foreground hover:text-foreground"
@@ -678,7 +689,7 @@ export function MenuView({
               title="Buscar no cardápio"
               aria-label="Buscar pratos"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-5 h-5" />
             </button>
 
           </div>
@@ -687,23 +698,27 @@ export function MenuView({
         {/* CAMPO DE BUSCA EXPANSÍVEL */}
         {buscaAberta && (
           <div className="max-w-3xl mx-auto px-4 pb-3 pt-1 animate-in fade-in slide-in-from-top-2 duration-200">
-            <div className="bg-card rounded-xl p-2 flex items-center gap-2 border border-border shadow-inner">
-              <Search className="w-4 h-4 text-muted-foreground ml-1.5" />
+            <div className="bg-card rounded-xl pl-3 pr-1 min-h-11 flex items-center gap-2 border border-border shadow-inner">
+              <Search className="w-4 h-4 text-muted-foreground shrink-0" />
               <input
-                type="text"
+                type="search"
+                inputMode="search"
+                enterKeyHint="search"
+                aria-label="Buscar pratos no cardápio"
                 autoFocus
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
                 placeholder="Buscar pratos, porções, drinks..."
-                className="w-full text-xs font-medium bg-transparent border-none text-foreground focus:outline-none placeholder:text-muted-foreground"
+                className="w-full min-h-11 text-base sm:text-sm font-medium bg-transparent border-none text-foreground focus:outline-none placeholder:text-muted-foreground"
               />
               {busca && (
                 <button
                   type="button"
                   onClick={() => setBusca("")}
-                  className="p-1 text-muted-foreground hover:text-foreground"
+                  aria-label="Limpar busca"
+                  className="size-11 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground shrink-0"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -720,12 +735,14 @@ export function MenuView({
                   key={cat}
                   type="button"
                   onClick={() => setCategoriaAtiva(cat)}
-                  style={{
-                    backgroundColor: ativa ? corPrimaria : undefined,
-                  }}
-                  className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-xs active:scale-95 ${
+                  style={
                     ativa
-                      ? "text-white shadow-sm"
+                      ? { backgroundColor: temaPrimario.bg, color: temaPrimario.text }
+                      : undefined
+                  }
+                  className={`min-h-11 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shadow-xs active:scale-95 ${
+                    ativa
+                      ? "shadow-sm"
                       : "bg-card hover:bg-muted text-muted-foreground hover:text-foreground border border-border"
                   }`}
                 >
@@ -740,12 +757,12 @@ export function MenuView({
       {/* BANNER INFORMATIVO SE O GARÇOM FOI SOLICITADO */}
       {!ehAutoatendimento && segundosCooldown > 0 && (
         <div className="max-w-3xl mx-auto px-4 mt-3">
-          <div className="p-3 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl text-emerald-800 text-xs flex items-center justify-between shadow-xs">
+          <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-2xl text-emerald-900 text-xs flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+              <span className="w-2 h-2 rounded-full bg-emerald-600 motion-safe:animate-ping" />
               <span>Garçom a caminho da <strong>Mesa {numeroMesa}</strong>. Já vem atender você!</span>
             </div>
-            <Badge variant="outline" className="text-[10px] bg-white text-emerald-700 border-emerald-300">
+            <Badge variant="outline" className="text-xs bg-white text-emerald-800 border-emerald-300 tabular-nums">
               {segundosCooldown}s
             </Badge>
           </div>
@@ -755,8 +772,8 @@ export function MenuView({
       {/* BANNER INFORMATIVO SE A CONTA FOI PEDIDA */}
       {contaPedidaSucesso && (
         <div className="max-w-3xl mx-auto px-4 mt-3">
-          <div className="p-3 bg-amber-500/15 border border-amber-500/30 rounded-2xl text-amber-900 text-xs flex items-center gap-2 shadow-xs">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+          <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl text-amber-950 text-xs flex items-center gap-2 shadow-xs">
+            <span className="w-2 h-2 rounded-full bg-amber-600 motion-safe:animate-ping" />
             <span>
               {ehAutoatendimento
                 ? `Fechamento solicitado para a Mesa ${numeroMesa}. Dirija-se ao caixa/balcão para concluir o pagamento!`
@@ -769,18 +786,21 @@ export function MenuView({
 
       {/* DRAWER / OFFCANVAS COM AÇÕES SECUNDÁRIAS (MENU HAMBÚRGUER) */}
       <Sheet open={menuLateralAberto} onOpenChange={setMenuLateralAberto}>
-        <SheetContent side="left" className="bg-background text-foreground border-border w-[290px] p-5 flex flex-col justify-between">
+        <SheetContent
+          side="left"
+          className="bg-background text-foreground border-border data-[side=left]:w-[290px] data-[side=left]:max-w-[85vw] p-5 pb-safe-bottom overflow-y-auto flex flex-col justify-between"
+        >
           <div className="space-y-6">
-            <SheetHeader className="text-left pb-4 border-b border-border">
+            <SheetHeader className="text-left pb-4 pr-10 border-b border-border">
               <div className="flex items-center gap-3">
                 <div
-                  style={{ backgroundColor: corPrimaria }}
-                  className="w-10 h-10 rounded-2xl flex items-center justify-center font-black text-white text-base shadow-md"
+                  style={{ backgroundColor: temaPrimario.bg, color: temaPrimario.text }}
+                  className="w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-base shadow-md shrink-0"
                 >
                   {restaurante.nome.charAt(0).toUpperCase()}
                 </div>
-                <div>
-                  <SheetTitle className="text-base font-black text-foreground">{restaurante.nome}</SheetTitle>
+                <div className="min-w-0">
+                  <SheetTitle className="text-base font-bold text-foreground truncate">{restaurante.nome}</SheetTitle>
                   <p className="text-xs text-muted-foreground">Atendimento Digital</p>
                 </div>
               </div>
@@ -790,7 +810,7 @@ export function MenuView({
             <div className="p-3.5 rounded-2xl bg-card border border-border space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-muted-foreground">Sua Mesa</span>
-                <span className="text-xs font-black text-emerald-500">Mesa {numeroMesa}</span>
+                <span className="text-xs font-bold text-emerald-700 tabular-nums">Mesa {numeroMesa}</span>
               </div>
               <Button
                 type="button"
@@ -799,16 +819,16 @@ export function MenuView({
                   setMenuLateralAberto(false);
                   setMesaScannerAberto(true);
                 }}
-                className="w-full h-9 rounded-xl border-border bg-muted/60 hover:bg-muted text-foreground font-bold text-xs flex items-center justify-center gap-2"
+                className="w-full h-11 rounded-xl border-border bg-muted/60 hover:bg-muted text-foreground font-bold text-xs flex items-center justify-center gap-2"
               >
-                <QrCode className="w-3.5 h-3.5 text-emerald-500" />
+                <QrCode className="w-4 h-4 text-emerald-700" />
                 <span>Trocar de Mesa (Escanear)</span>
               </Button>
             </div>
 
             {/* AÇÕES OPERACIONAIS */}
             <div className="space-y-2">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground block tracking-wider px-1">
+              <span className="text-xs uppercase font-bold text-muted-foreground block tracking-wider px-1">
                 Serviços de Salão
               </span>
 
@@ -824,7 +844,7 @@ export function MenuView({
                   className="w-full p-3 rounded-xl bg-card hover:bg-muted border border-border text-left flex items-center justify-between text-xs font-bold text-foreground transition-all disabled:opacity-50"
                 >
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-emerald-500/10 text-emerald-500 rounded-lg">
+                    <div className="p-2 bg-emerald-50 text-emerald-700 rounded-lg">
                       <Bell className="w-4 h-4" />
                     </div>
                     <span>
@@ -836,7 +856,7 @@ export function MenuView({
                     </span>
                   </div>
                   {segundosCooldown > 0 && (
-                    <span className="text-[10px] text-amber-500 font-mono">{segundosCooldown}s</span>
+                    <span className="text-xs text-amber-800 font-bold tabular-nums">{segundosCooldown}s</span>
                   )}
                 </button>
               )}
@@ -852,7 +872,7 @@ export function MenuView({
                 className="w-full p-3 rounded-xl bg-card hover:bg-muted border border-border text-left flex items-center justify-between text-xs font-bold text-foreground transition-all disabled:opacity-50"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-amber-500/10 text-amber-500 rounded-lg">
+                  <div className="p-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg">
                     <DollarSign className="w-4 h-4" />
                   </div>
                   <span>
@@ -884,7 +904,7 @@ export function MenuView({
           </div>
 
           <div className="pt-4 border-t border-border text-center">
-            <span className="text-[10px] text-muted-foreground font-mono">MAYaMenu • Autoatendimento Inteligente</span>
+            <span className="text-xs text-muted-foreground font-mono">MAYaMenu • Autoatendimento Inteligente</span>
           </div>
         </SheetContent>
       </Sheet>
@@ -904,8 +924,7 @@ export function MenuView({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {itensFiltrados.map((item, index) => {
-              const isAboveTheFold = index < 2;
+            {itensFiltrados.map((item) => {
               return (
                 <button
                   key={item.id}
@@ -917,12 +936,12 @@ export function MenuView({
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-                        <h3 className="text-[17px] sm:text-lg font-bold font-heading text-foreground group-hover:text-primary transition-colors line-clamp-1 tracking-tight">
+                        <h3 className="text-base sm:text-lg font-bold font-heading text-foreground group-hover:text-primary transition-colors line-clamp-2 tracking-tight">
                           {item.nome}
                         </h3>
                         {item.seloPatrocinador && (
-                          <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 flex items-center gap-1 shrink-0 shadow-2xs">
-                            <Sparkles className="w-2.5 h-2.5 text-amber-600" />
+                          <span className="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 flex items-center gap-1 shrink-0 shadow-2xs">
+                            <Sparkles className="w-2.5 h-2.5 text-amber-700" />
                             {item.seloPatrocinador}
                           </span>
                         )}
@@ -932,30 +951,29 @@ export function MenuView({
                       </p>
                     </div>
 
-                    <div className="mt-3 flex items-baseline justify-between">
-                      <span className="text-[18px] sm:text-[20px] font-black text-foreground tracking-tight">
+                    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-1.5">
+                      <span className="text-lg sm:text-xl font-bold text-foreground tracking-tight tabular-nums">
                         {item.precoBase.toLocaleString("pt-BR", {
                           style: "currency",
                           currency: "BRL",
                         })}
                       </span>
                       {item.grupoModificadores && item.grupoModificadores.length > 0 && (
-                        <span className="text-[11px] font-bold text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full">
+                        <span className="text-xs font-semibold text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full">
                           Personalizável
                         </span>
                       )}
                     </div>
                   </div>
 
-                  {/* Foto Otimizada */}
+                  {/* Foto Otimizada (Circular: loading="lazy" estrito na mesa) */}
                   {item.fotoUrl && (
                     <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden flex-shrink-0 bg-muted border border-border shadow-inner">
                       <Image
                         src={item.fotoUrl}
                         alt={item.nome}
                         fill
-                        loading={isAboveTheFold ? "eager" : "lazy"}
-                        priority={isAboveTheFold}
+                        loading="lazy"
                         sizes="(max-width: 640px) 96px, 112px"
                         className="object-cover group-hover:scale-105 transition-transform duration-300"
                       />
@@ -975,25 +993,25 @@ export function MenuView({
             <Button
               type="button"
               onClick={() => setCarrinhoAberto(true)}
-              style={{ backgroundColor: corPrimaria }}
-              className="w-full h-14 sm:h-15 rounded-2xl shadow-xl text-white font-black text-sm sm:text-base flex items-center justify-between px-4 sm:px-5 active:scale-[0.98] transition-all"
+              style={{ backgroundColor: temaPrimario.bg, color: temaPrimario.text }}
+              className="w-full h-14 sm:h-15 rounded-2xl shadow-xl font-bold text-sm sm:text-base flex items-center justify-between px-4 sm:px-5 active:scale-[0.98] transition-all"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="relative p-1.5 bg-white/20 rounded-xl shrink-0">
-                  <ShoppingBag className="w-5 h-5 text-white" />
-                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-neutral-900 rounded-full text-[11px] font-black flex items-center justify-center shadow-sm">
+                <div className="relative p-1.5 bg-black/15 rounded-xl shrink-0">
+                  <ShoppingBag className="w-5 h-5" />
+                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white text-neutral-900 rounded-full text-xs font-bold flex items-center justify-center shadow-sm tabular-nums">
                     {totalItens}
                   </span>
                 </div>
                 <div className="text-left min-w-0">
-                  <span className="block text-[11px] uppercase tracking-wider font-bold opacity-90 truncate">
-                    Enviar Pedido • Mesa {numeroMesa}
+                  <span className="block text-xs uppercase tracking-wider font-bold opacity-95 truncate">
+                    Ver Sacola • Mesa {numeroMesa}
                   </span>
                 </div>
               </div>
 
               <div className="text-right shrink-0 pl-2">
-                <span className="text-base sm:text-lg font-black tracking-tight">
+                <span className="text-base sm:text-lg font-bold tracking-tight tabular-nums">
                   {subtotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                 </span>
               </div>
@@ -1004,28 +1022,23 @@ export function MenuView({
           <div className="flex items-center gap-2 bg-card/95 backdrop-blur-md border border-border rounded-2xl p-1.5 shadow-lg">
             <button
               type="button"
-              onClick={() => {
-                if (totalItens > 0) {
-                  setCarrinhoAberto(true);
-                } else {
-                  setMinhaComandaAberta(true);
-                }
-              }}
-              aria-label="Abrir Comanda"
-              style={{
-                backgroundColor:
-                  totalItens > 0 || subtotalComandaBanco > 0 ? corPrimaria : undefined,
-              }}
+              onClick={() => setMinhaComandaAberta(true)}
+              aria-label="Abrir Comanda da Mesa"
+              style={
+                subtotalComandaBanco > 0
+                  ? { backgroundColor: temaPrimario.bg, color: temaPrimario.text }
+                  : undefined
+              }
               className={`flex-1 h-11 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 px-2.5 ${
-                totalItens > 0 || subtotalComandaBanco > 0
-                  ? "text-white shadow-xs"
+                subtotalComandaBanco > 0
+                  ? "shadow-xs"
                   : "bg-neutral-900 hover:bg-neutral-800 text-white"
               }`}
             >
               <div className="relative flex items-center">
                 <Utensils className="w-4 h-4" />
                 {totalItens > 0 ? (
-                  <span className="ml-1 px-1.5 py-0.2 rounded-full bg-white text-neutral-950 text-[10px] font-black font-mono">
+                  <span className="ml-1 px-1.5 py-0.5 rounded-full bg-white text-neutral-950 text-xs font-bold tabular-nums">
                     {totalItens}
                   </span>
                 ) : subtotalComandaBanco > 0 ? (
@@ -1140,7 +1153,7 @@ export function MenuView({
             });
           } catch (err: any) {
             console.warn("Falha ao transferir comanda para a nova mesa:", err);
-            window.alert(err?.message || "Não foi possível transferir sua comanda para a nova mesa.");
+            notificarToast(err?.message || "Não foi possível transferir sua comanda para a nova mesa.", "erro");
             return;
           }
 
@@ -1164,157 +1177,181 @@ export function MenuView({
       />
 
       {/* MODAL 1: COMPROVANTE SEM PAPEL (Aparece primeiro após pagamento) */}
-      {comprovanteSemPapelAberto && (() => {
-        const baseComprovante = subtotalComprovante > 0 ? subtotalComprovante : subtotalComandaBanco;
-        const taxaPct = moduloAtivo("mod.taxa_servico") && taxaComandaAtiva ? (restaurante.configuracoes?.taxaServico ?? 10) : 0;
-        const taxaValor = baseComprovante * (taxaPct / 100);
-        const totalFinal = baseComprovante + taxaValor;
-        const linhasCupom = [
-          "========================================",
-          `       ${restaurante.nome.toUpperCase()}`,
-          "       COMPROVANTE DIGITAL (SEM PAPEL)",
-          "========================================",
-          `Data/Hora: ${new Date().toLocaleString("pt-BR")}`,
-          `Mesa: ${numeroMesa}`,
-          `Cliente: ${nomeCliente || "Cliente"}`,
-          `Pagamento: ${metodoPagamentoEncerrado || "Confirmado"}`,
-          "----------------------------------------",
-          `Subtotal:      ${baseComprovante.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
-          ...(taxaPct > 0
-            ? [`Taxa (${taxaPct}%):   ${taxaValor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`]
-            : []),
-          `TOTAL PAGO:    ${totalFinal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
-          "========================================",
-          "   Obrigado pela visita! - MAYaMenu",
-        ];
-        return (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in">
-            <div className="bg-neutral-900 border border-neutral-800 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl animate-in zoom-in-95">
-              <div className="text-center">
-                <h3 className="text-base font-black text-white">Comprovante Sem Papel</h3>
-                <p className="text-[11px] text-neutral-400">Pagamento confirmado</p>
-              </div>
-              <pre className="w-full overflow-x-auto rounded-xl bg-amber-50 text-neutral-900 border border-dashed border-stone-400 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
-                {linhasCupom.join("\n")}
-              </pre>
-              <div className="flex flex-col gap-2">
-                <Button
-                  type="button"
-                  onClick={() => simularImpressaoTermicaPDF(`Comprovante Digital - ${restaurante.nome}`, linhasCupom)}
-                  className="w-full h-11 bg-neutral-800 hover:bg-neutral-700 text-white font-bold rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
-                >
-                  <Receipt className="w-4 h-4 text-rose-400" />
-                  Salvar PDF / Baixar Cupom
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setComprovanteSemPapelAberto(false);
-                    setContaPagaModal(true);
-                  }}
-                  className="w-full h-11 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs uppercase tracking-wider"
-                >
-                  Fechar Comprovante
-                </Button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      <Dialog
+        open={comprovanteSemPapelAberto}
+        onOpenChange={(open) => {
+          if (!open) {
+            setComprovanteSemPapelAberto(false);
+            setContaPagaModal(true);
+          }
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="bg-card border border-border rounded-3xl max-w-sm w-[94vw] max-h-[90dvh] overflow-y-auto p-5 pb-safe-bottom space-y-4 shadow-2xl"
+        >
+          {(() => {
+            const baseComprovante = subtotalComprovante > 0 ? subtotalComprovante : subtotalComandaBanco;
+            const taxaPct = moduloAtivo("mod.taxa_servico") && taxaComandaAtiva ? (restaurante.configuracoes?.taxaServico ?? 10) : 0;
+            const taxaValor = baseComprovante * (taxaPct / 100);
+            const totalFinal = baseComprovante + taxaValor;
+            const linhasCupom = [
+              "========================================",
+              `       ${restaurante.nome.toUpperCase()}`,
+              "       COMPROVANTE DIGITAL (SEM PAPEL)",
+              "========================================",
+              `Data/Hora: ${new Date().toLocaleString("pt-BR")}`,
+              `Mesa: ${numeroMesa}`,
+              `Cliente: ${nomeCliente || "Cliente"}`,
+              `Pagamento: ${formatarMetodoPagamento(metodoPagamentoEncerrado)}`,
+              "----------------------------------------",
+              `Subtotal:      ${baseComprovante.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
+              ...(taxaPct > 0
+                ? [`Taxa (${taxaPct}%):   ${taxaValor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`]
+                : []),
+              `TOTAL PAGO:    ${totalFinal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
+              "========================================",
+              "   Obrigado pela visita! - MAYaMenu",
+            ];
+            return (
+              <>
+                <div className="text-center">
+                  <DialogTitle className="text-base font-bold text-foreground">Comprovante Sem Papel</DialogTitle>
+                  <DialogDescription className="text-xs text-muted-foreground">Pagamento confirmado</DialogDescription>
+                </div>
+                <pre className="w-full overflow-x-auto rounded-xl bg-amber-50 text-neutral-900 border border-dashed border-amber-300 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
+                  {linhasCupom.join("\n")}
+                </pre>
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => simularImpressaoTermicaPDF(`Comprovante Digital - ${restaurante.nome}`, linhasCupom)}
+                    className="w-full h-11 font-bold rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
+                  >
+                    <Receipt className="w-4 h-4 text-primary" />
+                    Salvar PDF / Baixar Cupom
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setComprovanteSemPapelAberto(false);
+                      setContaPagaModal(true);
+                    }}
+                    className="w-full h-11 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-xs uppercase tracking-wider"
+                  >
+                    Fechar Comprovante
+                  </Button>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL DE FEEDBACK DE CONTA PAGA COM SUCESSO (Sincronia Garçom -> Cliente) */}
-      {contaPagaModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-3xl max-w-sm w-full p-6 text-center space-y-5 shadow-2xl animate-in zoom-in-95">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 mx-auto flex items-center justify-center">
-              <CheckCircle2 className="w-9 h-9 animate-bounce" />
-            </div>
-
-            <div className="space-y-1.5">
-              <h3 className="text-xl font-black text-white">
-                {metodoPagamentoEncerrado === "pix"
-                  ? "Pix Recebido com Sucesso!"
-                  : "Conta Paga com Sucesso!"}
-              </h3>
-              <p className="text-xs text-neutral-400 leading-relaxed">
-                {metodoPagamentoEncerrado === "pix"
-                  ? "Seu pagamento via Pix foi confirmado pelo restaurante. Agradecemos a preferência!"
-                  : `Seu pagamento foi confirmado pelo restaurante. A comanda da Mesa ${numeroMesa} foi encerrada.`}
-              </p>
-              <p className="text-xs text-rose-400 font-semibold pt-1">
-                Muito obrigado pela visita! Volte sempre! ✨
-              </p>
-            </div>
-
-            {/* COMPARTILHAMENTO */}
-            <div className="bg-neutral-800/60 border border-neutral-700/70 rounded-2xl p-3.5 flex items-center justify-between">
-              <span className="text-xs font-bold text-neutral-200">Recomendar {restaurante.nome}?</span>
-              <button
-                type="button"
-                onClick={() => {
-                  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/r/${encodeURIComponent(restaurante.slug)}` : "";
-                  if (navigator.share) {
-                    navigator.share({ title: restaurante.nome, text: `Recomendo o ${restaurante.nome}!`, url: shareUrl }).catch(() => {});
-                  } else if (navigator.clipboard && shareUrl) {
-                    navigator.clipboard.writeText(shareUrl);
-                    alert("Link copiado para compartilhar!");
-                  }
-                }}
-                className="px-3 py-2 rounded-xl border bg-neutral-900 border-neutral-700 text-neutral-200 hover:text-white transition-all flex items-center gap-1.5 text-xs font-bold"
-                aria-label="Compartilhar"
-              >
-                <Share2 className="w-4 h-4" />
-                <span>Compartilhar</span>
-              </button>
-            </div>
-
-            <div className="pt-2 flex flex-col gap-2">
-              <Button
-                type="button"
-                onClick={() => {
-                  const baseComprovante = subtotalComprovante > 0 ? subtotalComprovante : subtotalComandaBanco;
-                  const taxaPct = moduloAtivo("mod.taxa_servico") && taxaComandaAtiva ? (restaurante.configuracoes?.taxaServico ?? 10) : 0;
-                  const taxaValor = baseComprovante * (taxaPct / 100);
-                  const totalFinal = baseComprovante + taxaValor;
-                  simularImpressaoTermicaPDF(`Comprovante Digital - ${restaurante.nome}`, [
-                    "========================================",
-                    `       ${restaurante.nome.toUpperCase()}`,
-                    "       COMPROVANTE DIGITAL (SEM PAPEL)",
-                    "========================================",
-                    `Data/Hora: ${new Date().toLocaleString("pt-BR")}`,
-                    `Mesa: ${numeroMesa}`,
-                    `Cliente: ${nomeCliente || "Cliente"}`,
-                    `Pagamento: ${metodoPagamentoEncerrado || "Confirmado"}`,
-                    "----------------------------------------",
-                    `Subtotal:      ${baseComprovante.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
-                    ...(taxaPct > 0
-                      ? [`Taxa (${taxaPct}%):   ${taxaValor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`]
-                      : []),
-                    `TOTAL PAGO:    ${totalFinal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
-                    "========================================",
-                    "   Obrigado pela visita! - MAYaMenu",
-                  ]);
-                }}
-                className="w-full h-11 bg-neutral-800 hover:bg-neutral-700 text-white font-bold rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
-              >
-                <Receipt className="w-4 h-4 text-rose-400" />
-                Ver Comprovante Digital
-              </Button>
-
-              <Button
-                type="button"
-                onClick={() => {
-                  setContaPagaModal(false);
-                  setSessaoFinalizada(true);
-                }}
-                className="w-full h-11 bg-rose-600 hover:bg-rose-500 text-white font-black rounded-xl text-xs uppercase tracking-wider"
-              >
-                Concluir
-              </Button>
-            </div>
+      <Dialog
+        open={contaPagaModal}
+        onOpenChange={(open) => {
+          if (!open) {
+            setContaPagaModal(false);
+            setSessaoFinalizada(true);
+          }
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="bg-card border border-border rounded-3xl max-w-sm w-[94vw] max-h-[90dvh] overflow-y-auto p-6 pb-safe-bottom text-center space-y-5 shadow-2xl"
+        >
+          <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 mx-auto flex items-center justify-center">
+            <CheckCircle2 className="w-9 h-9" />
           </div>
-        </div>
-      )}
+
+          <div className="space-y-1.5">
+            <DialogTitle className="text-xl font-bold text-foreground">
+              {metodoPagamentoEncerrado === "pix"
+                ? "Pix Recebido com Sucesso!"
+                : "Conta Paga com Sucesso!"}
+            </DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
+              {metodoPagamentoEncerrado === "pix"
+                ? "Seu pagamento via Pix foi confirmado pelo restaurante. Agradecemos a preferência!"
+                : `Seu pagamento foi confirmado pelo restaurante. A comanda da Mesa ${numeroMesa} foi encerrada.`}
+            </DialogDescription>
+            <p className="text-xs text-primary font-semibold pt-1">
+              Muito obrigado pela visita! Volte sempre!
+            </p>
+          </div>
+
+          {/* COMPARTILHAMENTO */}
+          <div className="bg-muted/60 border border-border rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-foreground">Recomendar {restaurante.nome}?</span>
+            <button
+              type="button"
+              onClick={() => {
+                const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/r/${encodeURIComponent(restaurante.slug)}` : "";
+                if (navigator.share) {
+                  navigator.share({ title: restaurante.nome, text: `Recomendo o ${restaurante.nome}!`, url: shareUrl }).catch(() => {});
+                } else if (navigator.clipboard && shareUrl) {
+                  navigator.clipboard.writeText(shareUrl);
+                  notificarToast("Link copiado para compartilhar!", "sucesso");
+                }
+              }}
+              className="min-h-11 px-3.5 py-2 rounded-xl border bg-card border-border text-foreground hover:bg-muted transition-all flex items-center gap-1.5 text-xs font-bold shrink-0"
+              aria-label="Compartilhar"
+            >
+              <Share2 className="w-4 h-4" />
+              <span>Compartilhar</span>
+            </button>
+          </div>
+
+          <div className="pt-2 flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const baseComprovante = subtotalComprovante > 0 ? subtotalComprovante : subtotalComandaBanco;
+                const taxaPct = moduloAtivo("mod.taxa_servico") && taxaComandaAtiva ? (restaurante.configuracoes?.taxaServico ?? 10) : 0;
+                const taxaValor = baseComprovante * (taxaPct / 100);
+                const totalFinal = baseComprovante + taxaValor;
+                simularImpressaoTermicaPDF(`Comprovante Digital - ${restaurante.nome}`, [
+                  "========================================",
+                  `       ${restaurante.nome.toUpperCase()}`,
+                  "       COMPROVANTE DIGITAL (SEM PAPEL)",
+                  "========================================",
+                  `Data/Hora: ${new Date().toLocaleString("pt-BR")}`,
+                  `Mesa: ${numeroMesa}`,
+                  `Cliente: ${nomeCliente || "Cliente"}`,
+                  `Pagamento: ${formatarMetodoPagamento(metodoPagamentoEncerrado)}`,
+                  "----------------------------------------",
+                  `Subtotal:      ${baseComprovante.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
+                  ...(taxaPct > 0
+                    ? [`Taxa (${taxaPct}%):   ${taxaValor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`]
+                    : []),
+                  `TOTAL PAGO:    ${totalFinal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
+                  "========================================",
+                  "   Obrigado pela visita! - MAYaMenu",
+                ]);
+              }}
+              className="w-full h-11 font-bold rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
+            >
+              <Receipt className="w-4 h-4 text-primary" />
+              Ver Comprovante Digital
+            </Button>
+
+            <Button
+              type="button"
+              onClick={() => {
+                setContaPagaModal(false);
+                setSessaoFinalizada(true);
+              }}
+              className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs uppercase tracking-wider"
+            >
+              Concluir
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

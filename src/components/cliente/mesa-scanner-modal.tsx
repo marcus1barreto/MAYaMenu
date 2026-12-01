@@ -124,10 +124,10 @@ export function MesaScannerModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md p-6 bg-white text-neutral-900 rounded-3xl border-2 border-neutral-200/90 shadow-2xl">
-        <DialogHeader className="flex flex-row items-center justify-between pb-2 border-b border-neutral-100">
-          <DialogTitle className="text-lg font-black text-neutral-950 flex items-center gap-2">
-            <QrCode className="w-5 h-5 text-rose-600" />
+      <DialogContent className="max-w-md w-[95vw] max-h-[90dvh] overflow-y-auto p-5 sm:p-6 pb-safe-bottom bg-white text-neutral-900 rounded-3xl border border-neutral-200 shadow-2xl">
+        <DialogHeader className="flex flex-row items-center justify-between pb-2 pr-10 border-b border-neutral-100">
+          <DialogTitle className="text-lg font-bold text-neutral-950 flex items-center gap-2">
+            <QrCode className="w-5 h-5 text-primary" />
             <span>Escanear Mesa</span>
           </DialogTitle>
         </DialogHeader>

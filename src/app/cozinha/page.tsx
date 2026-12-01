@@ -20,10 +20,10 @@ function CozinhaPageContent() {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center text-neutral-900">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-amber-500 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-amber-500/20">
+          <div className="w-10 h-10 rounded-2xl bg-amber-400 flex items-center justify-center text-neutral-950 font-bold text-lg animate-pulse shadow-md shadow-amber-500/20">
             K
           </div>
-          <div className="text-xs font-bold tracking-wider uppercase text-neutral-400">
+          <div className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
             Carregando KDS da Cozinha...
           </div>
         </div>

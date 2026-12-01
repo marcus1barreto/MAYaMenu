@@ -45,24 +45,26 @@ function HeroMockup() {
   return (
     <div className="relative mx-auto w-full max-w-[440px] lg:max-w-lg pt-2 pb-10 sm:pb-14">
       {/* Painel Principal ao Fundo (Salão ao Vivo) */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xl">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xl">
         <Image
           src="/salao-ao-vivo.webp"
           alt="Painel Salão ao Vivo do MAYaMenu"
-          width={999}
-          height={1355}
+          width={800}
+          height={1085}
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 440px, 512px"
           className="h-auto w-full object-cover"
           priority
         />
       </div>
 
       {/* Tela Flutuante à Frente (Celular - Cardápio do Cliente) */}
-      <div className="absolute -bottom-2 right-2 w-36 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.18)] sm:-right-4 sm:w-44 lg:w-48">
+      <div className="absolute -bottom-2 right-2 w-36 overflow-hidden rounded-2xl border border-neutral-200/90 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.18)] sm:-right-4 sm:w-44 lg:w-48">
         <Image
           src="/cardapio-cliente.webp"
           alt="Cardápio Digital no Celular do Cliente"
           width={707}
           height={1343}
+          sizes="(max-width: 640px) 144px, (max-width: 1024px) 176px, 192px"
           className="h-auto w-full object-cover"
         />
       </div>
@@ -72,8 +74,8 @@ function HeroMockup() {
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-white text-neutral-900 flex flex-col selection:bg-rose-600 selection:text-white antialiased font-sans overflow-x-hidden">
-      {/* 1. NAVBAR CLARA & PROFISSIONAL (IFOOD STYLE) */}
+    <div className="min-h-screen bg-white text-neutral-900 flex flex-col selection:bg-primary selection:text-white antialiased font-sans overflow-x-clip">
+      {/* 1. NAVBAR CLARA & PROFISSIONAL */}
       <header className="sticky top-0 z-50 w-full border-b border-neutral-200/80 bg-white/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-2">
           <Link href="/" className="flex items-center gap-2 shrink-0 group">
@@ -83,7 +85,7 @@ export default function LandingPage() {
             <div className="flex flex-col">
               <span className="font-black text-base sm:text-lg tracking-tight text-neutral-950 flex items-center gap-1.5">
                 MAYaMenu
-                <span className="text-[10px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
                   B2B
                 </span>
               </span>
@@ -96,7 +98,7 @@ export default function LandingPage() {
             </a>
             <a href="#novidades" className="hover:text-rose-600 transition-colors flex items-center gap-1.5">
               <span>Novidades</span>
-              <span className="px-1 py-0.2 rounded text-[8px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
                 NOVO
               </span>
             </a>
@@ -118,9 +120,28 @@ export default function LandingPage() {
             </Link>
           </div>
         </div>
+
+        {/* Navegação rápida mobile */}
+        <nav
+          aria-label="Atalhos da página"
+          className="md:hidden border-t border-neutral-100 bg-white/95 px-3.5 py-2 flex items-center gap-4 overflow-x-auto no-scrollbar text-xs font-semibold text-neutral-600"
+        >
+          <a href="#pilares" className="shrink-0 py-1 hover:text-rose-600">
+            Como Funciona
+          </a>
+          <a href="#novidades" className="shrink-0 py-1 hover:text-rose-600">
+            Novidades
+          </a>
+          <a href="#perguntas" className="shrink-0 py-1 hover:text-rose-600">
+            Dúvidas
+          </a>
+          <Link href="/manual" className="shrink-0 py-1 hover:text-rose-600">
+            Manual & FAQ
+          </Link>
+        </nav>
       </header>
 
-      <main className="flex-1 overflow-x-hidden">
+      <main className="flex-1 overflow-x-clip">
         {/* 2. HERO SECTION (M3 DISPLAY & HEADLINE ESCANEÁVEL EM SMARTPHONES) */}
         <section className="relative overflow-hidden pt-8 sm:pt-16 md:pt-20 pb-14 md:pb-24 border-b border-neutral-200/70 bg-gradient-to-b from-rose-50/30 via-white to-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
@@ -129,7 +150,7 @@ export default function LandingPage() {
               {/* Badge Superior */}
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 mb-4 sm:mb-5 shadow-xs">
                 <Sparkles className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                <span>✨ Experimente a versão free</span>
+                <span>Experimente a versão free</span>
               </div>
 
               {/* Título H1 M3 Headline */}
@@ -277,18 +298,18 @@ export default function LandingPage() {
                     <div className="w-11 h-11 rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Printer className="w-5 h-5" />
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
                       NOVO
                     </span>
                   </div>
                   <h3 className="text-lg font-black text-neutral-950 mb-2">
-                    Impressão Web Serial (Sem Drivers)
+                    Impressão Térmica USB (Sem Drivers)
                   </h3>
                   <p className="text-xs text-neutral-600 leading-relaxed">
                     Conecte impressoras térmicas USB de 58mm ou 80mm direto no Google Chrome ou Edge. O sistema memoriza o dispositivo e corta o papel automaticamente sem instalar drivers locais.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-[11px] font-bold text-rose-600">
+                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-xs font-bold text-primary">
                   <Cpu className="w-3.5 h-3.5" />
                   <span>Epson, Elgin, Bematech e pos80</span>
                 </div>
@@ -298,45 +319,45 @@ export default function LandingPage() {
               <article className="p-6 sm:p-7 rounded-3xl bg-white border border-neutral-200/90 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between group">
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
                       <QrCode className="w-5 h-5" />
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-300">
                       NOVO
                     </span>
                   </div>
-                  <h3 className="text-lg font-black text-neutral-950 mb-2">
+                  <h3 className="text-lg font-bold text-neutral-950 mb-2">
                     QR Code Pix Impresso no Papel
                   </h3>
                   <p className="text-xs text-neutral-600 leading-relaxed">
-                    O cupom impresso sai com o QR Code Pix vetorizado com o valor exato da mesa e checksum CRC16 do Banco Central. O cliente aponta o celular e paga na hora da entrega da conta.
+                    O cupom impresso sai com o QR Code Pix no valor exato da mesa, seguindo o padrão oficial do Banco Central. O cliente aponta o celular e paga na hora da entrega da conta.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-[11px] font-bold text-emerald-600">
+                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-xs font-bold text-emerald-700">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>Zero taxa • Direto na sua conta</span>
                 </div>
               </article>
 
-              {/* Card 3: Trava Mestra Tombstone */}
-              <article className="p-6 sm:p-7 rounded-3xl bg-white border border-neutral-200/90 shadow-sm hover:shadow-md hover:border-blue-300 transition-all flex flex-col justify-between group">
+              {/* Card 3: Fechamento Blindado */}
+              <article className="p-6 sm:p-7 rounded-3xl bg-white border border-neutral-200/90 shadow-sm hover:shadow-md hover:border-sky-300 transition-all flex flex-col justify-between group">
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className="w-11 h-11 rounded-2xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center group-hover:scale-110 transition-transform">
                       <ShieldCheck className="w-5 h-5" />
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-blue-100 text-blue-800 border border-blue-200">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-sky-50 text-sky-900 border border-sky-300">
                       SEGURANÇA
                     </span>
                   </div>
-                  <h3 className="text-lg font-black text-neutral-950 mb-2">
-                    Trava Mestra no Caixa (Tombstone)
+                  <h3 className="text-lg font-bold text-neutral-950 mb-2">
+                    Fechamento Blindado no Caixa
                   </h3>
                   <p className="text-xs text-neutral-600 leading-relaxed">
-                    Blindagem nas regras de banco de dados: mesas pagas são seladas de forma definitiva. Clientes jamais conseguem reabrir comandas ou adicionar itens a contas encerradas.
+                    Mesas pagas são seladas de forma definitiva no sistema. Clientes jamais conseguem reabrir comandas ou adicionar itens a contas já encerradas.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-[11px] font-bold text-blue-600">
+                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-xs font-bold text-sky-800">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>Fechamento à prova de adulterações</span>
                 </div>
@@ -346,21 +367,21 @@ export default function LandingPage() {
               <article className="p-6 sm:p-7 rounded-3xl bg-white border border-neutral-200/90 shadow-sm hover:shadow-md hover:border-amber-300 transition-all flex flex-col justify-between group">
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Boxes className="w-5 h-5" />
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-50 text-amber-900 border border-amber-300">
                       B2B / REDES
                     </span>
                   </div>
-                  <h3 className="text-lg font-black text-neutral-950 mb-2">
+                  <h3 className="text-lg font-bold text-neutral-950 mb-2">
                     Fábrica de Licenças & Lotes CSV
                   </h3>
                   <p className="text-xs text-neutral-600 leading-relaxed">
                     Emita pacotes de 5 a 50 licenças com 1 clique para redes de franquias, eventos ou parceiros comerciais, com exportação instantânea para planilha e disparo direto no WhatsApp.
                   </p>
                 </div>
-                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-[11px] font-bold text-amber-600">
+                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-xs font-bold text-amber-800">
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   <span>Onboarding em menos de 1 minuto</span>
                 </div>
@@ -426,8 +447,8 @@ export default function LandingPage() {
                       Mesa Extra Sob Demanda
                     </div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-4xl sm:text-6xl font-black text-neutral-950 tracking-tight">R$ 8,00</span>
-                      <span className="text-neutral-500 text-sm sm:text-base font-medium">ao mês por mesa extra</span>
+                      <span className="text-4xl sm:text-6xl font-extrabold text-neutral-950 tracking-tight tabular-nums">R$ 8,00</span>
+                      <span className="text-neutral-600 text-sm sm:text-base font-medium">ao mês por mesa extra</span>
                     </div>
                     <div className="text-xs text-rose-600 font-bold mt-1">
                       (Apenas 27 centavos por dia cada mesa extra — menos que um cafezinho por mês!)
@@ -486,7 +507,7 @@ export default function LandingPage() {
                   <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-xs text-neutral-700">
                       <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
                         <span>PIX Instantâneo</span>
                       </div>
                       <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 font-bold">
@@ -502,7 +523,7 @@ export default function LandingPage() {
                       </div>
                     </div>
 
-                    <div className="text-[11px] text-neutral-500 text-center sm:text-right">
+                    <div className="text-xs text-neutral-500 text-center sm:text-right">
                       <span>Condições institucionais disponíveis sob consulta com nossa equipe comercial.</span>
                     </div>
                   </div>
@@ -538,7 +559,7 @@ export default function LandingPage() {
                 E se a internet do meu estabelecimento oscilar?
               </h3>
               <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                Nossa tecnologia conta com o protocolo MAYa Sync-QR de contingência. Se o sinal oscilar, o garçom e o cliente continuam operando e conferindo pedidos via comanda-espelho criptografada sem depender de conexão contínua.
+                Nossa tecnologia conta com modo de contingência offline via QR Code. Se o sinal oscilar, o garçom e o cliente continuam registrando e conferindo pedidos pelo celular sem depender de conexão contínua.
               </p>
             </div>
 
@@ -548,7 +569,7 @@ export default function LandingPage() {
                 E se eu precisar de mais mesas do que o meu plano atual?
               </h3>
               <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                Você cresce no seu ritmo: a partir do plano Free (até 5 mesas, sem limite de itens), é possível adicionar mesas extras por R$ 8,00/mês por mesa (apenas 27 centavos por dia cada mesa extra!) — ou migrar para o plano PRO (até 20 mesas + mesas extras por R$ 8,00/mês, também sem limite de itens).
+                Você cresce no seu ritmo: a partir do Plano Gratuito (até 5 mesas, sem limite de itens), é possível adicionar mesas extras por R$ 8,00/mês por mesa (apenas 27 centavos por dia cada mesa extra!) — ou migrar para o Plano Pro (até 20 mesas + mesas extras por R$ 8,00/mês, também sem limite de itens).
               </p>
             </div>
           </div>
@@ -598,9 +619,9 @@ export default function LandingPage() {
 
           <div className="text-xs text-neutral-600 text-center md:text-right space-y-1">
             <div className="font-semibold text-neutral-800">
-              MAYaMenu by MAYaRANas Sistemas • 70.099.118/0001-02
+              MAYaMenu por MAYaRAnas Sistemas • 70.099.118/0001-02
             </div>
-            <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-2 gap-y-1 text-[11px] text-neutral-600">
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-2 gap-y-1 text-xs text-neutral-600">
               <a
                 href="mailto:suporte@mayamenu.com.br"
                 className="hover:text-rose-600 transition-colors underline underline-offset-2"
@@ -615,7 +636,7 @@ export default function LandingPage() {
                 comercial@mayamenu.com.br
               </a>
             </div>
-            <div className="text-[11px] text-neutral-500">
+            <div className="text-xs text-neutral-500">
               © 2026 MAYARANAS SISTEMAS INOVA SIMPLES (I.S.) • CNPJ 70.099.118/0001-02
             </div>
           </div>

@@ -24,8 +24,16 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
   const [iniciando, setIniciando] = useState(false);
   const [erroCamera, setErroCamera] = useState<string | null>(null);
   const [crachaSucesso, setCrachaSucesso] = useState<CrachaPayload | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const onCloseRef = useRef(onClose);
+  const onCrachaLidoRef = useRef(onCrachaLido);
   const leitorId = "cracha-qr-reader-container";
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    onCrachaLidoRef.current = onCrachaLido;
+  }, [onClose, onCrachaLido]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -73,8 +81,8 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
                 if (scannerRef.current) {
                   scannerRef.current.stop().catch(() => {});
                 }
-                onCrachaLido(parsed);
-                onClose();
+                onCrachaLidoRef.current(parsed);
+                onCloseRef.current();
               } else if (decodedText.length >= 16) {
                 // Token puro
                 const payload: CrachaPayload = { crachaToken: decodedText };
@@ -82,8 +90,8 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
                 if (scannerRef.current) {
                   scannerRef.current.stop().catch(() => {});
                 }
-                onCrachaLido(payload);
-                onClose();
+                onCrachaLidoRef.current(payload);
+                onCloseRef.current();
               } else {
                 setErroCamera("QR Code lido não é um crachá de colaborador válido.");
               }
@@ -107,8 +115,8 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
                   const payload = parsed?.crachaToken ? parsed : { crachaToken: decodedText };
                   setCrachaSucesso(payload);
                   scannerRef.current?.stop().catch(() => {});
-                  onCrachaLido(payload);
-                  onClose();
+                  onCrachaLidoRef.current(payload);
+                  onCloseRef.current();
                 } catch {
                   setErroCamera("Formato inválido.");
                 }
@@ -119,7 +127,10 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
             return;
           }
         } catch {
-          const msg = err instanceof Error ? err.message : "Não foi possível acessar a câmera.";
+          const msg =
+            err instanceof Error && err.message.toLowerCase().includes("permission")
+              ? "Permissão da câmera negada. Libere o acesso à câmera no navegador e tente novamente."
+              : "Não foi possível acessar a câmera deste dispositivo.";
           setErroCamera(msg);
           setIniciando(false);
         }
@@ -138,45 +149,45 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
           .catch(() => {});
       }
     };
-  }, [isOpen, onCrachaLido, onClose]);
+  }, [isOpen, tentativa]);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md p-6 bg-neutral-900 text-white rounded-3xl border border-neutral-800 shadow-2xl">
-        <DialogHeader className="flex flex-row items-center justify-between pb-3 border-b border-neutral-800">
-          <DialogTitle className="text-base font-black text-white flex items-center gap-2">
-            <QrCode className="w-5 h-5 text-rose-500" />
+      <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto p-6 bg-card text-foreground rounded-3xl border border-border shadow-2xl">
+        <DialogHeader className="flex flex-row items-center justify-between pb-3 pr-10 border-b border-border">
+          <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
+            <QrCode className="w-5 h-5 text-primary" />
             <span>Aponte o Crachá na Câmera</span>
           </DialogTitle>
         </DialogHeader>
 
         <div className="py-2 space-y-4">
-          <p className="text-xs text-neutral-400 text-center">
+          <p className="text-xs text-muted-foreground text-center">
             Aproxime o QR Code do seu crachá para login instantâneo.
           </p>
 
-          <div className="relative w-full aspect-square bg-black rounded-2xl overflow-hidden border border-neutral-800 flex items-center justify-center">
+          <div className="relative w-full aspect-square bg-neutral-950 rounded-2xl overflow-hidden border border-border flex items-center justify-center">
             <div id={leitorId} className="w-full h-full" />
 
             {iniciando && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-neutral-950/80 backdrop-blur-xs gap-3">
-                <Loader2 className="w-8 h-8 text-rose-500 animate-spin" />
-                <span className="text-xs font-semibold text-neutral-300">Iniciando câmera...</span>
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-neutral-950/85 backdrop-blur-xs gap-3">
+                <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                <span className="text-xs font-semibold text-neutral-200">Iniciando câmera...</span>
               </div>
             )}
 
             {erroCamera && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-4 bg-neutral-950/90 text-center gap-3">
-                <AlertTriangle className="w-8 h-8 text-amber-500" />
-                <p className="text-xs text-red-400">{erroCamera}</p>
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-5 bg-card/95 text-center gap-3">
+                <AlertTriangle className="w-8 h-8 text-amber-700" />
+                <p className="text-sm font-medium text-red-700 max-w-xs">{erroCamera}</p>
                 <Button
-                  size="sm"
-                  variant="outline"
+                  type="button"
                   onClick={() => {
                     setErroCamera(null);
                     setIniciando(true);
+                    setTentativa((t) => t + 1);
                   }}
-                  className="text-xs border-neutral-700 hover:bg-neutral-800 text-white"
+                  className="h-11 px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold"
                 >
                   Tentar Novamente
                 </Button>
@@ -186,9 +197,9 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
 
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             onClick={onClose}
-            className="w-full text-xs text-neutral-400 hover:text-white"
+            className="w-full h-11 rounded-xl text-xs font-bold"
           >
             Cancelar
           </Button>

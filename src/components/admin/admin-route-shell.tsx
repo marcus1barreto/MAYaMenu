@@ -100,7 +100,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
           <div className="w-10 h-10 rounded-2xl bg-rose-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-rose-600/20">
             M
           </div>
-          <div className="text-xs font-bold tracking-wider uppercase text-neutral-400">
+          <div className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
             Carregando Painel Administrativo...
           </div>
         </div>
@@ -111,9 +111,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
   // Usuário não autenticado ou cliente anônimo -> Login administrativo
   if (!user || user.isAnonymous) {
     return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4 relative overflow-hidden selection:bg-rose-600 selection:text-white">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full bg-rose-600/5 blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-10 right-10 w-80 h-80 rounded-full bg-amber-500/5 blur-[100px] pointer-events-none" />
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4 selection:bg-rose-600 selection:text-white">
         <AdminLoginForm />
       </div>
     );
@@ -264,7 +262,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
           <div className="w-10 h-10 rounded-2xl bg-rose-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-rose-600/20">
             M
           </div>
-          <div className="text-xs font-bold tracking-wider uppercase text-neutral-400">
+          <div className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
             Abrindo Operação do Salão...
           </div>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Sparkles, ArrowRight, ArrowLeft, Check, Upload, PartyPopper, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { MAYA_MEDIA_LIBRARY } from "@/lib/maya-media-library";
 import { uploadFotoPrato } from "@/lib/storage-service";
 import { salvarItemCardapio } from "@/lib/restaurante-service";
+import { notificarToast } from "@/lib/feedback-ui";
 import type { MenuItem } from "@/types";
 
 interface GuidedEmptyCardapioProps {
@@ -52,9 +53,20 @@ export function GuidedEmptyCardapio({
     setPasso(2);
   };
 
+  useEffect(() => {
+    return () => {
+      if (uploadPreview && uploadPreview.startsWith("blob:")) {
+        URL.revokeObjectURL(uploadPreview);
+      }
+    };
+  }, [uploadPreview]);
+
   const handleFotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (uploadPreview && uploadPreview.startsWith("blob:")) {
+      URL.revokeObjectURL(uploadPreview);
+    }
     setArquivoUpload(file);
     const url = URL.createObjectURL(file);
     setUploadPreview(url);
@@ -100,7 +112,7 @@ export function GuidedEmptyCardapio({
       }, 1500);
     } catch (err) {
       console.error("Erro ao criar 1º item:", err);
-      alert("Houve um problema ao salvar seu prato. Tente novamente.");
+      notificarToast("Houve um problema ao salvar seu prato. Tente novamente.", "erro");
     } finally {
       setSalvando(false);
     }
@@ -109,8 +121,8 @@ export function GuidedEmptyCardapio({
   if (sucesso) {
     return (
       <div className="bg-white border-2 border-emerald-500/40 rounded-3xl p-8 sm:p-12 text-center shadow-xl shadow-emerald-900/5 relative overflow-hidden animate-in fade-in zoom-in-95 duration-500">
-        <div className="w-20 h-20 bg-emerald-50 text-emerald-600 border-2 border-emerald-200 rounded-3xl mx-auto flex items-center justify-center mb-6 shadow-md shadow-emerald-500/10">
-          <PartyPopper className="w-10 h-10 animate-bounce" />
+        <div className="w-20 h-20 bg-emerald-50 text-emerald-700 border-2 border-emerald-200 rounded-3xl mx-auto flex items-center justify-center mb-6 shadow-md shadow-emerald-500/10">
+          <PartyPopper className="w-10 h-10" />
         </div>
         <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight">
           🎉 Parabéns! Seu 1º Prato Está no Ar!
@@ -124,9 +136,6 @@ export function GuidedEmptyCardapio({
 
   return (
     <div className="bg-white border-2 border-neutral-200/90 rounded-3xl p-6 sm:p-8 shadow-xl shadow-neutral-900/5 relative overflow-hidden text-neutral-900">
-      {/* Glow de ambientação sutil */}
-      <div className="absolute -top-24 -right-24 w-60 h-60 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-60 h-60 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* HEADER DO WIZARD */}
       <div className="text-center max-w-lg mx-auto mb-6 sm:mb-8 space-y-2">
@@ -182,21 +191,22 @@ export function GuidedEmptyCardapio({
           </div>
 
           <div className="pt-2">
-            <label className="text-xs font-bold text-neutral-700 block mb-1.5 uppercase tracking-wider">
+            <label htmlFor="guided-categoria-livre" className="text-xs font-bold text-neutral-700 block mb-1.5 uppercase tracking-wider">
               Ou digite o nome de outra categoria:
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap sm:flex-nowrap gap-2">
               <Input
+                id="guided-categoria-livre"
                 value={categoria}
                 onChange={(e) => setCategoria(e.target.value)}
                 placeholder="Ex: Pratos Executivos, Cafés Especiais..."
-                className="bg-neutral-50/60 border-2 border-neutral-200/90 text-neutral-950 placeholder:text-neutral-400 rounded-xl text-xs h-11 focus:bg-white focus:border-rose-500"
+                className="flex-1 bg-neutral-50/60 border-2 border-neutral-200/90 text-neutral-950 placeholder:text-neutral-500 rounded-xl text-base sm:text-sm min-h-11 focus:bg-white focus:border-primary"
               />
               <Button
                 type="button"
                 onClick={() => setPasso(2)}
                 disabled={!categoria.trim()}
-                className="bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs px-5 h-11 shrink-0 shadow-md shadow-rose-600/20"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs px-5 h-11 shrink-0 shadow-sm"
               >
                 Avançar
                 <ArrowRight className="w-4 h-4 ml-1.5" />
@@ -210,53 +220,57 @@ export function GuidedEmptyCardapio({
       {passo === 2 && (
         <div className="space-y-5 max-w-lg mx-auto animate-in fade-in slide-in-from-right-4 duration-300">
           <div className="text-center space-y-1">
-            <span className="text-xs font-bold text-rose-600 uppercase tracking-widest">Passo 2 de 3</span>
-            <h3 className="text-lg font-black text-neutral-950">Qual delícia será ofertada?</h3>
-            <p className="text-xs text-neutral-500">
-              Na categoria: <strong className="text-rose-600 font-bold">{categoria}</strong>
+            <span className="text-xs font-bold text-primary uppercase tracking-widest">Passo 2 de 3</span>
+            <h3 className="text-lg font-bold text-neutral-950">Qual delícia será ofertada?</h3>
+            <p className="text-xs text-muted-foreground">
+              Na categoria: <strong className="text-primary font-bold">{categoria}</strong>
             </p>
           </div>
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-neutral-700">
+              <label htmlFor="guided-nome-prato" className="text-xs font-bold uppercase tracking-wider text-neutral-700">
                 Nome do Prato *
               </label>
               <Input
+                id="guided-nome-prato"
                 value={nomePrato}
                 onChange={(e) => setNomePrato(e.target.value)}
                 placeholder="Ex: Smash Burger Duplo Bacon"
-                className="bg-neutral-50/60 border-2 border-neutral-200/90 text-neutral-950 placeholder:text-neutral-400 rounded-xl text-sm h-11 focus:bg-white focus:border-rose-500 font-semibold"
+                className="bg-neutral-50/60 border-2 border-neutral-200/90 text-neutral-950 placeholder:text-neutral-500 rounded-xl text-base sm:text-sm min-h-11 focus:bg-white focus:border-primary font-semibold"
                 autoFocus
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-neutral-700">
+              <label htmlFor="guided-descricao-prato" className="text-xs font-bold uppercase tracking-wider text-neutral-700">
                 Descrição Curta (Destaque os ingredientes)
               </label>
               <textarea
+                id="guided-descricao-prato"
                 rows={2}
                 value={descricao}
                 onChange={(e) => setDescricao(e.target.value)}
                 placeholder="Ex: 2 blends de 100g smash, queijo prato derretido, farofa de bacon e maionese defumada no pão brioche."
-                className="w-full rounded-xl bg-neutral-50/60 border-2 border-neutral-200/90 p-3 text-xs text-neutral-950 placeholder:text-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 resize-none leading-relaxed"
+                className="w-full rounded-xl bg-neutral-50/60 border-2 border-neutral-200/90 p-3 text-base sm:text-sm text-neutral-950 placeholder:text-neutral-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-none leading-relaxed"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-neutral-700">
+              <label htmlFor="guided-preco-prato" className="text-xs font-bold uppercase tracking-wider text-neutral-700">
                 Preço de Venda (R$) *
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-neutral-500">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-neutral-600">
                   R$
                 </span>
                 <Input
+                  id="guided-preco-prato"
+                  inputMode="decimal"
                   value={preco}
                   onChange={(e) => setPreco(e.target.value)}
                   placeholder="34,90"
-                  className="bg-neutral-50/60 border-2 border-neutral-200/90 text-neutral-950 placeholder:text-neutral-400 rounded-xl text-sm pl-10 h-11 font-mono font-bold focus:bg-white focus:border-rose-500"
+                  className="bg-neutral-50/60 border-2 border-neutral-200/90 text-neutral-950 placeholder:text-neutral-500 rounded-xl text-base sm:text-sm pl-10 min-h-11 font-sans tabular-nums font-bold focus:bg-white focus:border-primary"
                 />
               </div>
             </div>
@@ -298,18 +312,27 @@ export function GuidedEmptyCardapio({
 
           {/* PREVIEW DA FOTO ATUAL */}
           <div className="relative w-full h-44 rounded-2xl overflow-hidden bg-neutral-100 border-2 border-neutral-200 shadow-md">
-            <Image
-              src={fotoUrl || "/images/demo/hamburger.webp"}
-              alt="Prévia do prato"
-              fill
-              className="object-cover"
-            />
+            {(fotoUrl || "/images/demo/hamburger.webp").startsWith("blob:") ? (
+              <img
+                src={fotoUrl}
+                alt="Prévia do prato"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <Image
+                src={fotoUrl || "/images/demo/hamburger.webp"}
+                alt="Prévia do prato"
+                fill
+                sizes="(max-width: 640px) 100vw, 512px"
+                className="object-cover"
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent flex items-end justify-between p-3.5">
               <div>
                 <span className="text-xs font-black text-white block">{nomePrato}</span>
                 <span className="text-xs text-emerald-400 font-mono font-black">R$ {preco}</span>
               </div>
-              <span className="text-[10px] bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-full text-neutral-900 font-bold border border-neutral-200 shadow-sm">
+              <span className="text-xs bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-full text-neutral-900 font-bold border border-neutral-200 shadow-sm">
                 {uploadPreview ? "Foto Carregada" : "Galeria MAYa"}
               </span>
             </div>
@@ -319,7 +342,7 @@ export function GuidedEmptyCardapio({
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center justify-between">
               <span>Opções da Galeria MAYa</span>
-              <span className="text-[10px] text-rose-600 font-bold">Toque para selecionar</span>
+              <span className="text-xs text-rose-600 font-bold">Toque para selecionar</span>
             </label>
             <div className="grid grid-cols-4 gap-2">
               {MAYA_MEDIA_LIBRARY.map((foto) => {
@@ -339,7 +362,7 @@ export function GuidedEmptyCardapio({
                         : "border-neutral-200 hover:border-neutral-400 opacity-80 hover:opacity-100 shadow-xs"
                     }`}
                   >
-                    <Image src={foto.thumbnail} alt={foto.titulo} fill className="object-cover" />
+                    <Image src={foto.thumbnail} alt={foto.titulo} fill sizes="96px" className="object-cover" />
                     {selecionada && (
                       <div className="absolute inset-0 bg-rose-600/40 flex items-center justify-center">
                         <Check className="w-5 h-5 text-white stroke-[3] drop-shadow-md" />

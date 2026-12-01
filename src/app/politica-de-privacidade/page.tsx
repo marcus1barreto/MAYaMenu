@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Política de Privacidade (LGPD) | MAYaMenu",
+  title: "Política de Privacidade (LGPD)",
   description:
     "Diretrizes de Proteção de Dados e Privacidade da plataforma MAYaMenu, em estrita conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 - LGPD). Operada por MAYARANAS SISTEMAS INOVA SIMPLES (I.S.) - CNPJ 70.099.118/0001-02.",
 };
@@ -23,21 +23,21 @@ export default function PoliticaPrivacidadePage() {
   const dataAtualizacao = "11 de Novembro de 2026";
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 antialiased selection:bg-rose-600 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 text-neutral-800 antialiased selection:bg-rose-600 selection:text-white">
       {/* BARRA SUPERIOR DE NAVEGAÇÃO */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-neutral-200">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors group"
+            className="inline-flex items-center gap-2 text-xs font-bold text-neutral-600 hover:text-neutral-900 transition-colors group"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
             <span>Voltar ao Início</span>
           </Link>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
               Conformidade LGPD (Lei 13.709/18)
             </span>
           </div>
@@ -45,7 +45,7 @@ export default function PoliticaPrivacidadePage() {
       </header>
 
       {/* HERO / CABEÇALHO DO DOCUMENTO */}
-      <div className="bg-white border-b border-slate-200 py-10 sm:py-14">
+      <div className="bg-white border-b border-neutral-200 py-10 sm:py-14">
         <div className="max-w-5xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div>
@@ -53,28 +53,28 @@ export default function PoliticaPrivacidadePage() {
                 <Lock className="w-3.5 h-3.5" />
                 <span>Privacidade, Transparência & Governança de Dados</span>
               </div>
-              <h1 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tight">
+              <h1 className="text-3xl sm:text-4xl font-black text-neutral-950 tracking-tight">
                 Política de Privacidade
               </h1>
-              <p className="text-sm text-slate-600 mt-2 max-w-2xl leading-relaxed">
+              <p className="text-sm text-neutral-600 mt-2 max-w-2xl leading-relaxed">
                 Saiba como a plataforma MAYaMenu protege, trata e gerencia os dados pessoais de estabelecimentos parceiros e de consumidores finais, em estrito cumprimento à Lei Geral de Proteção de Dados (LGPD).
               </p>
-              <p className="text-xs font-semibold text-slate-500 mt-2">
+              <p className="text-xs font-semibold text-neutral-500 mt-2">
                 Última atualização: {dataAtualizacao}
               </p>
             </div>
 
             {/* BOX DO ENCARREGADO (DPO) E DADOS DA EMPRESA */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5 shrink-0 sm:max-w-xs shadow-2xs">
-              <div className="font-bold text-slate-900 flex items-center gap-1.5 mb-1 text-[11px] uppercase tracking-wider text-blue-600">
+            <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs space-y-1.5 shrink-0 sm:max-w-xs shadow-2xs">
+              <div className="font-bold flex items-center gap-1.5 mb-1 text-xs uppercase tracking-wider text-blue-700">
                 <Building className="w-3.5 h-3.5" /> Controlador & Operador
               </div>
-              <p className="font-semibold text-slate-950">
+              <p className="font-semibold text-neutral-950">
                 MAYARANAS SISTEMAS INOVA SIMPLES (I.S.)
               </p>
-              <p className="text-slate-600">CNPJ: 70.099.118/0001-02</p>
-              <p className="text-slate-600">Sede & Foro: Horizonte, Ceará, Brasil</p>
-              <p className="text-slate-600 font-medium text-[11px] pt-1 border-t border-slate-200">
+              <p className="text-neutral-600">CNPJ: 70.099.118/0001-02</p>
+              <p className="text-neutral-600">Sede & Foro: Horizonte, Ceará, Brasil</p>
+              <p className="text-neutral-600 font-medium text-xs pt-1 border-t border-neutral-200">
                 Encarregado (DPO): suporte@mayamenu.com.br
               </p>
             </div>
@@ -84,14 +84,31 @@ export default function PoliticaPrivacidadePage() {
 
       {/* CONTEÚDO PRINCIPAL COM SUMÁRIO E ARTIGOS */}
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
+        {/* SUMÁRIO MOBILE ACESSÍVEL NO TOPO */}
+        <details className="lg:hidden mb-6 rounded-2xl bg-white border border-neutral-200 shadow-2xs p-4">
+          <summary className="text-xs font-bold uppercase tracking-wider text-neutral-700 cursor-pointer select-none">
+            Sumário de Privacidade (ir para seção)
+          </summary>
+          <nav className="mt-3 pt-3 border-t border-neutral-100 flex flex-col space-y-2 text-xs font-medium text-neutral-700">
+            <a href="#lgpd1" className="hover:text-blue-700 py-0.5">1. Papéis na LGPD: Quem é Quem</a>
+            <a href="#lgpd2" className="hover:text-blue-700 py-0.5">2. Dados Pessoais Coletados</a>
+            <a href="#lgpd3" className="hover:text-blue-700 py-0.5">3. Finalidades e Bases Legais</a>
+            <a href="#lgpd4" className="hover:text-blue-700 py-0.5">4. Compartilhamento Seguro</a>
+            <a href="#lgpd5" className="hover:text-blue-700 py-0.5">5. Segurança e Armazenamento</a>
+            <a href="#lgpd6" className="hover:text-blue-700 py-0.5">6. Retenção e Descarte</a>
+            <a href="#lgpd7" className="hover:text-blue-700 py-0.5">7. Direitos dos Titulares (Art. 18)</a>
+            <a href="#lgpd8" className="hover:text-blue-700 py-0.5">8. Canal do Encarregado (DPO)</a>
+          </nav>
+        </details>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* SUMÁRIO NAVEGÁVEL */}
-          <aside className="lg:col-span-4 order-2 lg:order-1">
-            <div className="sticky top-24 p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-3">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
+          <aside className="hidden lg:block lg:col-span-4 lg:order-1">
+            <div className="sticky top-24 p-5 rounded-2xl bg-white border border-neutral-200 shadow-2xs space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Sumário de Privacidade
               </h3>
-              <nav className="flex flex-col space-y-1.5 text-xs font-medium text-slate-600">
+              <nav className="flex flex-col space-y-1.5 text-xs font-medium text-neutral-600">
                 <a href="#lgpd1" className="hover:text-blue-600 py-1 transition-colors">
                   1. Papéis na LGPD: Quem é Quem
                 </a>
@@ -118,7 +135,7 @@ export default function PoliticaPrivacidadePage() {
                 </a>
               </nav>
 
-              <div className="pt-3 border-t border-slate-200">
+              <div className="pt-3 border-t border-neutral-200">
                 <Link
                   href="/termos-de-uso"
                   className="text-xs font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1.5"

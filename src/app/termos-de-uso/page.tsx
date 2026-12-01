@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Termos de Uso | MAYaMenu",
+  title: "Termos de Uso",
   description:
     "Termos de Uso e Condições Gerais de Licenciamento da plataforma MAYaMenu (SaaS B2B). Operada por MAYARANAS SISTEMAS INOVA SIMPLES (I.S.) - CNPJ 70.099.118/0001-02.",
 };
@@ -22,21 +22,21 @@ export default function TermosDeUsoPage() {
   const dataAtualizacao = "11 de Novembro de 2026";
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 antialiased selection:bg-rose-600 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 text-neutral-800 antialiased selection:bg-rose-600 selection:text-white">
       {/* BARRA SUPERIOR DE NAVEGAÇÃO */}
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-neutral-200">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors group"
+            className="inline-flex items-center gap-2 text-xs font-bold text-neutral-600 hover:text-neutral-900 transition-colors group"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
             <span>Voltar ao Início</span>
           </Link>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
               Documento Jurídico Oficial
             </span>
           </div>
@@ -44,7 +44,7 @@ export default function TermosDeUsoPage() {
       </header>
 
       {/* HERO / CABEÇALHO DO DOCUMENTO */}
-      <div className="bg-white border-b border-slate-200 py-10 sm:py-14">
+      <div className="bg-white border-b border-neutral-200 py-10 sm:py-14">
         <div className="max-w-5xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div>
@@ -52,25 +52,25 @@ export default function TermosDeUsoPage() {
                 <FileText className="w-3.5 h-3.5" />
                 <span>Termos e Condições Gerais de Uso (SaaS B2B)</span>
               </div>
-              <h1 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tight">
+              <h1 className="text-3xl sm:text-4xl font-black text-neutral-950 tracking-tight">
                 Termos de Uso do MAYaMenu
               </h1>
-              <p className="text-sm text-slate-600 mt-2 max-w-2xl leading-relaxed">
+              <p className="text-sm text-neutral-600 mt-2 max-w-2xl leading-relaxed">
                 Este instrumento disciplina o licenciamento de software como serviço (SaaS), direitos, deveres e limites operacionais para estabelecimentos gastronômicos cadastrados na plataforma MAYaMenu.
               </p>
             </div>
 
             {/* BOX INSTITUCIONAL DA OPERADORA */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5 shrink-0 sm:max-w-xs shadow-2xs">
-              <div className="font-bold text-slate-900 flex items-center gap-1.5 mb-1 text-[11px] uppercase tracking-wider text-rose-600">
+            <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs space-y-1.5 shrink-0 sm:max-w-xs shadow-2xs">
+              <div className="font-bold flex items-center gap-1.5 mb-1 text-xs uppercase tracking-wider text-rose-600">
                 <Building className="w-3.5 h-3.5" /> Operadora do Serviço
               </div>
-              <p className="font-semibold text-slate-950">
+              <p className="font-semibold text-neutral-950">
                 MAYARANAS SISTEMAS INOVA SIMPLES (I.S.)
               </p>
-              <p className="text-slate-600">CNPJ: 70.099.118/0001-02</p>
-              <p className="text-slate-600">Sede & Foro: Horizonte, Ceará, Brasil</p>
-              <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-200">
+              <p className="text-neutral-600">CNPJ: 70.099.118/0001-02</p>
+              <p className="text-neutral-600">Sede & Foro: Horizonte, Ceará, Brasil</p>
+              <p className="text-xs text-neutral-500 pt-1 border-t border-neutral-200">
                 Última atualização: {dataAtualizacao}
               </p>
             </div>
@@ -80,14 +80,31 @@ export default function TermosDeUsoPage() {
 
       {/* CONTEÚDO PRINCIPAL COM SUMÁRIO E ARTIGOS */}
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
+        {/* SUMÁRIO MOBILE ACESSÍVEL NO TOPO */}
+        <details className="lg:hidden mb-6 rounded-2xl bg-white border border-neutral-200 shadow-2xs p-4">
+          <summary className="text-xs font-bold uppercase tracking-wider text-neutral-700 cursor-pointer select-none">
+            Sumário do Contrato (ir para cláusula)
+          </summary>
+          <nav className="mt-3 pt-3 border-t border-neutral-100 flex flex-col space-y-2 text-xs font-medium text-neutral-700">
+            <a href="#art1" className="hover:text-rose-600 py-0.5">1. Identificação e Objeto</a>
+            <a href="#art2" className="hover:text-rose-600 py-0.5">2. Elegibilidade e Cadastro B2B</a>
+            <a href="#art3" className="hover:text-rose-600 py-0.5">3. Modalidades: Plano Gratuito e Plano Pro</a>
+            <a href="#art4" className="hover:text-rose-600 py-0.5">4. Isenção Operacional do Salão</a>
+            <a href="#art5" className="hover:text-rose-600 py-0.5">5. Propriedade Intelectual</a>
+            <a href="#art6" className="hover:text-rose-600 py-0.5">6. Nível de Serviço e Garantias</a>
+            <a href="#art7" className="hover:text-rose-600 py-0.5">7. Cancelamento e Descumprimento</a>
+            <a href="#art8" className="hover:text-rose-600 py-0.5">8. Foro de Eleição e Legislação</a>
+          </nav>
+        </details>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* SUMÁRIO NAVEGÁVEL (STICKY NA LATERAL EM TELAS GRANDES) */}
-          <aside className="lg:col-span-4 order-2 lg:order-1">
-            <div className="sticky top-24 p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-3">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
+          <aside className="hidden lg:block lg:col-span-4 lg:order-1">
+            <div className="sticky top-24 p-5 rounded-2xl bg-white border border-neutral-200 shadow-2xs space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Sumário do Contrato
               </h3>
-              <nav className="flex flex-col space-y-1.5 text-xs font-medium text-slate-600">
+              <nav className="flex flex-col space-y-1.5 text-xs font-medium text-neutral-600">
                 <a href="#art1" className="hover:text-rose-600 py-1 transition-colors">
                   1. Identificação e Objeto
                 </a>
@@ -95,7 +112,7 @@ export default function TermosDeUsoPage() {
                   2. Elegibilidade e Cadastro B2B
                 </a>
                 <a href="#art3" className="hover:text-rose-600 py-1 transition-colors">
-                  3. Modalidades: Plano Free e Pro
+                  3. Modalidades: Plano Gratuito e Pro
                 </a>
                 <a href="#art4" className="hover:text-rose-600 py-1 transition-colors">
                   4. Isenção Operacional do Salão
@@ -114,7 +131,7 @@ export default function TermosDeUsoPage() {
                 </a>
               </nav>
 
-              <div className="pt-3 border-t border-slate-200">
+              <div className="pt-3 border-t border-neutral-200">
                 <Link
                   href="/politica-de-privacidade"
                   className="text-xs font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1.5"
@@ -197,7 +214,7 @@ export default function TermosDeUsoPage() {
                 <strong>3.3. Emissão de Notas Fiscais (NFS-e):</strong> Para todas as assinaturas pagas do Plano Pro, a MAYARANAS SISTEMAS emitirá a correspondente Nota Fiscal de Serviços Eletrônica (NFS-e) de licenciamento de software, nos termos da legislação tributária municipal de Horizonte/CE e nacional, enviando-a para o e-mail cadastrado pelo estabelecimento.
               </p>
               <p>
-                <strong>3.4. Manutenção de Acordos Adquiridos (Grandfathering):</strong> Em respeito à boa-fé objetiva e à segurança jurídica contratual, os estabelecimentos que aderirem a safras promocionais do Plano Pro terão os seus limites e valores vigentes rigorosamente preservados enquanto mantiverem a renovação tempestiva da assinatura, aplicando-se reajustes de novos planos exclusivamente para novas adesões.
+                <strong>3.4. Manutenção de Condições Contratadas:</strong> Em respeito à boa-fé objetiva e à segurança jurídica contratual, os estabelecimentos que aderirem a condições promocionais do Plano Pro terão os seus limites e valores vigentes preservados enquanto mantiverem a renovação tempestiva da assinatura, aplicando-se eventuais reajustes de tabela exclusivamente para novas adesões.
               </p>
             </section>
 

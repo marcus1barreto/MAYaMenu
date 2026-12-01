@@ -19,9 +19,10 @@ import {
   CheckCircle2,
   RefreshCw,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -349,37 +350,37 @@ export function SuperadminPatrocinadoresTab({
       {/* CARDS DE RESUMO DE PRIVACIDADE E SEGURANÇA */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs space-y-1.5">
-          <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            Isolamento de Tenants
+          <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            Isolamento entre Marcas
           </span>
-          <p className="text-sm sm:text-xs text-foreground font-semibold">
+          <p className="text-sm text-foreground font-semibold">
             Privacidade Estrita Entre Marcas
           </p>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Cada patrocinador só visualiza seus próprios lotes e o sell-out dos seus próprios itens cadastrados.
+            Cada patrocinador só visualiza seus próprios lotes e as vendas dos seus próprios itens cadastrados.
           </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs space-y-1.5">
-          <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
-            <Tag className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-            Uso Único &amp; Burn-After-Reading
+          <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Tag className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+            Uso Único e Seguro
           </span>
-          <p className="text-sm sm:text-xs text-foreground font-semibold">
-            Trava Atômica de Cotas
+          <p className="text-sm text-foreground font-semibold">
+            Controle Seguro de Cotas
           </p>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Vouchers e licenças atrelam-se irreversivelmente ao restaurante ativado, impedindo clonagem ou reutilização.
+            Vouchers e licenças ficam vinculados definitivamente ao restaurante ativado, impedindo duplicidade ou reutilização.
           </p>
         </div>
 
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs space-y-1.5">
-          <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
+          <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-rose-600 shrink-0" />
             Proteção do Dono do Bar
           </span>
-          <p className="text-sm sm:text-xs text-foreground font-semibold">
+          <p className="text-sm text-foreground font-semibold">
             Sigilo de Receita Global
           </p>
           <p className="text-xs text-muted-foreground leading-relaxed">
@@ -441,7 +442,7 @@ export function SuperadminPatrocinadoresTab({
                       {pat.ativo ? "Ativo" : "Suspenso"}
                     </Badge>
                     {!chaveValida && (
-                      <Badge className="bg-amber-50 text-amber-800 border-amber-300 text-[10px] font-bold uppercase shrink-0">
+                      <Badge className="bg-amber-50 text-amber-800 border-amber-300 text-xs font-bold uppercase shrink-0">
                         Chave Legada
                       </Badge>
                     )}
@@ -508,16 +509,16 @@ export function SuperadminPatrocinadoresTab({
 
                 {/* RODAPÉ DO CARD COM AÇÕES */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
-                  <Link href={linkPortal} target="_blank">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-3 rounded-xl text-xs font-bold bg-background hover:bg-muted text-foreground flex items-center gap-1.5 shadow-xs"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 text-rose-600" />
-                      <span>Abrir Portal B2B</span>
-                    </Button>
+                  <Link
+                    href={linkPortal}
+                    target="_blank"
+                    className={cn(
+                      buttonVariants({ variant: "outline", size: "sm" }),
+                      "min-h-10 sm:min-h-8 px-3 rounded-xl text-xs font-bold bg-background hover:bg-muted text-foreground inline-flex items-center gap-1.5 shadow-xs"
+                    )}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-rose-600" />
+                    <span>Abrir Portal B2B</span>
                   </Link>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -528,10 +529,10 @@ export function SuperadminPatrocinadoresTab({
                           variant={chaveValida ? "outline" : "default"}
                           size="sm"
                           disabled={reemitindoId === pat.id}
-                          className={`h-8 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
+                          className={`min-h-11 sm:min-h-9 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
                             chaveValida
                               ? "border-border bg-background hover:bg-muted text-foreground"
-                              : "bg-amber-600 hover:bg-amber-500 text-white shadow-xs"
+                              : "bg-amber-400 hover:bg-amber-500 text-neutral-950 shadow-xs"
                           }`}
                         >
                           <RefreshCw
@@ -638,120 +639,135 @@ export function SuperadminPatrocinadoresTab({
                   Nome Fantasia (Marca) *
                 </label>
                 <Input
+                  id="patrocinador-nome-fantasia"
                   value={nomeFantasia}
                   onChange={(e) => setNomeFantasia(e.target.value)}
                   placeholder="Ex: Cervejaria BierHaus"
                   required
-                  className="bg-background border-border text-foreground rounded-xl h-10 text-xs"
+                  className="bg-background border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="patrocinador-cnpj" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   CNPJ *
                 </label>
                 <Input
+                  id="patrocinador-cnpj"
+                  inputMode="numeric"
                   value={cnpj}
                   onChange={(e) => setCnpj(e.target.value)}
                   placeholder="00.000.000/0001-00"
                   required
-                  className="bg-background border-border text-foreground rounded-xl h-10 text-xs font-mono"
+                  className="bg-background border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm font-mono tabular-nums"
                 />
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <label htmlFor="patrocinador-razao-social" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Razão Social
               </label>
               <Input
+                id="patrocinador-razao-social"
                 value={razaoSocial}
                 onChange={(e) => setRazaoSocial(e.target.value)}
                 placeholder="Ex: BierHaus Indústria e Comércio de Bebidas S.A."
-                className="bg-background border-border text-foreground rounded-xl h-10 text-xs"
+                className="bg-background border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="patrocinador-contato-nome" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Nome do Responsável de Trade
                 </label>
                 <Input
+                  id="patrocinador-contato-nome"
                   value={contatoNome}
                   onChange={(e) => setContatoNome(e.target.value)}
                   placeholder="Ex: Roberto Silveira"
-                  className="bg-background border-border text-foreground rounded-xl h-10 text-xs"
+                  className="bg-background border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="patrocinador-contato-cargo" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Cargo
                 </label>
                 <Input
+                  id="patrocinador-contato-cargo"
                   value={contatoCargo}
                   onChange={(e) => setContatoCargo(e.target.value)}
                   placeholder="Ex: Gerente Nacional de Canais"
-                  className="bg-background border-border text-foreground rounded-xl h-10 text-xs"
+                  className="bg-background border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="patrocinador-contato-email" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   E-mail do Responsável *
                 </label>
                 <Input
+                  id="patrocinador-contato-email"
                   type="email"
+                  inputMode="email"
                   value={contatoEmail}
                   onChange={(e) => setContatoEmail(e.target.value)}
                   placeholder="roberto@bierhaus.com.br"
                   required
-                  className="bg-background border-border text-foreground rounded-xl h-10 text-xs"
+                  className="bg-background border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="patrocinador-contato-tel" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Telefone Comercial
                 </label>
                 <Input
+                  id="patrocinador-contato-tel"
+                  type="tel"
+                  inputMode="tel"
                   value={contatoTelefone}
                   onChange={(e) => setContatoTelefone(e.target.value)}
                   placeholder="(11) 98765-4321"
-                  className="bg-background border-border text-foreground rounded-xl h-10 text-xs"
+                  className="bg-background border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="patrocinador-cotas" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Cotas de Licenças Contratadas
                 </label>
                 <Input
+                  id="patrocinador-cotas"
                   type="number"
+                  inputMode="numeric"
                   min="1"
                   max="1000"
                   value={totalCotas}
                   onChange={(e) => setTotalCotas(e.target.value)}
-                  className="bg-background border-border text-foreground rounded-xl h-10 text-xs font-bold"
+                  className="bg-background border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm font-bold tabular-nums"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                <label htmlFor="patrocinador-validade" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Validade do Contrato (meses)
                 </label>
                 <Input
+                  id="patrocinador-validade"
                   type="number"
+                  inputMode="numeric"
                   min="1"
                   max="36"
                   value={validadeMeses}
                   onChange={(e) => setValidadeMeses(e.target.value)}
-                  className="bg-background border-border text-foreground rounded-xl h-10 text-xs font-bold"
+                  className="bg-background border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm font-bold tabular-nums"
                 />
               </div>
             </div>
@@ -761,14 +777,14 @@ export function SuperadminPatrocinadoresTab({
                 type="button"
                 variant="ghost"
                 onClick={() => setModalNovoAberto(false)}
-                className="text-xs text-muted-foreground hover:text-foreground rounded-xl"
+                className="min-h-11 sm:min-h-10 text-xs text-muted-foreground hover:text-foreground rounded-xl"
               >
                 Cancelar
               </Button>
               <Button
                 type="submit"
                 disabled={salvando}
-                className="bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs h-10 px-5 shadow-md shadow-rose-600/20"
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs min-h-11 sm:min-h-10 px-5 shadow-sm"
               >
                 {salvando ? "Emitindo Contrato..." : "Cadastrar & Gerar Chave B2B"}
               </Button>
@@ -799,7 +815,7 @@ export function SuperadminPatrocinadoresTab({
 
             <div className="space-y-3 bg-muted/40 p-4 rounded-2xl border border-border text-xs">
               <div>
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">
                   Chave de Acesso B2B (Token de Contrato)
                 </span>
                 <div className="flex items-center justify-between gap-2 mt-1 bg-background p-2 rounded-xl border border-border">
@@ -825,7 +841,7 @@ export function SuperadminPatrocinadoresTab({
               </div>
 
               <div>
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">
                   Voucher da Campanha Inicial
                 </span>
                 <div className="flex items-center justify-between mt-1 bg-background p-2 rounded-xl border border-border">
@@ -851,10 +867,10 @@ export function SuperadminPatrocinadoresTab({
               </div>
 
               <div>
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">
                   Link de Acesso Direto ao Portal
                 </span>
-                <p className="font-mono text-[10px] text-muted-foreground truncate mt-1">
+                <p className="font-mono text-xs text-muted-foreground truncate mt-1">
                   mayamenu.com.br/parceiros
                 </p>
               </div>
@@ -892,7 +908,7 @@ export function SuperadminPatrocinadoresTab({
             </DialogHeader>
 
             <div className="space-y-2 bg-muted/40 p-4 rounded-2xl border border-border text-xs">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+              <span className="text-xs uppercase font-bold text-muted-foreground block">
                 Nova Chave de Acesso B2B (Token de Contrato)
               </span>
               <div className="flex items-center justify-between gap-2 bg-background p-2.5 rounded-xl border border-border">
@@ -918,15 +934,16 @@ export function SuperadminPatrocinadoresTab({
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2">
-              <Link href="/parceiros" target="_blank" className="flex-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full h-10 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 text-rose-600" />
-                  Abrir Portal B2B
-                </Button>
+              <Link
+                href="/parceiros"
+                target="_blank"
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "flex-1 min-h-10 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                )}
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-rose-600" />
+                Abrir Portal B2B
               </Link>
               <Button
                 type="button"
@@ -949,7 +966,7 @@ export function SuperadminPatrocinadoresTab({
               <span>Vincular Restaurante ao Patrocínio</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Atrele um estabelecimento cadastrado no MAYaMenu (como o <strong>BiGula</strong>) ao lote de cotas de um patrocinador. Ele receberá o Plano PRO (+6 meses) e os itens do catálogo master.
+              Atrele um estabelecimento cadastrado no MAYaMenu ao lote de cotas de um patrocinador. Ele receberá o Plano PRO (+6 meses) e os itens do catálogo master.
             </DialogDescription>
           </DialogHeader>
 

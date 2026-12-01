@@ -29,6 +29,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { buildTicketPayload, encodeTicket } from "@/lib/ticket";
 import { calcularTotais, somarPedidosAtivos, TAXA_SERVICO_PADRAO } from "@/lib/calculo-conta";
 import { gerarPayloadPix } from "@/lib/pix";
+import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
 import type { PixConfig } from "@/types";
 
 interface MinhaComandaModalProps {
@@ -208,12 +209,14 @@ export function MinhaComandaModal({
   // Solicitar pagamento da mesa completa
   const handlePagarMesaCompleta = async () => {
     if (pedindoMesaToda || mesaTodaPedidaSucesso) return;
-    const confirmou = window.confirm(
-      `Deseja solicitar o fechamento da MESA COMPLETA (${mesaNumero}) no valor de ${totalGeralMesaComTaxa.toLocaleString(
+    const confirmou = await confirmarAcao({
+      titulo: `Fechar mesa completa (${mesaNumero})`,
+      descricao: `Deseja solicitar o fechamento da mesa completa (${mesaNumero}) no valor de ${totalGeralMesaComTaxa.toLocaleString(
         "pt-BR",
         { style: "currency", currency: "BRL" }
-      )}?`
-    );
+      )}?`,
+      textoConfirmar: "Solicitar fechamento",
+    });
     if (!confirmou) return;
 
     setPedindoMesaToda(true);
@@ -238,7 +241,7 @@ export function MinhaComandaModal({
       setMesaTodaPedidaSucesso(true);
     } catch (e) {
       console.warn("Falha ao solicitar fechamento da mesa completa:", e);
-      window.alert("Não foi possível enviar a solicitação de fechamento da mesa. Verifique a conexão e tente novamente.");
+      notificarToast("Não foi possível enviar a solicitação de fechamento da mesa. Verifique a conexão e tente novamente.", "erro");
     } finally {
       setPedindoMesaToda(false);
     }
@@ -248,29 +251,29 @@ export function MinhaComandaModal({
     switch (status) {
       case "a_fazer":
         return (
-          <Badge className="bg-amber-500/15 text-amber-600 border border-amber-500/30 text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-            <Clock className="w-3 h-3 animate-spin" />
+          <Badge className="bg-amber-50 text-amber-900 border border-amber-300 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+            <Clock className="w-3 h-3" />
             Na Cozinha
           </Badge>
         );
       case "pronto":
         return (
-          <Badge className="bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-            <ChefHat className="w-3 h-3 animate-bounce" />
-            {ehAutoatendimento ? "Pronto p/ Retirar" : "Pronto p/ Servir"}
+          <Badge className="bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+            <ChefHat className="w-3 h-3" />
+            {ehAutoatendimento ? "Pronto para retirar" : "Pronto para servir"}
           </Badge>
         );
       case "entregue":
         return (
-          <Badge className="bg-neutral-100 text-neutral-600 border border-neutral-200 text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+          <Badge className="bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+            <CheckCircle2 className="w-3 h-3 text-emerald-700" />
             {ehAutoatendimento ? "Retirado" : "Entregue na Mesa"}
           </Badge>
         );
       case "cancelado":
       case "estornado":
         return (
-          <Badge className="bg-red-500/15 text-red-600 border border-red-500/30 text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+          <Badge className="bg-red-50 text-red-800 border border-red-300 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
             <AlertCircle className="w-3 h-3" />
             {status === "cancelado" ? "Cancelado" : "Estornado"}
           </Badge>
@@ -284,17 +287,18 @@ export function MinhaComandaModal({
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-md p-0 flex flex-col h-full bg-background text-foreground border-l border-border shadow-2xl"
+        className="data-[side=right]:w-full data-[side=right]:sm:max-w-md p-0 flex flex-col h-full bg-background text-foreground border-l border-border shadow-2xl"
       >
         {/* CABEÇALHO DO EXTRATO DA CONTA (M3 TITLE & HEADLINE) */}
         <SheetHeader className="p-5 border-b border-border bg-card">
-          <div className="flex items-center justify-between gap-3 pr-8">
+          <div className="flex items-center justify-between gap-3 pr-10">
             <div className="flex items-center gap-3 min-w-0">
               {abaPagamento === "pix" ? (
                 <button
                   type="button"
                   onClick={() => setAbaPagamento("extrato")}
-                  className="p-2 rounded-xl bg-muted hover:bg-muted/80 text-foreground transition-all shrink-0"
+                  aria-label="Voltar ao extrato"
+                  className="size-11 rounded-xl bg-muted hover:bg-muted/80 text-foreground flex items-center justify-center transition-all shrink-0"
                   title="Voltar ao Extrato"
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -305,10 +309,10 @@ export function MinhaComandaModal({
                 </div>
               )}
               <div className="min-w-0">
-                <SheetTitle className="text-lg font-black text-foreground flex items-center gap-2 truncate">
-                  {abaPagamento === "pix" ? "Pagamento via Pix" : "Comanda da Mesa"}
-                  <Badge variant="outline" className={`text-xs font-bold font-mono px-2 py-0.5 rounded-full ${
-                    abaPagamento === "pix" ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30" : ""
+                <SheetTitle className="text-lg font-bold text-foreground flex flex-wrap items-center gap-2">
+                  <span>{abaPagamento === "pix" ? "Pagamento via Pix" : "Comanda da Mesa"}</span>
+                  <Badge variant="outline" className={`text-xs font-bold tabular-nums px-2 py-0.5 rounded-full ${
+                    abaPagamento === "pix" ? "bg-emerald-50 text-emerald-800 border-emerald-300" : ""
                   }`}>
                     Mesa {mesaNumero}
                   </Badge>
@@ -328,23 +332,23 @@ export function MinhaComandaModal({
           <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-muted/20 flex flex-col items-center text-center">
             {/* CARD DE VALOR */}
             <div className="w-full p-4 rounded-2xl bg-card border border-border shadow-xs text-center space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Total da sua parte a pagar
               </span>
-              <div className="text-2xl sm:text-3xl font-black text-foreground font-mono">
+              <div className="text-2xl sm:text-3xl font-bold text-foreground tabular-nums">
                 {totalClienteComTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
               </div>
               {taxaCliente > 0 && (
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   (Inclui {percentualTaxa}% de taxa sugerida)
                 </p>
               )}
             </div>
 
             {/* CONTAINER DO QR CODE PIX */}
-            <div className="p-4 bg-white rounded-3xl border-2 border-border shadow-md flex flex-col items-center space-y-3 max-w-[260px] w-full">
-              <p className="text-[11px] font-black text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
-                <QrCode className="w-3.5 h-3.5 text-emerald-600" />
+            <div className="p-4 bg-white rounded-3xl border-2 border-border shadow-md flex flex-col items-center space-y-3 max-w-[280px] w-full">
+              <p className="text-xs font-bold text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
+                <QrCode className="w-3.5 h-3.5 text-emerald-700" />
                 Escaneie no app do banco
               </p>
               <div className="p-2 bg-white rounded-2xl border border-neutral-200">
@@ -356,16 +360,16 @@ export function MinhaComandaModal({
                     includeMargin={true}
                   />
                 ) : (
-                  <div className="w-[190px] h-[190px] flex items-center justify-center text-neutral-400 text-xs">
+                  <div className="w-[190px] h-[190px] flex items-center justify-center text-muted-foreground text-xs">
                     Gerando QR Pix...
                   </div>
                 )}
               </div>
-              <div className="space-y-0.5 text-center">
-                <span className="text-[10px] font-bold text-neutral-700 block truncate max-w-[220px]">
+              <div className="space-y-0.5 text-center w-full">
+                <span className="text-xs font-bold text-neutral-800 block break-words">
                   {pixConfig?.beneficiario || restauranteNome || "MAYaMenu"}
                 </span>
-                <span className="text-[9px] font-mono text-neutral-400 block truncate max-w-[220px]">
+                <span className="text-xs font-mono text-muted-foreground block break-all">
                   Chave: {pixConfig?.chave}
                 </span>
               </div>
@@ -375,15 +379,15 @@ export function MinhaComandaModal({
             <Button
               type="button"
               onClick={handleCopiarPix}
-              className={`w-full max-w-sm h-12 rounded-xl text-xs uppercase tracking-wider font-black transition-all shadow-sm flex items-center justify-center gap-2 ${
+              className={`w-full max-w-sm h-12 rounded-xl text-xs uppercase tracking-wider font-bold transition-all shadow-sm flex items-center justify-center gap-2 ${
                 copiadoPix
-                  ? "bg-emerald-600 text-white"
+                  ? "bg-emerald-700 text-white"
                   : "bg-neutral-900 text-white hover:bg-neutral-800 active:scale-95"
               }`}
             >
               {copiadoPix ? (
                 <>
-                  <Check className="w-4 h-4 text-emerald-200" />
+                  <Check className="w-4 h-4 text-emerald-100" />
                   <span>Código Pix Copiado!</span>
                 </>
               ) : (
@@ -395,16 +399,12 @@ export function MinhaComandaModal({
             </Button>
 
             {/* BOTÃO AVISAR QUE JÁ REALIZOU O PIX */}
-            <div className="w-full max-w-sm pt-1 space-y-2 pb-safe">
+            <div className="w-full max-w-sm pt-1 space-y-2 pb-safe-bottom">
               <Button
                 type="button"
                 onClick={() => onPedirConta?.("pix", payloadPix)}
                 disabled={pedindoConta || contaPedidaSucesso}
-                className={`w-full h-12 rounded-xl text-xs uppercase tracking-wider font-black transition-all shadow-sm flex items-center justify-center gap-2 ${
-                  contaPedidaSucesso
-                    ? "bg-emerald-600 text-white"
-                    : "bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95"
-                }`}
+                className="w-full h-12 rounded-xl text-xs uppercase tracking-wider font-bold transition-all shadow-sm flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white active:scale-95"
               >
                 {contaPedidaSucesso ? (
                   <>
@@ -427,16 +427,18 @@ export function MinhaComandaModal({
               <button
                 type="button"
                 onClick={() => setAbaPagamento("extrato")}
-                className="text-xs text-muted-foreground hover:text-foreground font-medium py-1 transition-colors flex items-center justify-center gap-1 mx-auto"
+                className="min-h-11 px-3 text-xs text-muted-foreground hover:text-foreground font-semibold transition-colors flex items-center justify-center gap-1.5 mx-auto"
               >
                 <CreditCard className="w-3.5 h-3.5" />
-                Prefiro pagar ao garçom no cartão/dinheiro
+                 {ehAutoatendimento
+                   ? "Prefiro pagar no balcão/caixa"
+                   : "Prefiro pagar ao garçom no cartão ou dinheiro"}
               </button>
             </div>
           </div>
         ) : (
           <>
-            {/* LISTAGEM DE PEDIDOS / RODADAS (M3 BODY & TITLES) */}
+            {/* LISTAGEM DE PEDIDOS / RODADAS + QR CONTINGÊNCIA ROLÁVEL */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-muted/20">
           {carregando ? (
             <div className="p-12 text-center text-xs text-muted-foreground space-y-2">
@@ -445,7 +447,7 @@ export function MinhaComandaModal({
             </div>
           ) : pedidos.length === 0 ? (
             <div className="p-10 text-center rounded-2xl space-y-3 border-2 border-dashed border-border bg-card text-muted-foreground">
-              <Utensils className="w-10 h-10 mx-auto text-muted-foreground/60" />
+              <Utensils className="w-10 h-10 mx-auto text-muted-foreground" />
               <h4 className="text-sm font-bold text-foreground">
                 Nenhum pedido lançado nesta comanda
               </h4>
@@ -460,15 +462,15 @@ export function MinhaComandaModal({
                   key={pedido.id || idx}
                   className="p-4 rounded-2xl space-y-3 bg-card border border-border shadow-xs"
                 >
-                  <div className="flex items-center justify-between border-b border-border pb-2.5">
-                    <span className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 tabular-nums">
                       <Sparkles className="w-3.5 h-3.5 text-primary" />
                       Rodada #{idx + 1}
                     </span>
                     {getStatusBadge(pedido.status)}
                   </div>
 
-                  {/* ITENS DA RODADA (M3 TYPE: Body 14px com peso legível) */}
+                  {/* ITENS DA RODADA */}
                   <div className="space-y-2 pt-0.5">
                     {pedido.itens.map((it, itemIdx) => (
                       <div key={itemIdx} className="flex items-start justify-between text-sm">
@@ -487,7 +489,7 @@ export function MinhaComandaModal({
                             </p>
                           )}
                         </div>
-                        <span className="font-mono font-bold text-sm text-foreground shrink-0">
+                        <span className="font-bold text-sm text-foreground shrink-0 tabular-nums">
                           {((it.precoFinal || 0) * it.quantidade).toLocaleString("pt-BR", {
                             style: "currency",
                             currency: "BRL",
@@ -499,7 +501,7 @@ export function MinhaComandaModal({
 
                   <div className="pt-2.5 border-t border-border flex justify-between items-center text-xs">
                     <span className="text-muted-foreground font-semibold">Subtotal da rodada</span>
-                    <span className="font-mono font-bold text-foreground text-sm">
+                    <span className="font-bold text-foreground text-sm tabular-nums">
                       {pedido.subtotal.toLocaleString("pt-BR", {
                         style: "currency",
                         currency: "BRL",
@@ -510,71 +512,29 @@ export function MinhaComandaModal({
               ))}
             </div>
           )}
-        </div>
 
-        {/* RODAPÉ DO EXTRATO (M3 DISPLAY & ACTION BUTTONS) */}
-        <div className="p-4 sm:p-5 border-t border-border bg-card space-y-3.5 shadow-lg">
-          {/* PAINEL CONSOLIDADO DE TOTAIS */}
-          <div className="space-y-2 p-3.5 rounded-2xl bg-muted/40 border border-border">
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-primary" />
-                Minha Comanda:
-              </span>
-              <span className="text-base font-black font-mono text-foreground">
-                {totalCliente.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-              </span>
-            </div>
-
-            {taxaCliente > 0 && (
-              <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-                <span>Taxa de serviço ({percentualTaxa}%)</span>
-                <span className="font-mono font-bold text-foreground">
-                  {taxaCliente.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-                </span>
-              </div>
-            )}
-
-            {taxaCliente > 0 && (
-              <div className="flex items-center justify-between text-xs font-black text-primary border-t border-border pt-1.5">
-                <span className="uppercase tracking-wider">Minha parte c/ taxa</span>
-                <span className="font-mono text-sm">
-                  {totalClienteComTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-                </span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between pt-2 border-t border-border">
-              <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-neutral-600" />
-                Total da Mesa:
-              </span>
-              <span className="text-base sm:text-lg font-black text-foreground font-mono">
-                {totalGeralMesaComTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-              </span>
-            </div>
-          </div>
-
-          {/* PROTOCOLO MAYA SYNC-QR (Comanda-Espelho Dinâmica Descentralizada) */}
+          {/* PROTOCOLO MAYA SYNC-QR (dentro da área rolável para nunca empurrar os botões de pagamento para fora da tela) */}
           <div className="pt-1">
             <button
               type="button"
               onClick={() => setMostrarSyncQr((prev) => !prev)}
-              className="w-full py-2 px-3 rounded-xl border border-border bg-muted/30 hover:bg-muted text-xs font-bold text-foreground flex items-center justify-between transition-all"
+              className="w-full min-h-11 py-2 px-3.5 rounded-xl border border-border bg-card hover:bg-muted text-xs font-bold text-foreground flex items-center justify-between gap-2 transition-all"
             >
-              <div className="flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-primary" />
-                <span>Comanda-Espelho QR (Contingência)</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <QrCode className="w-4 h-4 text-primary shrink-0" />
+                <span className="truncate">Código QR da Comanda (sem internet)</span>
               </div>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground shrink-0">
                 {mostrarSyncQr ? "Ocultar" : "Mostrar QR"}
               </span>
             </button>
 
             {mostrarSyncQr && (
-              <div className="mt-2.5 p-4 bg-white rounded-2xl border border-border shadow-md flex flex-col items-center text-center space-y-2">
+              <div className="mt-2.5 p-4 bg-white rounded-2xl border border-border shadow-sm flex flex-col items-center text-center space-y-2">
                 <p className="text-xs font-bold text-neutral-800">
-                  Apresente este código ao garçom para fechamento offline
+                  {ehAutoatendimento
+                    ? "Apresente este código no balcão/caixa para fechamento sem internet"
+                    : "Apresente este código ao garçom para fechamento sem internet"}
                 </p>
                 <div className="p-2 border-2 border-dashed border-neutral-300 rounded-xl bg-white">
                   <QRCodeSVG
@@ -603,25 +563,69 @@ export function MinhaComandaModal({
                     includeMargin={true}
                   />
                 </div>
-                <div className="text-xs text-neutral-500 font-mono">
+                <div className="text-xs text-muted-foreground font-semibold tabular-nums">
                   Total {totalCliente.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                 </div>
               </div>
             )}
           </div>
+        </div>
 
-          {/* BOTÕES DE AÇÃO: M3 CALL TO ACTION (ALTURA MÍNIMA 44px P/ TOQUE MÓVEL) */}
-          <div className="flex flex-col w-full gap-2 pt-1 pb-safe">
+        {/* RODAPÉ DO EXTRATO (COMPACTO + SAFE AREA) */}
+        <div className="p-4 sm:p-5 border-t border-border bg-card space-y-3 shadow-lg">
+          {/* PAINEL CONSOLIDADO DE TOTAIS */}
+          <div className="space-y-1.5 p-3.5 rounded-2xl bg-muted/40 border border-border">
+            <div className="flex items-center justify-between">
+              <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-primary" />
+                Minha Comanda:
+              </span>
+              <span className="text-base font-bold text-foreground tabular-nums">
+                {totalCliente.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+              </span>
+            </div>
+
+            {taxaCliente > 0 && (
+              <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                <span>Taxa de serviço ({percentualTaxa}%)</span>
+                <span className="font-bold text-foreground tabular-nums">
+                  {taxaCliente.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                </span>
+              </div>
+            )}
+
+            {taxaCliente > 0 && (
+              <div className="flex items-center justify-between text-xs font-bold text-primary border-t border-border pt-1.5">
+                <span className="uppercase tracking-wider">Minha parte com taxa</span>
+                <span className="text-sm tabular-nums">
+                  {totalClienteComTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between pt-2 border-t border-border">
+              <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-neutral-600" />
+                Total da Mesa:
+              </span>
+              <span className="text-base sm:text-lg font-bold text-foreground tabular-nums">
+                {totalGeralMesaComTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+              </span>
+            </div>
+          </div>
+
+          {/* BOTÕES DE AÇÃO: ALTURA MÍNIMA 44px P/ TOQUE MÓVEL */}
+          <div className="flex flex-col w-full gap-2 pt-1 pb-safe-bottom">
             {temPix && totalCliente > 0 ? (
               <>
                 {/* BOTÃO 1: PAGAR VIA PIX INSTANTÂNEO */}
                 <Button
                   type="button"
                   onClick={() => setAbaPagamento("pix")}
-                  className="w-full h-12 rounded-xl text-xs uppercase tracking-wider font-black transition-all shadow-sm flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95"
+                  className="w-full h-12 rounded-xl text-xs uppercase tracking-wider font-bold transition-all shadow-sm flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white active:scale-95"
                 >
-                  <Zap className="w-4 h-4 fill-white" />
-                  <span>Pagar com Pix Instantâneo ({totalClienteComTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})</span>
+                  <Zap className="w-4 h-4 fill-white shrink-0" />
+                  <span className="truncate tabular-nums">Pagar com Pix ({totalClienteComTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})</span>
                 </Button>
 
                 <div className="flex flex-col sm:flex-row w-full gap-2">
@@ -639,18 +643,18 @@ export function MinhaComandaModal({
                   >
                     {contaPedidaSucesso ? (
                       <>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span>Garçom Solicitado</span>
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700" />
+                        <span>{ehAutoatendimento ? "Fechamento Solicitado" : "Garçom Solicitado"}</span>
                       </>
                     ) : pedindoConta ? (
                       <>
                         <Clock className="w-4 h-4 animate-spin text-primary" />
-                        <span>Chamando...</span>
+                        <span>{ehAutoatendimento ? "Solicitando..." : "Chamando..."}</span>
                       </>
                     ) : (
                       <>
                         <CreditCard className="w-4 h-4 text-muted-foreground" />
-                        <span>Pagar c/ Garçom</span>
+                        <span>{ehAutoatendimento ? "Pagar no Balcão" : "Pagar com Garçom"}</span>
                       </>
                     )}
                   </Button>
@@ -669,7 +673,7 @@ export function MinhaComandaModal({
                   >
                     {mesaTodaPedidaSucesso ? (
                       <>
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700" />
                         <span>Mesa Solicitada</span>
                       </>
                     ) : pedindoMesaToda ? (
@@ -693,26 +697,26 @@ export function MinhaComandaModal({
                   type="button"
                   onClick={() => onPedirConta?.("cartao_garcom")}
                   disabled={pedindoConta || contaPedidaSucesso || totalCliente === 0}
-                  className={`w-full sm:flex-1 h-12 rounded-xl text-xs uppercase tracking-wider font-black transition-all shadow-sm flex items-center justify-center gap-1.5 ${
+                  className={`w-full sm:flex-1 h-12 rounded-xl text-xs uppercase tracking-wider font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 ${
                     contaPedidaSucesso
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-emerald-700 text-white"
                       : "bg-primary hover:bg-primary/90 text-primary-foreground active:scale-95"
                   }`}
                 >
                   {contaPedidaSucesso ? (
                     <>
                       <CheckCircle2 className="w-4 h-4 text-white" />
-                      <span>Parte Solicitada</span>
+                      <span>{ehAutoatendimento ? "Fechamento Solicitado" : "Parte Solicitada"}</span>
                     </>
                   ) : pedindoConta ? (
                     <>
                       <Clock className="w-4 h-4 animate-spin" />
-                      <span>Pedindo...</span>
+                      <span>Solicitando...</span>
                     </>
                   ) : (
                     <>
                       <Receipt className="w-4 h-4" />
-                      <span>Pagar Minha Parte</span>
+                      <span>{ehAutoatendimento ? "Pagar no Balcão" : "Pagar Minha Parte"}</span>
                     </>
                   )}
                 </Button>

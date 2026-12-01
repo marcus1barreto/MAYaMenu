@@ -14,9 +14,12 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+import { confirmarAcao } from "@/lib/feedback-ui";
+import { traduzirErroUsuario } from "@/lib/formatadores";
 import {
   Activity,
   AlertTriangle,
@@ -111,7 +114,7 @@ export function SuperadminDiagnostico() {
       setTotalLedger(ledgerCountSnap.data().count);
       setMesas(resultado);
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Erro ao diagnosticar banco.");
+      setErro(traduzirErroUsuario(e, "Erro ao diagnosticar banco."));
     } finally {
       setCarregando(false);
     }
@@ -122,6 +125,15 @@ export function SuperadminDiagnostico() {
     if (!idLimpo || !mesas) return;
     const travadas = mesas.filter((m) => m.inconsistente);
     if (travadas.length === 0) return;
+
+    const ok = await confirmarAcao({
+      titulo: `Destravar ${travadas.length} mesa(s)?`,
+      descricao:
+        "As mesas marcadas como ocupadas sem nenhuma comanda aberta voltarão imediatamente para o status livre.",
+      textoConfirmar: "Destravar mesas",
+      destrutivo: true,
+    });
+    if (!ok) return;
 
     setCorrigindo(true);
     try {
@@ -138,7 +150,7 @@ export function SuperadminDiagnostico() {
       }
       await diagnosticar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : "Erro ao corrigir mesas.");
+      setErro(traduzirErroUsuario(e, "Erro ao corrigir mesas."));
     } finally {
       setCorrigindo(false);
     }
@@ -172,7 +184,7 @@ export function SuperadminDiagnostico() {
         <Input
           value={restauranteId}
           onChange={(e) => setRestauranteId(e.target.value)}
-          placeholder="Cole o restauranteId (ex: 6psLTpboW6ZqhPkErGsn3beDPB62)"
+          placeholder="Cole o ID do estabelecimento (restauranteId)"
           className="h-10 sm:h-9 text-base sm:text-sm font-mono"
         />
         <Button
@@ -186,7 +198,7 @@ export function SuperadminDiagnostico() {
       </form>
 
       {erro && (
-        <p className="text-xs text-red-600 dark:text-red-400 font-medium">{erro}</p>
+        <p className="text-xs text-red-600 font-medium">{erro}</p>
       )}
 
       {mesas && (
@@ -194,7 +206,7 @@ export function SuperadminDiagnostico() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
               {mesas.length} mesa(s) analisada(s) •{" "}
-              <strong className={inconsistentes > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}>
+              <strong className={inconsistentes > 0 ? "text-amber-700" : "text-emerald-700"}>
                 {inconsistentes} inconsistência(s)
               </strong>
             </span>
@@ -206,7 +218,7 @@ export function SuperadminDiagnostico() {
                 variant="outline"
                 onClick={corrigirInconsistencias}
                 disabled={corrigindo}
-                className="h-8 text-xs font-bold border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                className="min-h-11 sm:min-h-9 px-3.5 text-xs font-bold border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 rounded-xl"
               >
                 <Wrench className="w-3.5 h-3.5 mr-1.5" />
                 {corrigindo ? "Corrigindo..." : `Destravar ${inconsistentes} Mesa(s)`}
@@ -220,22 +232,22 @@ export function SuperadminDiagnostico() {
                 key={m.numero}
                 className={`p-2.5 rounded-xl border text-xs ${
                   m.inconsistente
-                    ? "border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/30"
+                    ? "border-amber-300 bg-amber-50/70"
                     : "border-border bg-muted/30"
                 }`}
               >
                 <div className="flex items-center justify-between font-bold">
                   <span>Mesa {m.numero}</span>
                   {m.inconsistente ? (
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
                   ) : (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                   )}
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   status: <strong>{m.statusEstrutural}</strong>
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   comandas: <strong>{m.comandasAbertas}</strong>
                 </p>
               </div>
@@ -304,28 +316,26 @@ export function SuperadminDiagnosticoView() {
             </div>
           )}
 
-          <Link href="/superadmin/ajuda">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-9 sm:h-8 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted flex items-center gap-1.5 shadow-xs"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-              <span>Manual</span>
-            </Button>
+          <Link
+            href="/superadmin/ajuda"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "min-h-10 sm:min-h-8 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted flex items-center gap-1.5 shadow-xs"
+            )}
+          >
+            <BookOpen className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+            <span>Manual</span>
           </Link>
 
-          <Link href="/">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-9 sm:h-8 px-3 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted flex items-center gap-1.5 shadow-xs font-semibold"
-            >
-              <Home className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-              <span>Início</span>
-            </Button>
+          <Link
+            href="/"
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "min-h-10 sm:min-h-8 px-3 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted flex items-center gap-1.5 shadow-xs font-semibold"
+            )}
+          >
+            <Home className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <span>Início</span>
           </Link>
 
           {usuarioAuth && !usuarioAuth.isAnonymous && (

@@ -37,7 +37,7 @@ function AlertDialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/80 backdrop-blur-sm duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/45 backdrop-blur-xs duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -56,7 +56,7 @@ function AlertDialogContent({
       <DialogPrimitive.Popup
         data-slot="alert-dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl bg-neutral-950 p-6 text-sm text-neutral-100 border border-neutral-800 shadow-2xl duration-100 outline-none sm:max-w-lg data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] max-h-[90dvh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl bg-popover p-6 text-sm text-popover-foreground border border-border shadow-2xl duration-100 outline-none sm:max-w-lg data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
@@ -98,7 +98,7 @@ function AlertDialogTitle({ className, ...props }: DialogPrimitive.Title.Props) 
     <DialogPrimitive.Title
       data-slot="alert-dialog-title"
       className={cn(
-        "text-lg font-bold text-white leading-tight",
+        "text-lg font-bold text-foreground leading-tight",
         className
       )}
       {...props}
@@ -114,7 +114,7 @@ function AlertDialogDescription({
     <DialogPrimitive.Description
       data-slot="alert-dialog-description"
       className={cn(
-        "text-sm text-neutral-400 leading-relaxed",
+        "text-sm text-muted-foreground leading-relaxed",
         className
       )}
       {...props}
@@ -129,7 +129,7 @@ function AlertDialogAction({
   return (
     <Button
       data-slot="alert-dialog-action"
-      className={cn("font-bold", className)}
+      className={cn("h-11 sm:h-10 font-bold", className)}
       {...props}
     />
   )
@@ -145,7 +145,7 @@ function AlertDialogCancel({
       render={
         <Button
           variant="outline"
-          className={cn("font-medium", className)}
+          className={cn("h-11 sm:h-10 font-semibold", className)}
           {...props}
         />
       }

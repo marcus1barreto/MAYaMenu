@@ -24,10 +24,12 @@ import type { Licenca, LicencaArquivada, PlanoTipo, Restaurante } from "@/types"
 import { parseDateToMillis } from "@/lib/datas";
 import { auth, db } from "@/lib/firebase";
 import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { confirmarAcao } from "@/lib/feedback-ui";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -258,6 +260,10 @@ export function SuperAdminView() {
       unsubChamados();
     };
   }, [autorizadoDadosSuperAdmin]);
+
+  useEffect(() => {
+    setFiltro("");
+  }, [abaAtiva]);
 
   useEffect(() => {
     const termoLimpo = filtro.trim();
@@ -562,6 +568,15 @@ export function SuperAdminView() {
   };
 
   const handleRevogarLicenca = async (codigo: string) => {
+    const ok = await confirmarAcao({
+      titulo: `Excluir concessão ${codigo}?`,
+      descricao:
+        "Esta concessão será revogada e descartada permanentemente. Deseja continuar?",
+      textoConfirmar: "Excluir concessão",
+      destrutivo: true,
+    });
+    if (!ok) return;
+
     try {
       await revogarLicenca(codigo);
       setLicencas((prev) => prev.filter((l) => l.id !== codigo));
@@ -697,34 +712,33 @@ export function SuperAdminView() {
                 </div>
               )}
 
-              <Link href="/superadmin/ajuda" target="_blank">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-9 sm:h-8 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted hover:text-rose-600 flex items-center gap-1.5 shadow-xs transition-colors"
-                  title="Abrir Manual Executivo & Operações"
-                >
-                  <BookOpen className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                  <span>Manual</span>
-                  <span className="hidden sm:inline">SuperAdmin</span>
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
-                    NOVO
-                  </span>
-                </Button>
+              <Link
+                href="/superadmin/ajuda"
+                target="_blank"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "min-h-10 sm:min-h-8 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted hover:text-rose-600 inline-flex items-center gap-1.5 shadow-xs transition-colors"
+                )}
+                title="Abrir Manual Executivo & Operações"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                <span>Manual</span>
+                <span className="hidden sm:inline">SuperAdmin</span>
+                <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+                  NOVO
+                </span>
               </Link>
 
-              <Link href="/">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-9 sm:h-8 px-3 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted flex items-center gap-1.5 shadow-xs transition-colors font-semibold"
-                  title="Voltar para a página inicial do MAYaMenu"
-                >
-                  <Home className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                  <span>Início</span>
-                </Button>
+              <Link
+                href="/"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "min-h-10 sm:min-h-8 px-3 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted inline-flex items-center gap-1.5 shadow-xs transition-colors font-semibold"
+                )}
+                title="Voltar para a página inicial do MAYaMenu"
+              >
+                <Home className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span>Início</span>
               </Link>
 
               {usuarioAuth && !usuarioAuth.isAnonymous && (
@@ -733,7 +747,7 @@ export function SuperAdminView() {
                   size="sm"
                   variant="outline"
                   onClick={handleLogoutOperador}
-                  className="h-9 sm:h-8 px-3 text-xs rounded-xl border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+                  className="min-h-10 sm:min-h-8 px-3 text-xs rounded-xl border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold flex items-center gap-1.5 shadow-xs transition-colors"
                   title="Encerrar sessão SuperAdmin"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" />
@@ -746,70 +760,75 @@ export function SuperAdminView() {
 
         {/* METRICAS RÁPIDAS */}
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:flex xl:flex-wrap items-stretch gap-2 sm:gap-2.5 w-full xl:w-auto shrink-0">
-          <div
+          <button
+            type="button"
             onClick={() => setAbaAtiva("restaurantes")}
-            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-primary/50 transition-colors shadow-xs flex flex-col justify-center"
+            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors shadow-xs flex flex-col justify-center"
           >
-            <span className="text-[11px] sm:text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
               <Store className="w-3 h-3 text-emerald-600 shrink-0" />
               Operação
             </span>
-            <span className="text-lg sm:text-xl font-black text-emerald-600 mt-0.5">{totalRestaurantesAtivos}</span>
-          </div>
-          <div
+            <span className="text-lg sm:text-xl font-bold text-emerald-700 mt-0.5 tabular-nums">{totalRestaurantesAtivos}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setAbaAtiva("ativas")}
-            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-primary/50 transition-colors shadow-xs flex flex-col justify-center"
+            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors shadow-xs flex flex-col justify-center"
           >
-            <span className="text-[11px] sm:text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
-              <KeyRound className="w-3 h-3 text-amber-600 shrink-0" />
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
+              <KeyRound className="w-3 h-3 text-amber-800 shrink-0" />
               Disponíveis
             </span>
-            <span className="text-lg sm:text-xl font-black text-amber-600 mt-0.5">{totalTokensDisponiveis}</span>
-          </div>
-          <div
+            <span className="text-lg sm:text-xl font-bold text-amber-800 mt-0.5 tabular-nums">{totalTokensDisponiveis}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setAbaAtiva("vencidas")}
-            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-primary/50 transition-colors shadow-xs flex flex-col justify-center"
+            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors shadow-xs flex flex-col justify-center"
           >
-            <span className="text-[11px] sm:text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
-              <ClockAlert className="w-3 h-3 text-orange-600 shrink-0" />
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
+              <ClockAlert className="w-3 h-3 text-amber-800 shrink-0" />
               Vencidas
             </span>
-            <span className="text-lg sm:text-xl font-black text-orange-600 mt-0.5">{totalTokensVencidos}</span>
-          </div>
+            <span className="text-lg sm:text-xl font-bold text-amber-800 mt-0.5 tabular-nums">{totalTokensVencidos}</span>
+          </button>
           <div className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center shadow-xs flex flex-col justify-center">
-            <span className="text-[11px] sm:text-xs uppercase tracking-wider text-muted-foreground font-bold">
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold">
               Suspensos
             </span>
-            <span className="text-lg sm:text-xl font-black text-rose-600 mt-0.5">{totalRestaurantesSuspensos}</span>
+            <span className="text-lg sm:text-xl font-bold text-destructive mt-0.5 tabular-nums">{totalRestaurantesSuspensos}</span>
           </div>
-          <div
+          <button
+            type="button"
             onClick={() => setAbaAtiva("arquivo_morto")}
-            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-primary/50 transition-colors shadow-xs flex flex-col justify-center"
+            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors shadow-xs flex flex-col justify-center"
           >
-            <span className="text-[11px] sm:text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
-              <Archive className="w-3 h-3 text-purple-600 shrink-0" />
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
+              <Archive className="w-3 h-3 text-purple-800 shrink-0" />
               Arquivo
             </span>
-            <span className="text-lg sm:text-xl font-black text-purple-600 mt-0.5">{totalArquivoMortoExibido}</span>
-          </div>
-          <div
+            <span className="text-lg sm:text-xl font-bold text-purple-800 mt-0.5 tabular-nums">{totalArquivoMortoExibido}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setAbaAtiva("patrocinadores")}
-            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-rose-400 transition-colors shadow-xs flex flex-col justify-center"
+            className="px-3 py-2.5 sm:px-3.5 bg-card border border-border rounded-2xl text-center cursor-pointer hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors shadow-xs flex flex-col justify-center"
           >
-            <span className="text-[11px] sm:text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
-              <Building2 className="w-3 h-3 text-rose-600 shrink-0" />
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold flex items-center justify-center gap-1">
+              <Building2 className="w-3 h-3 text-primary shrink-0" />
               B2B
             </span>
-            <span className="text-lg sm:text-xl font-black text-rose-600 mt-0.5">{patrocinadores.length}</span>
-          </div>
+            <span className="text-lg sm:text-xl font-bold text-primary mt-0.5 tabular-nums">{patrocinadores.length}</span>
+          </button>
         </div>
       </div>
 
       {/* ALERTA DE SESSÃO NÃO AUTENTICADA */}
       {(!usuarioAuth || usuarioAuth.isAnonymous) && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs animate-in fade-in shadow-xs">
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs animate-in fade-in shadow-xs">
           <div className="flex items-center gap-2.5">
-            <AlertTriangle className="w-5 h-5 flex-shrink-0 text-amber-600" />
+            <AlertTriangle className="w-5 h-5 flex-shrink-0 text-amber-800" />
             <div>
               <strong className="block font-bold">Modo Somente Leitura (Sem Permissão de Gravação no Firestore)</strong>
               <span>
@@ -820,7 +839,7 @@ export function SuperAdminView() {
           <Button
             type="button"
             onClick={() => setModalLoginAberto(true)}
-            className="bg-amber-500 hover:bg-amber-600 text-white font-bold h-9 px-4 rounded-xl text-xs whitespace-nowrap shadow-xs"
+            className="bg-amber-400 hover:bg-amber-500 text-neutral-950 font-bold min-h-11 px-4 rounded-xl text-xs whitespace-nowrap shadow-xs"
           >
             Fazer Login de Operador
           </Button>
@@ -829,15 +848,16 @@ export function SuperAdminView() {
 
       {/* FEEDBACK DE OPERAÇÕES (SUCESSO / ERRO) */}
       {alertaSucesso && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between gap-3 text-xs animate-in fade-in shadow-xs">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 flex items-center justify-between gap-3 text-xs animate-in fade-in shadow-xs">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-700" />
             <span>{alertaSucesso}</span>
           </div>
           <button
             type="button"
+            aria-label="Fechar aviso"
             onClick={() => setAlertaSucesso(null)}
-            className="text-emerald-700 hover:text-emerald-950 transition-colors"
+            className="min-h-10 min-w-10 flex items-center justify-center text-emerald-800 hover:text-emerald-950 transition-colors rounded-lg"
           >
             <X className="w-4 h-4" />
           </button>
@@ -845,27 +865,29 @@ export function SuperAdminView() {
       )}
 
       {alertaErro && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between gap-3 text-xs animate-in fade-in shadow-xs">
+        <div className="p-3.5 rounded-2xl bg-red-50 border border-red-300 text-red-900 flex items-center justify-between gap-3 text-xs animate-in fade-in shadow-xs">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 flex-shrink-0 text-rose-600" />
+            <AlertTriangle className="w-4 h-4 flex-shrink-0 text-red-700" />
             <span>{alertaErro}</span>
           </div>
           <button
             type="button"
+            aria-label="Fechar erro"
             onClick={() => setAlertaErro(null)}
-            className="text-rose-700 hover:text-rose-950 transition-colors"
+            className="min-h-10 min-w-10 flex items-center justify-center text-red-800 hover:text-red-950 transition-colors rounded-lg"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* SELETOR DE ABAS */}
+      {/* SELETOR DE ABAS — NEUTRO UNIFICADO (SEM ARCO-ÍRIS) */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap border-b border-border pb-3">
         <button
+          type="button"
           onClick={() => setAbaAtiva("restaurantes")}
-          className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${abaAtiva === "restaurantes"
-            ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/30"
+          className={`shrink-0 whitespace-nowrap min-h-11 flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all tabular-nums ${abaAtiva === "restaurantes"
+            ? "bg-neutral-900 text-white shadow-xs"
             : "bg-card text-muted-foreground hover:text-foreground border border-border"
             }`}
         >
@@ -874,9 +896,10 @@ export function SuperAdminView() {
           <span className="hidden sm:inline">Estabelecimentos em Operação ({restaurantesFiltrados.length})</span>
         </button>
         <button
+          type="button"
           onClick={() => setAbaAtiva("ativas")}
-          className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${abaAtiva === "ativas"
-            ? "bg-rose-600 text-white shadow-md shadow-rose-600/30"
+          className={`shrink-0 whitespace-nowrap min-h-11 flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all tabular-nums ${abaAtiva === "ativas"
+            ? "bg-neutral-900 text-white shadow-xs"
             : "bg-card text-muted-foreground hover:text-foreground border border-border"
             }`}
         >
@@ -885,9 +908,10 @@ export function SuperAdminView() {
           <span className="hidden sm:inline">Emissão & Convites Disponíveis ({licencasFiltradas.length})</span>
         </button>
         <button
+          type="button"
           onClick={() => setAbaAtiva("vencidas")}
-          className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${abaAtiva === "vencidas"
-            ? "bg-orange-600 text-white shadow-md shadow-orange-600/30"
+          className={`shrink-0 whitespace-nowrap min-h-11 flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all tabular-nums ${abaAtiva === "vencidas"
+            ? "bg-neutral-900 text-white shadow-xs"
             : "bg-card text-muted-foreground hover:text-foreground border border-border"
             }`}
         >
@@ -896,9 +920,10 @@ export function SuperAdminView() {
           <span className="hidden sm:inline">Licenças Vencidas ({licencasVencidas.length})</span>
         </button>
         <button
+          type="button"
           onClick={() => setAbaAtiva("arquivo_morto")}
-          className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${abaAtiva === "arquivo_morto"
-            ? "bg-purple-600 text-white shadow-md shadow-purple-600/30"
+          className={`shrink-0 whitespace-nowrap min-h-11 flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all tabular-nums ${abaAtiva === "arquivo_morto"
+            ? "bg-neutral-900 text-white shadow-xs"
             : "bg-card text-muted-foreground hover:text-foreground border border-border"
             }`}
         >
@@ -907,9 +932,10 @@ export function SuperAdminView() {
           <span className="hidden sm:inline">Arquivo Morto / JSONs ({totalArquivoMortoExibido})</span>
         </button>
         <button
+          type="button"
           onClick={() => setAbaAtiva("patrocinadores")}
-          className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${abaAtiva === "patrocinadores"
-            ? "bg-rose-600 text-white shadow-md shadow-rose-600/30"
+          className={`shrink-0 whitespace-nowrap min-h-11 flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all tabular-nums ${abaAtiva === "patrocinadores"
+            ? "bg-neutral-900 text-white shadow-xs"
             : "bg-card text-muted-foreground hover:text-foreground border border-border"
             }`}
         >
@@ -918,9 +944,10 @@ export function SuperAdminView() {
           <span className="hidden sm:inline">Patrocinadores B2B ({patrocinadores.length})</span>
         </button>
         <button
+          type="button"
           onClick={() => setAbaAtiva("chamados")}
-          className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${abaAtiva === "chamados"
-            ? "bg-amber-500 text-neutral-950 shadow-md shadow-amber-500/25"
+          className={`shrink-0 whitespace-nowrap min-h-11 flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all tabular-nums ${abaAtiva === "chamados"
+            ? "bg-neutral-900 text-white shadow-xs"
             : "bg-card text-muted-foreground hover:text-foreground border border-border"
             }`}
         >
@@ -928,9 +955,10 @@ export function SuperAdminView() {
           Chamados ({chamadosSuporte.filter((c) => c.status === "pendente").length})
         </button>
         <button
+          type="button"
           onClick={() => setAbaAtiva("diagnostico")}
-          className={`shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${abaAtiva === "diagnostico"
-            ? "bg-sky-600 text-white shadow-md shadow-sky-600/30"
+          className={`shrink-0 whitespace-nowrap min-h-11 flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${abaAtiva === "diagnostico"
+            ? "bg-neutral-900 text-white shadow-xs"
             : "bg-card text-muted-foreground hover:text-foreground border border-border"
             }`}
         >
@@ -944,8 +972,8 @@ export function SuperAdminView() {
         <div className="space-y-5 sm:space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div className="space-y-0.5">
-              <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2">
-                <Store className="w-5 h-5 text-emerald-600 shrink-0" />
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2 tabular-nums">
+                <Store className="w-5 h-5 text-emerald-700 shrink-0" />
                 <span>Estabelecimentos em Operação ({restaurantesFiltrados.length})</span>
               </h2>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -956,10 +984,13 @@ export function SuperAdminView() {
             <div className="relative w-full sm:w-72">
               <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
+                type="search"
+                inputMode="search"
+                aria-label="Buscar restaurante, slug ou plano"
                 value={filtro}
                 onChange={(e) => setFiltro(e.target.value)}
                 placeholder="Buscar restaurante, slug ou plano..."
-                className="bg-card border-border text-foreground pl-9 rounded-xl h-10 sm:h-9 text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-primary"
+                className="bg-card border-border text-foreground pl-9 rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-primary"
               />
             </div>
           </div>
@@ -985,14 +1016,14 @@ export function SuperAdminView() {
                     key={rest.id}
                     className={`p-4 sm:p-5 bg-card border rounded-3xl space-y-4 shadow-xs transition-all ${isItemPending ? "ring-2 ring-primary/50 opacity-90 scale-[0.99]" : ""
                       } ${isSuspenso
-                        ? "border-rose-200 bg-rose-50/40"
+                        ? "border-red-300 bg-red-50/40"
                         : "border-border hover:border-primary/40"
                       }`}
                   >
                     {/* TOPO: NOME E STATUS */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-base sm:text-lg font-black text-foreground break-words">
+                        <h3 className="text-base sm:text-lg font-bold text-foreground break-words">
                           {rest.nome}
                         </h3>
                         {rest.slug && (
@@ -1012,13 +1043,13 @@ export function SuperAdminView() {
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-primary shrink-0" />
                         )}
                         <Badge
-                          className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${isSuspenso
-                            ? "bg-rose-50 text-rose-800 border border-rose-200"
+                          className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${isSuspenso
+                            ? "bg-red-50 text-red-800 border border-red-300"
                             : planoAtual === "enterprise"
-                              ? "bg-amber-50 text-amber-800 border border-amber-200"
+                              ? "bg-neutral-900 text-white border border-neutral-900"
                               : planoAtual === "pro"
-                                ? "bg-violet-50 text-violet-800 border border-violet-200"
-                                : "bg-muted text-muted-foreground border border-border"
+                                ? "bg-amber-50 text-amber-900 border border-amber-300"
+                                : "bg-neutral-100 text-neutral-800 border border-neutral-300"
                             }`}
                         >
                           {isSuspenso ? "Suspenso" : planoAtual}
@@ -1029,18 +1060,18 @@ export function SuperAdminView() {
                     {/* DADOS DE CAPACIDADE / LIMITES */}
                     <div className="grid grid-cols-2 gap-2.5 text-xs bg-muted/40 p-3 rounded-2xl border border-border">
                       <div>
-                        <span className="text-muted-foreground block text-[11px] uppercase font-bold">
+                        <span className="text-muted-foreground block text-xs uppercase font-bold">
                           Capacidade Mesas
                         </span>
-                        <span className="text-sm text-foreground font-bold">
+                        <span className="text-sm text-foreground font-bold tabular-nums">
                           {limites.maxMesas >= 999 ? "Ilimitadas" : `${limites.maxMesas} mesas`}
                         </span>
                       </div>
                       <div>
-                        <span className="text-muted-foreground block text-[11px] uppercase font-bold">
+                        <span className="text-muted-foreground block text-xs uppercase font-bold">
                           Limite Cardápio
                         </span>
-                        <span className="text-sm text-foreground font-bold">
+                        <span className="text-sm text-foreground font-bold tabular-nums">
                           {limites.maxPratos >= 999 ? "Ilimitados" : `${limites.maxPratos} itens`}
                         </span>
                       </div>
@@ -1054,8 +1085,8 @@ export function SuperAdminView() {
                           type="button"
                           disabled={isItemPending}
                           onClick={() => handleAlterarPlano(rest.id, "free", rest.licenca?.id)}
-                          className={`px-2.5 py-1.5 sm:py-1 text-xs font-bold rounded-lg transition-all disabled:opacity-50 ${planoAtual === "free"
-                            ? "bg-card text-foreground shadow-xs"
+                          className={`min-h-11 sm:min-h-9 px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all disabled:opacity-50 ${planoAtual === "free"
+                            ? "bg-card text-foreground shadow-xs border border-border"
                             : "text-muted-foreground hover:text-foreground"
                             }`}
                         >
@@ -1066,9 +1097,9 @@ export function SuperAdminView() {
                           type="button"
                           disabled={isItemPending}
                           onClick={() => handleAlterarPlano(rest.id, "pro", rest.licenca?.id)}
-                          className={`px-2.5 py-1.5 sm:py-1 text-xs font-bold rounded-lg transition-all disabled:opacity-50 ${planoAtual === "pro"
-                            ? "bg-violet-600 text-white shadow-xs"
-                            : "text-muted-foreground hover:text-violet-600"
+                          className={`min-h-11 sm:min-h-9 px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all disabled:opacity-50 ${planoAtual === "pro"
+                            ? "bg-amber-400 text-neutral-950 shadow-xs"
+                            : "text-muted-foreground hover:text-amber-900"
                             }`}
                         >
                           PRO
@@ -1078,9 +1109,9 @@ export function SuperAdminView() {
                           type="button"
                           disabled={isItemPending}
                           onClick={() => handleAlterarPlano(rest.id, "enterprise", rest.licenca?.id)}
-                          className={`px-2 py-1.5 sm:py-1 text-xs font-bold rounded-lg transition-all disabled:opacity-50 ${planoAtual === "enterprise"
-                            ? "bg-amber-500 text-white shadow-xs"
-                            : "text-muted-foreground hover:text-amber-600"
+                          className={`min-h-11 sm:min-h-9 px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all disabled:opacity-50 ${planoAtual === "enterprise"
+                            ? "bg-neutral-900 text-white shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
                             }`}
                         >
                           ENTERPRISE
@@ -1093,7 +1124,7 @@ export function SuperAdminView() {
                           type="button"
                           disabled={isItemPending}
                           onClick={() => handleAlterarSuspensaoRestaurante(rest.id, false)}
-                          className="w-full sm:w-auto justify-center px-3 py-2 sm:py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50 rounded-xl border border-emerald-200 flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                          className="w-full sm:w-auto min-h-11 sm:min-h-9 justify-center px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-50 rounded-xl border border-emerald-300 flex items-center gap-1.5 transition-colors disabled:opacity-50"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           Reativar
@@ -1103,7 +1134,7 @@ export function SuperAdminView() {
                           <AlertDialogTrigger asChild>
                             <button
                               type="button"
-                              className="w-full sm:w-auto justify-center px-3 py-2 sm:py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 hover:text-rose-700 rounded-xl transition-colors border border-rose-200/70 sm:border-transparent hover:border-rose-200 flex items-center gap-1.5"
+                              className="w-full sm:w-auto min-h-11 sm:min-h-9 justify-center px-3 py-2 text-xs font-bold text-destructive hover:bg-red-50 rounded-xl transition-colors border border-red-200 sm:border-transparent hover:border-red-300 flex items-center gap-1.5"
                             >
                               <Ban className="w-3.5 h-3.5" />
                               Suspender
@@ -1111,7 +1142,7 @@ export function SuperAdminView() {
                           </AlertDialogTrigger>
                           <AlertDialogContent className="bg-card border border-border text-foreground rounded-3xl w-[92vw] max-w-sm shadow-xl">
                             <AlertDialogHeader>
-                              <AlertDialogTitle className="text-rose-600 font-black">Suspender Estabelecimento?</AlertDialogTitle>
+                              <AlertDialogTitle className="text-destructive font-bold">Suspender Estabelecimento?</AlertDialogTitle>
                               <AlertDialogDescription className="text-muted-foreground text-xs leading-relaxed">
                                 Esta ação cortará imediatamente o acesso de <strong>{rest.nome}</strong> ao painel administrativo e desativará os QR Codes das mesas em operação.
                               </AlertDialogDescription>
@@ -1162,10 +1193,10 @@ export function SuperAdminView() {
                     ) : (
                       <KeyRound className="w-5 h-5 text-primary" />
                     )}
-                    <span>{modoEmissao === "lote" ? "Fábrica de Licenças" : "Emitir Nova Licença"}</span>
+                     <span>{modoEmissao === "lote" ? "Fábrica de Licenças" : "Emitir Nova Licença"}</span> {/* Texto claro e direto para usuário */}
                   </div>
                   {modoEmissao === "lote" && (
-                    <Badge className="bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                    <Badge className="bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">
                       Batch Mode
                     </Badge>
                   )}
@@ -1195,7 +1226,7 @@ export function SuperAdminView() {
                     <Boxes className="w-3.5 h-3.5" />
                     <span>Fábrica em Lote</span>
                     <span
-                      className={`px-1 py-0.2 rounded text-[8px] font-black uppercase tracking-wider transition-colors ${modoEmissao === "lote"
+                      className={`px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider transition-colors ${modoEmissao === "lote"
                         ? "bg-white text-rose-600"
                         : "bg-rose-100 text-rose-700 border border-rose-200"
                         }`}
@@ -1258,14 +1289,18 @@ export function SuperAdminView() {
                         );
                       })}
                     </div>
-                    <div className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-xl border border-border mt-2">
+                    <div className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-xl border border-border mt-2 tabular-nums">
                       Padrão {planoSelecionado.toUpperCase()}:{" "}
                       <span className="text-foreground font-bold">
-                        {LIMITES_POR_PLANO[planoSelecionado].maxPratos} pratos
+                        {LIMITES_POR_PLANO[planoSelecionado].maxPratos >= 999
+                          ? "Cardápio ilimitado"
+                          : `${LIMITES_POR_PLANO[planoSelecionado].maxPratos} pratos`}
                       </span>{" "}
                       •{" "}
                       <span className="text-foreground font-bold">
-                        {LIMITES_POR_PLANO[planoSelecionado].maxMesas} mesas
+                        {LIMITES_POR_PLANO[planoSelecionado].maxMesas >= 999
+                          ? "Mesas ilimitadas"
+                          : `${LIMITES_POR_PLANO[planoSelecionado].maxMesas} mesas`}
                       </span>
                     </div>
 
@@ -1319,7 +1354,7 @@ export function SuperAdminView() {
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex flex-wrap items-center justify-between gap-1">
                       <span>Validade do Link de Ativação</span>
-                      <span className="text-[11px] text-rose-600 font-mono font-bold">Burn-After-Reading</span>
+                      <span className="text-xs text-rose-600 font-bold">Uso único</span>
                     </label>
                     <select
                       value={validadeHoras}
@@ -1336,41 +1371,54 @@ export function SuperAdminView() {
 
                   {/* NOTAS OU CONDIÇÃO */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <label htmlFor="superadmin-notas-licenca" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Observações Internas (Opcional)
                     </label>
                     <Input
+                      id="superadmin-notas-licenca"
                       value={notas}
                       onChange={(e) => setNotas(e.target.value)}
                       placeholder="Ex: Demonstração 30 dias / Parceria"
-                      className="bg-card border-border text-foreground rounded-xl h-10 text-base sm:text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-primary"
+                      className="bg-card border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-primary"
                     />
                   </div>
 
                   {/* LIMITES PERSONALIZADOS */}
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div className="space-y-1">
-                      <label className="text-xs uppercase font-bold text-muted-foreground">
+                      <label htmlFor="superadmin-max-pratos" className="text-xs uppercase font-bold text-muted-foreground">
                         Limite Pratos
                       </label>
                       <Input
+                        id="superadmin-max-pratos"
                         type="number"
+                        inputMode="numeric"
                         value={maxPratosCustom}
                         onChange={(e) => setMaxPratosCustom(e.target.value)}
-                        placeholder={String(LIMITES_POR_PLANO[planoSelecionado].maxPratos)}
-                        className="bg-card border-border text-foreground rounded-xl h-10 sm:h-9 text-base sm:text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-primary"
+                        placeholder={
+                          LIMITES_POR_PLANO[planoSelecionado].maxPratos >= 999
+                            ? "Ilimitados"
+                            : String(LIMITES_POR_PLANO[planoSelecionado].maxPratos)
+                        }
+                        className="bg-card border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm tabular-nums shadow-xs focus-visible:ring-1 focus-visible:ring-primary"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs uppercase font-bold text-muted-foreground">
+                      <label htmlFor="superadmin-max-mesas" className="text-xs uppercase font-bold text-muted-foreground">
                         Limite Mesas
                       </label>
                       <Input
+                        id="superadmin-max-mesas"
                         type="number"
+                        inputMode="numeric"
                         value={maxMesasCustom}
                         onChange={(e) => setMaxMesasCustom(e.target.value)}
-                        placeholder={String(LIMITES_POR_PLANO[planoSelecionado].maxMesas)}
-                        className="bg-card border-border text-foreground rounded-xl h-10 sm:h-9 text-base sm:text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-primary"
+                        placeholder={
+                          LIMITES_POR_PLANO[planoSelecionado].maxMesas >= 999
+                            ? "Ilimitadas"
+                            : String(LIMITES_POR_PLANO[planoSelecionado].maxMesas)
+                        }
+                        className="bg-card border-border text-foreground rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm tabular-nums shadow-xs focus-visible:ring-1 focus-visible:ring-primary"
                       />
                     </div>
                   </div>
@@ -1378,7 +1426,7 @@ export function SuperAdminView() {
                   <Button
                     type="submit"
                     disabled={criando}
-                    className="w-full bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-2xl h-11 text-sm sm:text-xs uppercase tracking-wider shadow-lg shadow-rose-600/30 transition-all flex items-center justify-center gap-2"
+                    className="w-full bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-2xl h-11 text-sm uppercase tracking-wider shadow-lg shadow-rose-600/30 transition-all flex items-center justify-center gap-2"
                   >
                     {criando ? (
                       <>
@@ -1471,7 +1519,7 @@ export function SuperAdminView() {
                         </div>
 
                         <Badge
-                          className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${disponivel
+                          className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${disponivel
                             ? "bg-amber-50 text-amber-800 border border-amber-200"
                             : ativa
                               ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
@@ -1486,7 +1534,7 @@ export function SuperAdminView() {
                       <div className="space-y-1 text-xs">
                         {lic.restauranteNome ? (
                           <div>
-                            <span className="text-muted-foreground block text-[10px] uppercase font-bold">
+                            <span className="text-muted-foreground block text-xs uppercase font-bold">
                               Restaurante Vinculado
                             </span>
                             <span className="text-foreground font-bold text-sm">
@@ -1500,7 +1548,7 @@ export function SuperAdminView() {
                           </div>
                         ) : (
                           <div>
-                            <span className="text-muted-foreground block text-[10px] uppercase font-bold">
+                            <span className="text-muted-foreground block text-xs uppercase font-bold">
                               Destinatário Previsto
                             </span>
                             <span className="text-muted-foreground">
@@ -1515,18 +1563,18 @@ export function SuperAdminView() {
                       </div>
 
                       {/* LIMITES E DETALHES DO PLANO */}
-                      <div className="flex items-center gap-3 pt-2 border-t border-border text-[11px] text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-border text-xs text-muted-foreground tabular-nums">
                         <div className="flex items-center gap-1 font-semibold uppercase text-foreground">
-                          <Layers className="w-3.5 h-3.5 text-rose-600" />
+                          <Layers className="w-3.5 h-3.5 text-primary" />
                           {lic.plano}
                         </div>
                         <div className="flex items-center gap-1">
                           <UtensilsCrossed className="w-3.5 h-3.5 text-muted-foreground" />
-                          {lic.limites.maxPratos} pratos
+                          {lic.limites.maxPratos >= 999 ? "Ilimitados" : `${lic.limites.maxPratos} pratos`}
                         </div>
                         <div className="flex items-center gap-1">
                           <LayoutGrid className="w-3.5 h-3.5 text-muted-foreground" />
-                          {lic.limites.maxMesas} mesas
+                          {lic.limites.maxMesas >= 999 ? "Ilimitadas" : `${lic.limites.maxMesas} mesas`}
                         </div>
                       </div>
 
@@ -1572,8 +1620,8 @@ export function SuperAdminView() {
                             <button
                               type="button"
                               onClick={() => handleAlterarPlano(lic.restauranteId || lic.id, "free", lic.id)}
-                              className={`px-3 py-1.5 text-[10px] sm:text-xs font-bold rounded-md transition-all ${lic.plano === "free"
-                                ? "bg-card text-foreground shadow-xs"
+                              className={`min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${lic.plano === "free"
+                                ? "bg-card text-foreground shadow-xs border border-border"
                                 : "text-muted-foreground hover:text-foreground"
                                 }`}
                             >
@@ -1584,9 +1632,9 @@ export function SuperAdminView() {
                             <button
                               type="button"
                               onClick={() => handleAlterarPlano(lic.restauranteId || lic.id, "pro", lic.id)}
-                              className={`px-3 py-1.5 text-[10px] sm:text-xs font-bold rounded-md transition-all ${lic.plano === "pro"
-                                ? "bg-violet-600 text-white shadow-xs"
-                                : "text-muted-foreground hover:text-violet-600"
+                              className={`min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${lic.plano === "pro"
+                                ? "bg-amber-400 text-neutral-950 shadow-xs"
+                                : "text-muted-foreground hover:text-amber-900"
                                 }`}
                             >
                               PRO
@@ -1596,9 +1644,9 @@ export function SuperAdminView() {
                             <button
                               type="button"
                               onClick={() => handleAlterarPlano(lic.restauranteId || lic.id, "enterprise", lic.id)}
-                              className={`px-3 py-1.5 text-[10px] sm:text-xs font-bold rounded-md transition-all ${lic.plano === "enterprise"
-                                ? "bg-amber-500 text-white shadow-xs"
-                                : "text-muted-foreground hover:text-amber-600"
+                              className={`min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${lic.plano === "enterprise"
+                                ? "bg-neutral-900 text-white shadow-xs"
+                                : "text-muted-foreground hover:text-foreground"
                                 }`}
                             >
                               ENTERPRISE
@@ -1610,7 +1658,7 @@ export function SuperAdminView() {
                             <AlertDialogTrigger asChild>
                               <button
                                 type="button"
-                                className="px-3 py-1.5 text-[10px] sm:text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors border border-transparent hover:border-rose-200 flex items-center gap-1.5"
+                                className="min-h-11 sm:min-h-9 px-3 py-1.5 text-xs font-bold text-destructive hover:bg-red-50 rounded-xl transition-colors border border-transparent hover:border-red-200 flex items-center gap-1.5"
                               >
                                 <Ban className="w-3.5 h-3.5" />
                                 Suspender
@@ -1645,7 +1693,7 @@ export function SuperAdminView() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleAlterarStatus(lic.id, "disponivel")}
-                            className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-[10px] font-bold uppercase tracking-wider h-8 shadow-xs"
+                            className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold uppercase tracking-wider h-8 shadow-xs"
                           >
                             <RotateCcw className="w-3.5 h-3.5 mr-1" />
                             Reativar Concessão
@@ -1719,14 +1767,14 @@ export function SuperAdminView() {
                       <span className="font-mono text-sm font-black text-orange-800 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-xl tracking-wider">
                         {lic.id}
                       </span>
-                      <Badge className="bg-orange-50 text-orange-800 border border-orange-200 text-[10px] uppercase font-bold">
+                      <Badge className="bg-orange-50 text-orange-800 border border-orange-200 text-xs uppercase font-bold">
                         Vencida
                       </Badge>
                     </div>
 
                     <div className="space-y-1 text-xs">
                       <div>
-                        <span className="text-muted-foreground block text-[10px] uppercase font-bold">
+                        <span className="text-muted-foreground block text-xs uppercase font-bold">
                           Destinatário Previsto
                         </span>
                         <span className="text-foreground font-bold text-sm">
@@ -1743,18 +1791,18 @@ export function SuperAdminView() {
                     </div>
 
                     {/* DETALHES DO PLANO */}
-                    <div className="flex items-center gap-3 pt-2 border-t border-border text-[11px] text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-border text-xs text-muted-foreground tabular-nums">
                       <div className="flex items-center gap-1 font-bold uppercase text-foreground">
-                        <Layers className="w-3.5 h-3.5 text-rose-600" />
+                        <Layers className="w-3.5 h-3.5 text-primary" />
                         {lic.plano}
                       </div>
                       <div className="flex items-center gap-1">
                         <UtensilsCrossed className="w-3.5 h-3.5 text-muted-foreground" />
-                        {lic.limites.maxPratos} pratos
+                        {lic.limites.maxPratos >= 999 ? "Ilimitados" : `${lic.limites.maxPratos} pratos`}
                       </div>
                       <div className="flex items-center gap-1">
                         <LayoutGrid className="w-3.5 h-3.5 text-muted-foreground" />
-                        {lic.limites.maxMesas} mesas
+                        {lic.limites.maxMesas >= 999 ? "Ilimitadas" : `${lic.limites.maxMesas} mesas`}
                       </div>
                     </div>
 
@@ -1763,7 +1811,7 @@ export function SuperAdminView() {
                       <Button
                         size="sm"
                         onClick={() => handleRenovarLicenca(lic.id)}
-                        className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] h-8 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs"
+                        className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white text-xs min-h-10 sm:min-h-8 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-xs"
                         title="Renova o prazo por mais 48 horas"
                       >
                         <CalendarPlus className="w-3.5 h-3.5" />
@@ -1774,7 +1822,7 @@ export function SuperAdminView() {
                         size="sm"
                         variant="outline"
                         onClick={() => handleArquivarExpirada(lic)}
-                        className="bg-muted hover:bg-purple-50 text-purple-700 hover:text-purple-800 border-border hover:border-purple-200 text-[11px] h-8 px-2.5 rounded-xl font-bold flex items-center gap-1 transition-colors"
+                        className="bg-muted hover:bg-purple-50 text-purple-700 hover:text-purple-800 border-border hover:border-purple-200 text-xs min-h-10 sm:min-h-8 px-2.5 rounded-xl font-bold flex items-center gap-1 transition-colors"
                         title="Mover para Arquivo Morto com status expirada"
                       >
                         <Archive className="w-3.5 h-3.5" />
@@ -1785,8 +1833,9 @@ export function SuperAdminView() {
                         size="sm"
                         variant="outline"
                         onClick={() => handleRevogarLicenca(lic.id)}
-                        className="bg-muted hover:bg-rose-50 text-rose-600 hover:text-rose-700 border-border hover:border-rose-200 text-[11px] h-8 px-2.5 rounded-xl font-bold transition-colors"
-                        title="Descartar e excluir token permanentemente"
+                        aria-label={`Excluir concessão ${lic.id}`}
+                        className="bg-muted hover:bg-rose-50 text-rose-600 hover:text-rose-700 border-border hover:border-rose-200 text-xs min-h-10 sm:min-h-8 px-2.5 rounded-xl font-bold transition-colors"
+                        title="Descartar e excluir concessão permanentemente"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
@@ -1820,7 +1869,7 @@ export function SuperAdminView() {
               <div>
                 <h2 className="text-xl font-black text-foreground flex items-center gap-2">
                   Arquivo Morto de Licenças & Tokens
-                  <Badge className="bg-purple-50 text-purple-800 border-purple-200 text-[10px] font-bold">
+                  <Badge className="bg-purple-50 text-purple-800 border-purple-200 text-xs font-bold">
                     Imutável (WORM)
                   </Badge>
                 </h2>
@@ -1858,14 +1907,14 @@ export function SuperAdminView() {
                       <span className="font-mono text-xs font-black text-purple-800 bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-xl">
                         {item.codigo || item.id}
                       </span>
-                      <Badge className="bg-muted text-muted-foreground text-[10px] border border-border">
+                      <Badge className="bg-muted text-muted-foreground text-xs border border-border">
                         {item.motivo || "ativada"}
                       </Badge>
                     </div>
 
                     <div className="space-y-1 text-xs">
                       <div>
-                        <span className="text-muted-foreground block text-[10px] uppercase font-bold">
+                        <span className="text-muted-foreground block text-xs uppercase font-bold">
                           Estabelecimento
                         </span>
                         <span className="text-foreground font-bold text-sm">
@@ -2051,16 +2100,15 @@ export function SuperAdminView() {
                 Também disponível em rota direta protegida para acesso rápido ou bookmark.
               </p>
             </div>
-            <Link href="/superadmin/diagnostico">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-9 rounded-xl text-xs font-bold flex items-center gap-1.5"
-              >
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                <span>Abrir /superadmin/diagnostico</span>
-              </Button>
+            <Link
+              href="/superadmin/diagnostico"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "min-h-10 sm:min-h-9 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+              )}
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span>Abrir diagnóstico dedicado</span>
             </Link>
           </div>
           <SuperadminDiagnostico />
@@ -2068,81 +2116,82 @@ export function SuperAdminView() {
       )}
 
       {/* MODAL INSPECIONADOR DE JSON DO ARQUIVO MORTO */}
-      {jsonModalItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border text-foreground rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="flex items-center justify-between p-5 border-b border-border">
-              <div className="flex items-center gap-2">
-                <FileCode2 className="w-5 h-5 text-purple-600" />
-                <h3 className="font-bold text-sm text-foreground">
-                  JSON de Auditoria — {jsonModalItem.codigo || jsonModalItem.id}
-                </h3>
+      <Dialog
+        open={Boolean(jsonModalItem)}
+        onOpenChange={(open) => !open && setJsonModalItem(null)}
+      >
+        <DialogContent className="w-[95vw] max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden bg-card border-border text-foreground rounded-3xl p-0 shadow-2xl">
+          {jsonModalItem && (
+            <>
+              <DialogHeader className="p-5 pr-12 border-b border-border shrink-0">
+                <DialogTitle className="font-bold text-base text-foreground flex items-center gap-2">
+                  <FileCode2 className="w-5 h-5 text-purple-700 shrink-0" />
+                  <span className="truncate">
+                    JSON de Auditoria — {jsonModalItem.codigo || jsonModalItem.id}
+                  </span>
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  Snapshot imutável de auditoria da concessão arquivada.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="p-5 flex-1 overflow-auto bg-muted/40 font-mono text-xs text-foreground">
+                <pre className="whitespace-pre-wrap break-words">
+                  {jsonModalItem.snapshotJson || JSON.stringify(jsonModalItem, null, 2)}
+                </pre>
               </div>
-              <button
-                onClick={() => setJsonModalItem(null)}
-                className="p-1 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <div className="p-5 flex-1 overflow-auto bg-muted/40 font-mono text-xs text-foreground">
-              <pre className="whitespace-pre-wrap">
-                {jsonModalItem.snapshotJson || JSON.stringify(jsonModalItem, null, 2)}
-              </pre>
-            </div>
-
-            <div className="p-4 border-t border-border flex justify-end gap-2 bg-card">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const jsonStr = jsonModalItem.snapshotJson || JSON.stringify(jsonModalItem, null, 2);
-                  navigator.clipboard.writeText(jsonStr);
-                  setCopiadoJsonId(jsonModalItem.id);
-                  setTimeout(() => setCopiadoJsonId(null), 2500);
-                }}
-                className="border-border text-xs rounded-xl"
-              >
-                {copiadoJsonId === jsonModalItem.id ? (
-                  <>
-                    <Check className="w-4 h-4 text-emerald-600 mr-1" />
-                    Copiado!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4 mr-1 text-muted-foreground" />
-                    Copiar JSON
-                  </>
-                )}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const jsonStr = jsonModalItem.snapshotJson || JSON.stringify(jsonModalItem, null, 2);
-                  const blob = new Blob([jsonStr], { type: "application/json" });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = `licenca-${jsonModalItem.codigo || jsonModalItem.id}.json`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
-                className="bg-purple-600 hover:bg-purple-500 text-white text-xs rounded-xl font-bold"
-              >
-                <Download className="w-4 h-4 mr-1" />
-                Baixar JSON (.json)
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+              <div className="p-4 border-t border-border flex flex-wrap justify-end gap-2 bg-card shrink-0 pb-safe-bottom">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const jsonStr = jsonModalItem.snapshotJson || JSON.stringify(jsonModalItem, null, 2);
+                    navigator.clipboard.writeText(jsonStr);
+                    setCopiadoJsonId(jsonModalItem.id);
+                    setTimeout(() => setCopiadoJsonId(null), 2500);
+                  }}
+                  className="border-border text-xs rounded-xl min-h-11 sm:min-h-10"
+                >
+                  {copiadoJsonId === jsonModalItem.id ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-700 mr-1" />
+                      Copiado!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 mr-1 text-muted-foreground" />
+                      Copiar JSON
+                    </>
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    const jsonStr = jsonModalItem.snapshotJson || JSON.stringify(jsonModalItem, null, 2);
+                    const blob = new Blob([jsonStr], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `licenca-${jsonModalItem.codigo || jsonModalItem.id}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="bg-neutral-900 hover:bg-neutral-800 text-white text-xs rounded-xl font-bold min-h-11 sm:min-h-10"
+                >
+                  <Download className="w-4 h-4 mr-1" />
+                  Baixar JSON (.json)
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL FÁBRICA DE LICENÇAS - RESULTADO DO LOTE */}
       <Dialog open={modalLoteAberto} onOpenChange={setModalLoteAberto}>
-        <DialogContent className="w-[95vw] max-w-4xl bg-card border-border text-foreground rounded-3xl p-4 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
-          <DialogHeader className="space-y-1 mb-2">
+        <DialogContent className="w-[95vw] max-w-4xl bg-card border-border text-foreground rounded-3xl p-4 sm:p-6 shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden">
+          <DialogHeader className="space-y-1 mb-2 pr-10">
             <div className="flex items-center justify-between gap-2">
               <DialogTitle className="text-base sm:text-lg font-black flex items-center gap-2">
                 <Boxes className="w-5 h-5 text-amber-500 shrink-0" />
@@ -2331,7 +2380,7 @@ export function SuperAdminView() {
                 type="email"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@mayamenu.com ou marcus1fialho@gmail.com"
+                placeholder="operador@mayamenu.com.br"
                 required
                 className="bg-background border-border text-foreground rounded-xl h-11 text-base sm:text-sm"
               />

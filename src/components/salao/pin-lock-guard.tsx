@@ -24,6 +24,7 @@ import {
   getColaboradorSessionKey,
   getPinUnlockedKey,
 } from "@/lib/qr-acesso-setor";
+import { traduzirErroUsuario } from "@/lib/formatadores";
 
 export interface ColaboradorItem {
   id: string;
@@ -222,15 +223,14 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
         return;
       }
       throw new Error("O PIN não corresponde a um colaborador deste terminal.");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Autenticação de PIN via nuvem falhou:", err);
-      const msg = err?.message?.includes("bloqueado temporariamente")
-        ? err.message
-        : err?.message?.includes("PIN incorreto")
+      const rawMsg = err instanceof Error ? err.message : "";
+      const msg = rawMsg.includes("bloqueado temporariamente")
+        ? rawMsg
+        : rawMsg.includes("PIN incorreto")
         ? `PIN incorreto para ${colaboradorSelecionado.nome}.`
-        : err?.code
-        ? `Falha na autenticação (${err.code}). Verifique o PIN e tente novamente.`
-        : "PIN inválido. Verifique os números e tente novamente.";
+        : traduzirErroUsuario(err, "PIN inválido. Verifique os números e tente novamente.");
       setErro(msg);
       setTimeout(() => setPinDigitado(""), 900);
     } finally {
@@ -348,20 +348,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
 
   return (
     <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center p-4 select-none relative overflow-hidden selection:bg-rose-600 selection:text-white">
-      {/* Glow de fundo suave */}
-      <div
-        className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full blur-[100px] opacity-10 pointer-events-none ${
-          ehCozinha ? "bg-amber-500" : "bg-rose-600"
-        }`}
-      />
-
       <div className="relative w-full max-w-sm sm:max-w-md p-6 sm:p-8 bg-white border border-neutral-200/80 rounded-3xl shadow-xl flex flex-col items-center text-center overflow-hidden">
-        {/* Glow de ambientação interna */}
-        <div
-          className={`absolute -top-16 -left-16 w-36 h-36 rounded-full blur-3xl opacity-10 pointer-events-none ${
-            ehCozinha ? "bg-amber-500" : "bg-rose-500"
-          }`}
-        />
 
         {/* ─────────────────────────────────────────────────────────────
             TELA 1: SELEÇÃO DE COLABORADOR (QUEM ESTÁ ENTRANDO?)
@@ -371,8 +358,8 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
             <div
               className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-3 shadow-md ${
                 ehCozinha
-                  ? "bg-amber-500 text-white shadow-amber-500/20"
-                  : "bg-rose-600 text-white shadow-rose-600/20"
+                  ? "bg-amber-400 text-neutral-950 shadow-amber-400/20"
+                  : "bg-primary text-primary-foreground shadow-primary/20"
               }`}
             >
               {ehCozinha ? <ChefHat className="w-7 h-7" /> : <UtensilsCrossed className="w-7 h-7" />}
@@ -387,30 +374,48 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
 
             {/* Grid de Colaboradores para toque */}
             <div className="grid grid-cols-2 gap-3 w-full mb-5 max-h-60 overflow-y-auto p-1">
-              {colaboradores.map((colab) => (
-                <button
-                  key={colab.id}
-                  type="button"
-                  onClick={() => {
-                    setColaboradorSelecionado(colab);
-                    setPinDigitado("");
-                    setErro(null);
-                  }}
-                  className="p-3 rounded-2xl border-2 border-neutral-200 hover:border-rose-500 hover:bg-rose-50/50 active:scale-95 transition-all flex flex-col items-center text-center gap-2 group shadow-2xs"
-                >
-                  <div className="w-12 h-12 rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
-                    {colab.fotoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={colab.fotoUrl} alt={colab.nome} className="w-full h-full object-cover" />
-                    ) : (
-                      <User className="w-6 h-6 text-neutral-400 group-hover:text-rose-600" />
-                    )}
+              {carregandoColaboradores ? (
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-2xl border border-neutral-200 bg-neutral-50 animate-pulse flex flex-col items-center gap-2"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-neutral-200" />
+                    <div className="h-3.5 w-20 rounded bg-neutral-200" />
                   </div>
-                  <span className="text-xs font-black text-neutral-900 group-hover:text-rose-600 line-clamp-1">
-                    {colab.nome}
-                  </span>
-                </button>
-              ))}
+                ))
+              ) : (
+                colaboradores.map((colab) => (
+                  <button
+                    key={colab.id}
+                    type="button"
+                    onClick={() => {
+                      setColaboradorSelecionado(colab);
+                      setPinDigitado("");
+                      setErro(null);
+                    }}
+                    className="p-3 rounded-2xl border-2 border-neutral-200 hover:border-rose-500 hover:bg-rose-50/50 active:scale-95 transition-all flex flex-col items-center text-center gap-2 group shadow-2xs"
+                  >
+                    <div className="w-12 h-12 rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+                      {colab.fotoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={colab.fotoUrl}
+                          alt={colab.nome}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <User className="w-6 h-6 text-neutral-400 group-hover:text-rose-600" />
+                      )}
+                    </div>
+                    <span className="text-xs font-black text-neutral-900 group-hover:text-rose-600 line-clamp-1">
+                      {colab.nome}
+                    </span>
+                  </button>
+                ))
+              )}
             </div>
 
             {/* Opção Alternativa: Usar Crachá */}
@@ -448,9 +453,9 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
                   setPinDigitado("");
                   setErro(null);
                 }}
-                className="self-start -mt-2 mb-2 text-xs font-bold text-neutral-500 hover:text-neutral-900 flex items-center gap-1 transition-colors"
+                className="self-start -mt-2 mb-2 min-h-11 px-2 -ml-2 text-xs font-bold text-neutral-600 hover:text-neutral-950 flex items-center gap-1.5 rounded-xl transition-colors"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-4 h-4" />
                 <span>Trocar perfil</span>
               </button>
             )}
@@ -482,8 +487,8 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
                 <div
                   className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-2 shadow-md ${
                     ehCozinha
-                      ? "bg-amber-500 text-white shadow-amber-500/20"
-                      : "bg-rose-600 text-white shadow-rose-600/20"
+                      ? "bg-amber-400 text-neutral-950 shadow-amber-400/20"
+                      : "bg-primary text-primary-foreground shadow-primary/20"
                   }`}
                 >
                   {ehCozinha ? <ChefHat className="w-7 h-7" /> : <Receipt className="w-7 h-7" />}
@@ -574,10 +579,10 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
                 type="button"
                 disabled={autenticando || pinDigitado.length < 4}
                 onClick={() => executarLoginPin(pinDigitado)}
-                className={`h-14 rounded-2xl font-black text-xs uppercase flex items-center justify-center gap-1 transition-all shadow-2xs active:scale-95 ${
+                className={`h-12 sm:h-14 rounded-2xl font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all shadow-2xs active:scale-95 ${
                   pinDigitado.length >= 4
-                    ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30 scale-102"
-                    : "bg-neutral-100 text-neutral-400 border border-neutral-200/60 opacity-60 cursor-not-allowed"
+                    ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-700/20 scale-102"
+                    : "bg-neutral-100 text-neutral-600 border border-neutral-200 cursor-not-allowed"
                 }`}
                 title="Confirmar PIN"
               >
@@ -591,9 +596,9 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
               <button
                 type="button"
                 onClick={() => setScannerAberto(true)}
-                className="text-xs text-neutral-500 hover:text-neutral-900 font-bold flex items-center gap-1.5 transition-colors"
+                className="min-h-11 px-3 rounded-xl text-xs text-neutral-700 hover:text-neutral-950 hover:bg-neutral-100 font-bold flex items-center gap-1.5 transition-colors"
               >
-                <QrCode className="w-3.5 h-3.5 text-rose-600" />
+                <QrCode className="w-4 h-4 text-primary" />
                 <span>Ou use a câmera para ler o crachá</span>
               </button>
             </div>

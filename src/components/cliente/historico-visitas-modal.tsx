@@ -26,34 +26,36 @@ export function HistoricoVisitasModal({ isOpen, onClose }: HistoricoVisitasModal
   useEffect(() => {
     if (isOpen) {
       setVisitas(obterHistoricoVisitas());
+    } else {
+      setVisitaDetalhada(null);
     }
   }, [isOpen]);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md bg-neutral-900 border-neutral-800 text-white p-0 rounded-3xl overflow-hidden shadow-2xl">
-        <DialogHeader className="p-5 bg-neutral-950 border-b border-neutral-800 flex flex-row items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-rose-600/20 text-rose-500 rounded-xl">
+      <DialogContent className="max-w-md w-[95vw] max-h-[90dvh] flex flex-col bg-card border-border text-foreground p-0 rounded-3xl overflow-hidden shadow-2xl">
+        <DialogHeader className="p-5 pr-12 bg-card border-b border-border flex flex-row items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 bg-primary/10 text-primary rounded-xl shrink-0">
               <History className="w-5 h-5" />
             </div>
-            <div>
-              <DialogTitle className="text-lg font-black text-white">
+            <div className="min-w-0">
+              <DialogTitle className="text-lg font-bold text-foreground">
                 Memória de Visitas
               </DialogTitle>
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-muted-foreground">
                 Seus comprovantes digitais salvos neste aparelho
               </p>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="p-5 max-h-[70vh] overflow-y-auto space-y-3">
+        <div className="p-5 flex-1 overflow-y-auto space-y-3 pb-safe-bottom">
           {visitas.length === 0 ? (
-            <div className="p-8 text-center text-neutral-500 space-y-2">
-              <Receipt className="w-10 h-10 mx-auto text-neutral-600" />
-              <p className="text-sm font-bold text-neutral-300">Nenhum comprovante salvo ainda</p>
-              <p className="text-xs text-neutral-500">
+            <div className="p-8 text-center text-muted-foreground space-y-2">
+              <Receipt className="w-10 h-10 mx-auto text-muted-foreground" />
+              <p className="text-sm font-bold text-foreground">Nenhum comprovante salvo ainda</p>
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 Assim que você fizer um pedido na mesa, o recibo detalhado ficará guardado aqui no seu celular.
               </p>
             </div>
@@ -63,45 +65,45 @@ export function HistoricoVisitasModal({ isOpen, onClose }: HistoricoVisitasModal
               <button
                 type="button"
                 onClick={() => setVisitaDetalhada(null)}
-                className="text-xs font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1"
+                className="min-h-11 px-2 -ml-2 text-xs font-bold text-primary hover:text-primary/80 flex items-center gap-1 rounded-xl"
               >
                 ← Voltar para a lista
               </button>
 
-              <div className="p-4 bg-neutral-950 rounded-2xl border border-neutral-800 space-y-3">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="text-base font-black text-white">
+              <div className="p-4 bg-muted/40 rounded-2xl border border-border space-y-3">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-foreground leading-snug">
                       {visitaDetalhada.restaurante.nome}
                     </h3>
-                    <div className="text-xs text-neutral-400 flex items-center gap-2 mt-0.5">
+                    <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5 mt-0.5 tabular-nums">
                       <span>Mesa {visitaDetalhada.mesa}</span>
                       <span>•</span>
                       <span>{new Date(visitaDetalhada.dataHora).toLocaleDateString("pt-BR")}</span>
                     </div>
                   </div>
-                  <Badge className="bg-emerald-500/20 text-emerald-400 text-[10px] border-none font-bold">
+                  <Badge className="bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold shrink-0">
                     Comprovante
                   </Badge>
                 </div>
 
-                <div className="border-t border-neutral-800 pt-3 space-y-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                <div className="border-t border-border pt-3 space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Itens Pedidos por {visitaDetalhada.clienteNome}
                   </div>
                   {visitaDetalhada.itens.map((it, idx) => (
-                    <div key={idx} className="flex justify-between text-xs">
-                      <div>
-                        <span className="font-semibold text-white">
-                          {it.quantidade}x {it.nome}
+                    <div key={idx} className="flex justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-foreground">
+                          <span className="tabular-nums">{it.quantidade}x</span> {it.nome}
                         </span>
                         {it.modificadores && it.modificadores.length > 0 && (
-                          <div className="text-[10px] text-neutral-400">
+                          <div className="text-xs text-muted-foreground mt-0.5 break-words">
                             {it.modificadores.map((m) => `${m.grupo}: ${m.opcao}`).join(", ")}
                           </div>
                         )}
                       </div>
-                      <span className="font-bold text-neutral-300">
+                      <span className="font-bold text-foreground tabular-nums shrink-0">
                         {(it.precoFinal * it.quantidade).toLocaleString("pt-BR", {
                           style: "currency",
                           currency: "BRL",
@@ -111,9 +113,9 @@ export function HistoricoVisitasModal({ isOpen, onClose }: HistoricoVisitasModal
                   ))}
                 </div>
 
-                <div className="border-t border-neutral-800 pt-3 flex justify-between items-baseline">
-                  <span className="text-xs uppercase font-bold text-neutral-400">Total</span>
-                  <span className="text-xl font-black text-rose-400">
+                <div className="border-t border-border pt-3 flex justify-between items-baseline">
+                  <span className="text-xs uppercase font-bold text-muted-foreground">Total</span>
+                  <span className="text-xl font-bold text-primary tabular-nums">
                     {visitaDetalhada.totalPago.toLocaleString("pt-BR", {
                       style: "currency",
                       currency: "BRL",
@@ -122,7 +124,7 @@ export function HistoricoVisitasModal({ isOpen, onClose }: HistoricoVisitasModal
                 </div>
 
                 <div className="text-center pt-2">
-                  <span className="text-[10px] font-mono text-neutral-500">
+                  <span className="text-xs font-mono text-muted-foreground break-all">
                     Autenticação: {visitaDetalhada.comprovanteHash}
                   </span>
                 </div>
@@ -135,13 +137,13 @@ export function HistoricoVisitasModal({ isOpen, onClose }: HistoricoVisitasModal
                 key={v.id}
                 type="button"
                 onClick={() => setVisitaDetalhada(v)}
-                className="w-full p-4 rounded-2xl bg-neutral-950 border border-neutral-800 hover:border-neutral-700 transition-all text-left flex items-center justify-between group"
+                className="w-full min-h-14 p-4 rounded-2xl bg-card border border-border hover:border-primary/40 hover:bg-muted/30 transition-all text-left flex items-center justify-between gap-3 group"
               >
-                <div>
-                  <h4 className="text-sm font-bold text-white group-hover:text-rose-400 transition-colors">
+                <div className="min-w-0">
+                  <h4 className="text-sm font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2">
                     {v.restaurante.nome}
                   </h4>
-                  <div className="text-[11px] text-neutral-400 flex items-center gap-2 mt-1">
+                  <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5 mt-1 tabular-nums">
                     <span>Mesa {v.mesa}</span>
                     <span>•</span>
                     <span>{new Date(v.dataHora).toLocaleDateString("pt-BR")}</span>
@@ -150,19 +152,19 @@ export function HistoricoVisitasModal({ isOpen, onClose }: HistoricoVisitasModal
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 shrink-0">
                   <div className="text-right">
-                    <span className="text-sm font-black text-white block">
+                    <span className="text-sm font-bold text-foreground block tabular-nums">
                       {v.totalPago.toLocaleString("pt-BR", {
                         style: "currency",
                         currency: "BRL",
                       })}
                     </span>
-                    <span className="text-[9px] text-neutral-500 font-mono">
+                    <span className="text-xs text-muted-foreground font-mono">
                       {v.comprovanteHash.slice(-8)}
                     </span>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-rose-400 group-hover:translate-x-0.5 transition-all" />
+                  <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                 </div>
               </button>
             ))

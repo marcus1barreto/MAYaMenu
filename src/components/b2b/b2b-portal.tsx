@@ -81,7 +81,7 @@ export function B2BPortal({ patrocinador, onLogout }: B2BPortalProps) {
                 <h1 className="text-base sm:text-lg font-black tracking-tight text-neutral-950 leading-tight">
                   {patrocinador.nomeFantasia}
                 </h1>
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                <span className="text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
                   Patrocinador Master
                 </span>
               </div>
@@ -93,7 +93,7 @@ export function B2BPortal({ patrocinador, onLogout }: B2BPortalProps) {
 
           {/* Sessão autenticada sem exposição da credencial */}
           <div className="flex items-center gap-2.5">
-            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold uppercase tracking-wider text-emerald-800">
               Sessão segura
             </span>
             <Button
@@ -117,80 +117,94 @@ export function B2BPortal({ patrocinador, onLogout }: B2BPortalProps) {
           <button
             type="button"
             onClick={() => setAbaAtiva("lotes")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 tabular-nums ${
               abaAtiva === "lotes"
-                ? "bg-white text-neutral-950 shadow-xs border border-neutral-200/80 font-black"
-                : "text-neutral-600 hover:text-neutral-950"
+                ? "bg-neutral-900 text-white shadow-xs"
+                : "text-neutral-700 hover:text-neutral-950"
             }`}
           >
-            <Layers className="w-4 h-4 text-rose-600" />
+            <Layers className="w-4 h-4" />
             <span>Lotes & Vouchers ({lotes.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setAbaAtiva("catalogo")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 tabular-nums ${
               abaAtiva === "catalogo"
-                ? "bg-white text-neutral-950 shadow-xs border border-neutral-200/80 font-black"
-                : "text-neutral-600 hover:text-neutral-950"
+                ? "bg-neutral-900 text-white shadow-xs"
+                : "text-neutral-700 hover:text-neutral-950"
             }`}
           >
-            <UtensilsCrossed className="w-4 h-4 text-rose-600" />
+            <UtensilsCrossed className="w-4 h-4" />
             <span>Catálogo Master ({itensMaster.length})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setAbaAtiva("restaurantes")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               abaAtiva === "restaurantes"
-                ? "bg-white text-neutral-950 shadow-xs border border-neutral-200/80 font-black"
-                : "text-neutral-600 hover:text-neutral-950"
+                ? "bg-neutral-900 text-white shadow-xs"
+                : "text-neutral-700 hover:text-neutral-950"
             }`}
           >
-            <Store className="w-4 h-4 text-emerald-600" />
+            <Store className="w-4 h-4" />
             <span>Rede de Restaurantes</span>
           </button>
 
           <button
             type="button"
             onClick={() => setAbaAtiva("sellout")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
               abaAtiva === "sellout"
-                ? "bg-white text-neutral-950 shadow-xs border border-neutral-200/80 font-black"
-                : "text-neutral-600 hover:text-neutral-950"
+                ? "bg-neutral-900 text-white shadow-xs"
+                : "text-neutral-700 hover:text-neutral-950"
             }`}
           >
-            <TrendingUp className="w-4 h-4 text-amber-600" />
+            <TrendingUp className="w-4 h-4" />
             <span>Sell-Out no PDV</span>
           </button>
         </div>
 
         {/* RENDERIZAÇÃO DA ABA ATIVA */}
-        {abaAtiva === "lotes" && (
-          <B2BLotesView lotes={lotes} />
-        )}
+        {carregando ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-pulse" aria-busy="true" aria-label="Carregando dados do portal">
+            {[1, 2, 3].map((idx) => (
+              <div key={idx} className="h-36 rounded-3xl bg-white border border-neutral-200/80 p-5 space-y-3">
+                <div className="h-4 w-28 rounded-lg bg-neutral-200" />
+                <div className="h-7 w-20 rounded-lg bg-neutral-200" />
+                <div className="h-3 w-full rounded-lg bg-neutral-100" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <>
+            {abaAtiva === "lotes" && (
+              <B2BLotesView lotes={lotes} />
+            )}
 
-        {abaAtiva === "catalogo" && (
-          <B2BCatalogoView
-            patrocinadorId={patrocinador.id}
-            itens={itensMaster}
-          />
-        )}
+            {abaAtiva === "catalogo" && (
+              <B2BCatalogoView
+                patrocinadorId={patrocinador.id}
+                itens={itensMaster}
+              />
+            )}
 
-        {abaAtiva === "restaurantes" && (
-          <B2BRestaurantesView
-            patrocinadorId={patrocinador.id}
-            lotes={lotes}
-          />
-        )}
+            {abaAtiva === "restaurantes" && (
+              <B2BRestaurantesView
+                patrocinadorId={patrocinador.id}
+                lotes={lotes}
+              />
+            )}
 
-        {abaAtiva === "sellout" && (
-          <B2BSelloutView
-            metricas={metricasSellout}
-            itensMaster={itensMaster}
-          />
+            {abaAtiva === "sellout" && (
+              <B2BSelloutView
+                metricas={metricasSellout}
+                itensMaster={itensMaster}
+              />
+            )}
+          </>
         )}
       </main>
     </div>

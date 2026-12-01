@@ -17,9 +17,10 @@ import {
   Search,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -199,7 +200,7 @@ export function ReceitasChefView({
               <h1 className="text-base sm:text-lg font-black tracking-tight">
                 Espaço do Chef &amp; Receitas
               </h1>
-              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-black">
+              <Badge className="bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-xs font-black">
                 {totalFichas}/{itens.length} fichas
               </Badge>
             </div>
@@ -219,27 +220,27 @@ export function ReceitasChefView({
             <span>{isGestor ? "Novo Prato + Ficha" : "Sugerir Prato Técnico"}</span>
           </Button>
 
-          <Link href={hrefVoltarKds}>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>KDS Cozinha</span>
-            </Button>
+          <Link
+            href={hrefVoltarKds}
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "min-h-10 sm:min-h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+            )}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>KDS Cozinha</span>
           </Link>
 
           {isGestor && (
-            <Link href="/admin/gerencial">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
-              >
-                <BarChart3 className="w-3.5 h-3.5 text-amber-500" />
-                <span>Gerencial &amp; Preços</span>
-              </Button>
+            <Link
+              href="/admin/gerencial"
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "min-h-10 sm:min-h-9 px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+              )}
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-amber-600" />
+              <span>Gerencial &amp; Preços</span>
             </Link>
           )}
         </div>
@@ -309,7 +310,7 @@ export function ReceitasChefView({
                   onClick={() => setSomenteComFicha((v) => !v)}
                   className={`h-9 px-3 rounded-xl text-xs font-bold border transition-all ${
                     somenteComFicha
-                      ? "bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300"
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-700"
                       : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -382,7 +383,7 @@ export function ReceitasChefView({
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground block">
+                            <span className="text-xs font-black uppercase tracking-wider text-muted-foreground block">
                               {item.categoria || "Geral"}
                             </span>
                             <h2 className="text-sm font-black text-foreground leading-snug line-clamp-2">
@@ -390,29 +391,29 @@ export function ReceitasChefView({
                             </h2>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                               {ficha ? (
-                                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-black">
-                                  <Scale className="w-2.5 h-2.5 mr-1" />
+                                <Badge className="bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold tabular-nums">
+                                  <Scale className="w-3 h-3 mr-1" />
                                   {ficha.ingredientes.length} componentes
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="text-[10px] font-bold text-muted-foreground">
+                                <Badge variant="outline" className="text-xs font-semibold text-muted-foreground">
                                   Sem ficha técnica
                                 </Badge>
                               )}
                               {ficha?.estacao && (
-                                <Badge variant="outline" className="text-[10px] font-bold">
-                                  <Flame className="w-2.5 h-2.5 mr-1 text-rose-500" />
+                                <Badge variant="outline" className="text-xs font-semibold">
+                                  <Flame className="w-3 h-3 mr-1 text-primary" />
                                   {ficha.estacao}
                                 </Badge>
                               )}
                               {tempo && (
-                                <Badge variant="outline" className="text-[10px] font-bold">
-                                  <Clock className="w-2.5 h-2.5 mr-1 text-amber-500" />
+                                <Badge variant="outline" className="text-xs font-semibold tabular-nums">
+                                  <Clock className="w-3 h-3 mr-1 text-amber-800" />
                                   {tempo}m
                                 </Badge>
                               )}
                               {rascunhoSemPreco && (
-                                <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                                <Badge className="bg-amber-50 text-amber-900 border border-amber-300 text-xs font-bold">
                                   Aguardando preço
                                 </Badge>
                               )}
@@ -421,14 +422,14 @@ export function ReceitasChefView({
                         </div>
 
                         {ficha?.alergenos && (
-                          <div className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-[11px] font-bold flex items-center gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">Alérgenos: {ficha.alergenos}</span>
+                          <div className="px-3 py-2 rounded-lg bg-red-50 border border-red-300 text-red-900 text-xs font-bold flex items-start gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-700" />
+                            <span className="leading-snug break-words">Alérgenos: {ficha.alergenos}</span>
                           </div>
                         )}
 
                         {ficha && ficha.ingredientes.length > 0 && (
-                          <div className="text-[11px] text-muted-foreground line-clamp-2 border-t border-border/70 pt-2">
+                          <div className="text-xs text-muted-foreground line-clamp-2 border-t border-border/70 pt-2">
                             {ficha.ingredientes
                               .slice(0, 4)
                               .map((i) => `${i.nome}${i.quantidade ? ` (${i.quantidade})` : ""}`)
@@ -439,14 +440,14 @@ export function ReceitasChefView({
                       </button>
 
                       {/* Ações da Cozinha: Consulta, Editar Ficha & Pausar Esgotado */}
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/70">
-                        <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/70">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             onClick={() => setItemConsulta(item)}
-                            className="h-8 px-2.5 text-[11px] font-bold rounded-lg"
+                            className="min-h-11 px-3 text-xs font-bold rounded-xl"
                           >
                             Ver Receita
                           </Button>
@@ -455,19 +456,19 @@ export function ReceitasChefView({
                             size="sm"
                             variant="outline"
                             onClick={() => setItemEdicaoFicha(item)}
-                            className="h-8 px-2.5 text-[11px] font-bold rounded-lg flex items-center gap-1"
+                            className="min-h-11 px-3 text-xs font-bold rounded-xl flex items-center gap-1"
                           >
-                            <Edit3 className="w-3 h-3 text-amber-600" />
+                            <Edit3 className="w-3.5 h-3.5 text-amber-800" />
                             <span>Editar Ficha</span>
                           </Button>
                         </div>
 
-                        <label className="flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <label className="min-h-11 flex items-center gap-2 cursor-pointer shrink-0">
                           <span
-                            className={`text-[10px] font-black uppercase ${
+                            className={`text-xs font-bold uppercase ${
                               item.ativo
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-rose-600 dark:text-rose-400"
+                                ? "text-emerald-700"
+                                : "text-destructive"
                             }`}
                           >
                             {item.ativo ? "No ar" : "Esgotado"}
@@ -506,10 +507,10 @@ export function ReceitasChefView({
 
       {/* Modal para criar prato técnico pela Cozinha / Chef */}
       <Dialog open={modalNovoPratoAberto} onOpenChange={setModalNovoPratoAberto}>
-        <DialogContent className="max-w-md w-[95vw] bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-base font-black flex items-center gap-2">
-              <ChefHat className="w-5 h-5 text-rose-500" />
+        <DialogContent className="max-w-md w-[95vw] max-h-[90dvh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
+          <DialogHeader className="pr-10">
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <ChefHat className="w-5 h-5 text-primary shrink-0" />
               <span>
                 {isGestor ? "Novo Prato no Espaço do Chef" : "Sugerir Prato Técnico (Rascunho)"}
               </span>
@@ -523,77 +524,84 @@ export function ReceitasChefView({
 
           <form onSubmit={handleCriarPratoDoChef} className="space-y-3.5 pt-1">
             <div>
-              <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+              <label htmlFor="chef-novo-nome" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                 Nome do Prato *
               </label>
               <Input
+                id="chef-novo-nome"
                 type="text"
                 value={novoNome}
                 onChange={(e) => setNovoNome(e.target.value)}
                 placeholder="ex: Risoto de Cogumelos Trufado"
-                className="h-10 text-xs rounded-xl font-bold"
+                className="min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl font-semibold"
                 required
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+                <label htmlFor="chef-nova-categoria" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                   Categoria
                 </label>
                 <Input
+                  id="chef-nova-categoria"
                   type="text"
                   value={novaCategoria}
                   onChange={(e) => setNovaCategoria(e.target.value)}
                   placeholder="ex: Pratos Principais"
-                  className="h-10 text-xs rounded-xl"
+                  className="min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+                <label htmlFor="chef-novo-tempo" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                   Preparo (min)
                 </label>
                 <Input
+                  id="chef-novo-tempo"
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={240}
                   value={novoTempoMin}
                   onChange={(e) => setNovoTempoMin(e.target.value)}
-                  className="h-10 text-xs rounded-xl"
+                  className="min-h-11 sm:min-h-10 text-base sm:text-sm tabular-nums rounded-xl"
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+              <label htmlFor="chef-nova-descricao" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                 Descrição de Cardápio
               </label>
               <Input
+                id="chef-nova-descricao"
                 type="text"
                 value={novaDescricao}
                 onChange={(e) => setNovaDescricao(e.target.value)}
                 placeholder="Resumo curto dos principais sabores"
-                className="h-10 text-xs rounded-xl"
+                className="min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl"
               />
             </div>
 
             {isGestor && (
-              <div className="grid grid-cols-2 gap-3 items-end p-3 rounded-xl bg-muted/40 border border-border">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end p-3 rounded-xl bg-muted/40 border border-border">
                 <div>
-                  <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+                  <label htmlFor="chef-novo-preco" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                     Preço de Venda (R$)
                   </label>
                   <Input
+                    id="chef-novo-preco"
                     type="text"
+                    inputMode="decimal"
                     value={novoPreco}
                     onChange={(e) => setNovoPreco(e.target.value)}
                     placeholder="ex: 49,90"
-                    className="h-9 text-xs rounded-xl font-bold"
+                    className="min-h-11 sm:min-h-10 text-base sm:text-sm tabular-nums rounded-xl font-bold"
                   />
                 </div>
-                <label className="flex items-center justify-between gap-2 h-9 px-2 cursor-pointer">
-                  <span className="text-[11px] font-bold text-foreground">Publicar já</span>
+                <label className="flex items-center justify-between gap-2 min-h-11 px-2 cursor-pointer">
+                  <span className="text-xs font-bold text-foreground">Publicar já</span>
                   <Switch
                     checked={publicarImediato}
                     onCheckedChange={setPublicarImediato}
@@ -607,14 +615,14 @@ export function ReceitasChefView({
                 type="button"
                 variant="outline"
                 onClick={() => setModalNovoPratoAberto(false)}
-                className="h-9 px-4 text-xs font-bold rounded-xl"
+                className="min-h-11 sm:min-h-10 px-4 text-xs font-bold rounded-xl"
               >
                 Cancelar
               </Button>
               <Button
                 type="submit"
                 disabled={salvandoNovoPrato || !novoNome.trim()}
-                className="h-9 px-5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-black rounded-xl"
+                className="min-h-11 sm:min-h-10 px-5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold rounded-xl"
               >
                 {salvandoNovoPrato ? "Salvando..." : "Criar & Abrir Ficha"}
               </Button>

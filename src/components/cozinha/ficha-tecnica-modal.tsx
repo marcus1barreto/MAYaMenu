@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -8,12 +8,13 @@ import {
   ChefHat,
   Clock,
   Flame,
-  Link2,
+  ImagePlus,
   Loader2,
   Plus,
   Scale,
   Trash2,
   Utensils,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,10 +30,9 @@ import {
   excluirFichaTecnica,
   salvaFichaPreviewUrlCheck,
 } from "./ficha-helpers";
-import {
-  sanitizarUrlReferenciaExterna,
-  salvarFichaTecnica,
-} from "@/lib/fichas-tecnicas-service";
+import { salvarFichaTecnica } from "@/lib/fichas-tecnicas-service";
+import { ehUrlImagemSeguraCardapio, uploadFotoPrato } from "@/lib/storage-service";
+import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
 import type {
   FichaTecnicaItem,
   IngredienteFichaTecnica,
@@ -76,34 +76,34 @@ export function FichaTecnicaConsultaModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl w-[95vw] max-h-[90vh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
-        <DialogHeader className="text-left space-y-1.5 pb-2 border-b border-border">
+      <DialogContent className="max-w-2xl w-[95vw] max-h-[90dvh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
+        <DialogHeader className="text-left space-y-1.5 pb-2 pr-10 border-b border-border">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[10px] font-black uppercase">
-              <ChefHat className="w-3 h-3 mr-1" />
+            <Badge className="bg-amber-50 text-amber-900 border border-amber-300 text-xs font-bold uppercase">
+              <ChefHat className="w-3.5 h-3.5 mr-1" />
               Ficha Técnica do Chef
             </Badge>
             {ficha?.estacao && (
-              <Badge variant="outline" className="text-[10px] font-bold">
-                <Flame className="w-3 h-3 mr-1 text-rose-500" />
+              <Badge variant="outline" className="text-xs font-semibold">
+                <Flame className="w-3.5 h-3.5 mr-1 text-rose-600" />
                 {ficha.estacao}
               </Badge>
             )}
             {tempoExibido && (
-              <Badge variant="outline" className="text-[10px] font-bold">
-                <Clock className="w-3 h-3 mr-1 text-amber-500" />
+              <Badge variant="outline" className="text-xs font-semibold tabular-nums">
+                <Clock className="w-3.5 h-3.5 mr-1 text-amber-700" />
                 {tempoExibido} min
               </Badge>
             )}
             {ficha?.rendimento && (
-              <Badge variant="outline" className="text-[10px] font-bold">
-                <Scale className="w-3 h-3 mr-1 text-emerald-500" />
+              <Badge variant="outline" className="text-xs font-semibold">
+                <Scale className="w-3.5 h-3.5 mr-1 text-emerald-700" />
                 {ficha.rendimento}
               </Badge>
             )}
           </div>
 
-          <DialogTitle className="text-xl font-black tracking-tight text-foreground pt-1">
+          <DialogTitle className="text-xl font-bold tracking-tight text-foreground pt-1">
             {ficha?.nomeItem || menuItem?.nome || itemNome}
           </DialogTitle>
           {menuItem?.categoria && (
@@ -114,28 +114,30 @@ export function FichaTecnicaConsultaModal({
         </DialogHeader>
 
         <div className="space-y-5 pt-2">
-          {/* Foto de referência (reaproveitada do cardápio sem custo extra, ou URL externa) */}
+          {/* Foto de referência com altura fixa para evitar CLS acima dos alérgenos */}
           {imagemReferencia && (
-            <div className="rounded-2xl overflow-hidden border border-border bg-muted/40 max-h-56 flex items-center justify-center">
+            <div className="relative h-48 sm:h-56 w-full aspect-video rounded-2xl overflow-hidden border border-border bg-muted/40">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={imagemReferencia}
                 alt={ficha?.nomeItem || menuItem?.nome || itemNome}
+                loading="lazy"
+                decoding="async"
                 onError={() => setErroImagem(true)}
-                className="w-full max-h-56 object-cover"
+                className="w-full h-full object-cover"
               />
             </div>
           )}
 
           {/* Alerta de Alérgenos */}
           {ficha?.alergenos && (
-            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 flex items-start gap-2.5 text-rose-700 dark:text-rose-300">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="text-xs">
-                <strong className="uppercase tracking-wider block text-[10px]">
+            <div className="p-3.5 rounded-2xl bg-red-50 border border-red-300 flex items-start gap-2.5 text-red-900">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-700" />
+              <div className="text-xs sm:text-sm min-w-0">
+                <strong className="uppercase tracking-wider block text-xs">
                   Alerta de Alérgenos / Restrições
                 </strong>
-                <span className="font-bold">{ficha.alergenos}</span>
+                <span className="font-bold break-words leading-snug">{ficha.alergenos}</span>
               </div>
             </div>
           )}
@@ -143,12 +145,12 @@ export function FichaTecnicaConsultaModal({
           {/* Componentes e Ingredientes com checklist tátil de bancada */}
           {ficha && ficha.ingredientes.length > 0 ? (
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Scale className="w-3.5 h-3.5 text-amber-500" />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 tabular-nums">
+                  <Scale className="w-3.5 h-3.5 text-amber-700" />
                   <span>Componentes &amp; Porcionamento ({ficha.ingredientes.length})</span>
                 </h3>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Toque para marcar na bancada
                 </span>
               </div>
@@ -163,22 +165,22 @@ export function FichaTecnicaConsultaModal({
                       onClick={() =>
                         setMarcados((prev) => ({ ...prev, [ing.id]: !prev[ing.id] }))
                       }
-                      className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
+                      className={`min-h-11 p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 ${
                         marcado
-                          ? "bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-300"
+                          ? "bg-emerald-50 border-emerald-300 text-emerald-900"
                           : "bg-muted/30 border-border hover:border-foreground/30"
                       }`}
                     >
                       <div className="min-w-0">
                         <span
                           className={`text-sm font-bold block ${
-                            marcado ? "line-through opacity-75" : "text-foreground"
+                            marcado ? "line-through opacity-80" : "text-foreground"
                           }`}
                         >
                           {ing.nome}
                         </span>
                         {ing.observacao && (
-                          <span className="text-[11px] text-muted-foreground block">
+                          <span className="text-xs text-muted-foreground block">
                             {ing.observacao}
                           </span>
                         )}
@@ -186,14 +188,14 @@ export function FichaTecnicaConsultaModal({
 
                       <div className="flex items-center gap-2 shrink-0">
                         {ing.quantidade && (
-                          <span className="px-2.5 py-1 rounded-lg bg-card border border-border text-xs font-black text-foreground">
+                          <span className="px-2.5 py-1 rounded-lg bg-card border border-border text-xs font-bold text-foreground tabular-nums">
                             {ing.quantidade}
                           </span>
                         )}
                         <span
-                          className={`w-5 h-5 rounded-md border flex items-center justify-center ${
+                          className={`w-6 h-6 rounded-md border flex items-center justify-center ${
                             marcado
-                              ? "bg-emerald-500 border-emerald-500 text-white"
+                              ? "bg-emerald-700 border-emerald-700 text-white"
                               : "border-border bg-card"
                           }`}
                         >
@@ -206,7 +208,7 @@ export function FichaTecnicaConsultaModal({
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-2xl bg-muted/40 border border-dashed border-border text-xs text-muted-foreground">
+            <div className="p-4 rounded-2xl bg-muted/40 border border-dashed border-border text-sm text-muted-foreground">
               {ficha
                 ? "Nenhum componente específico listado nesta ficha."
                 : "Este prato ainda não possui ficha técnica cadastrada no Gerencial."}
@@ -221,8 +223,8 @@ export function FichaTecnicaConsultaModal({
           {/* Modo de Preparo */}
           {etapas.length > 0 && (
             <div className="space-y-2.5">
-              <h3 className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-rose-500" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5 text-primary" />
                 <span>Modo de Preparo</span>
               </h3>
               <ol className="space-y-2">
@@ -231,7 +233,7 @@ export function FichaTecnicaConsultaModal({
                     key={index}
                     className="p-3 rounded-xl bg-muted/25 border border-border flex items-start gap-3 text-sm leading-relaxed"
                   >
-                    <span className="w-6 h-6 rounded-lg bg-rose-600 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-lg bg-primary text-primary-foreground font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                       {index + 1}
                     </span>
                     <span className="text-foreground font-medium">{passo}</span>
@@ -243,12 +245,12 @@ export function FichaTecnicaConsultaModal({
 
           {/* Empratamento / Acabamento */}
           {ficha?.observacoesEmpratamento && (
-            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-1">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
                 <Utensils className="w-3.5 h-3.5" />
                 Montagem &amp; Empratamento
               </span>
-              <p className="text-xs sm:text-sm font-semibold text-foreground leading-relaxed">
+              <p className="text-sm font-medium text-foreground leading-relaxed">
                 {ficha.observacoesEmpratamento}
               </p>
             </div>
@@ -284,8 +286,10 @@ export function FichaTecnicaEditorModal({
   const [alergenos, setAlergenos] = useState("");
   const [observacoesEmpratamento, setObservacoesEmpratamento] = useState("");
   const [fotoReferenciaUrl, setFotoReferenciaUrl] = useState("");
+  const [enviandoFoto, setEnviandoFoto] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const inputFotoRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open || !menuItem) return;
@@ -309,6 +313,27 @@ export function FichaTecnicaEditorModal({
     setFotoReferenciaUrl(fichaAtual?.fotoReferenciaUrl || "");
     setErro(null);
   }, [open, menuItem, fichaAtual]);
+
+  const handleUploadFotoMontagem = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const arquivo = e.target.files?.[0];
+    if (!arquivo || !restauranteId) return;
+    if (!arquivo.type.startsWith("image/")) {
+      setErro("Selecione um arquivo de imagem válido (JPG, PNG ou WebP).");
+      return;
+    }
+    setEnviandoFoto(true);
+    setErro(null);
+    try {
+      const url = await uploadFotoPrato(restauranteId, arquivo);
+      setFotoReferenciaUrl(url);
+      notificarToast("Foto de montagem otimizada e salva com sucesso.", "sucesso");
+    } catch (err: unknown) {
+      setErro(err instanceof Error ? err.message : "Falha ao enviar foto de montagem.");
+    } finally {
+      setEnviandoFoto(false);
+      if (inputFotoRef.current) inputFotoRef.current.value = "";
+    }
+  };
 
   const handleAddIngrediente = () => {
     setIngredientes((prev) => [
@@ -336,8 +361,8 @@ export function FichaTecnicaEditorModal({
     if (!menuItem || !restauranteId) return;
 
     const urlLimpa = fotoReferenciaUrl.trim();
-    if (urlLimpa && !sanitizarUrlReferenciaExterna(urlLimpa)) {
-      setErro("Informe uma URL externa válida iniciando com https:// ou deixe em branco.");
+    if (urlLimpa && !ehUrlImagemSeguraCardapio(urlLimpa)) {
+      setErro("Use o upload seguro de foto otimizada (<= 800×800px) ou deixe em branco para reutilizar a foto do cardápio.");
       return;
     }
 
@@ -366,7 +391,13 @@ export function FichaTecnicaEditorModal({
 
   const handleExcluir = async () => {
     if (!menuItem || !restauranteId || !fichaAtual) return;
-    if (!window.confirm(`Remover a ficha técnica de "${menuItem.nome}"?`)) return;
+    const confirmou = await confirmarAcao({
+      titulo: "Remover ficha técnica",
+      descricao: `Deseja remover a ficha técnica de "${menuItem.nome}"?`,
+      textoConfirmar: "Remover ficha",
+      destrutivo: true,
+    });
+    if (!confirmou) return;
     setSalvando(true);
     try {
       await excluirFichaTecnica(restauranteId, menuItem.id);
@@ -378,12 +409,19 @@ export function FichaTecnicaEditorModal({
     }
   };
 
+  const fotoPreviewAtual =
+    (fotoReferenciaUrl.trim() && ehUrlImagemSeguraCardapio(fotoReferenciaUrl.trim())
+      ? fotoReferenciaUrl.trim()
+      : null) ||
+    menuItem?.fotoUrl ||
+    null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl w-[95vw] max-h-[90vh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
-        <DialogHeader>
-          <DialogTitle className="text-lg font-black flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-amber-500" />
+      <DialogContent className="max-w-2xl w-[95vw] max-h-[90dvh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
+        <DialogHeader className="pr-10">
+          <DialogTitle className="text-lg font-bold flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-amber-700 shrink-0" />
             <span>Ficha Técnica &amp; Receita — {menuItem?.nome}</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
@@ -393,23 +431,24 @@ export function FichaTecnicaEditorModal({
 
         <form onSubmit={handleSalvar} className="space-y-4 pt-2">
           {erro && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 text-xs font-semibold">
+            <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-800 text-xs font-semibold">
               {erro}
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+              <label htmlFor="ficha-estacao" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                 Estação / Praça
               </label>
               <Input
+                id="ficha-estacao"
                 type="text"
                 list="estacoes-chef-lista"
                 value={estacao}
                 onChange={(e) => setEstacao(e.target.value)}
                 placeholder="ex: Chapa, Fritadeira"
-                className="h-9 text-xs rounded-xl"
+                className="min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl"
               />
               <datalist id="estacoes-chef-lista">
                 {ESTACOES_SUGERIDAS.map((st) => (
@@ -419,38 +458,41 @@ export function FichaTecnicaEditorModal({
             </div>
 
             <div>
-              <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+              <label htmlFor="ficha-rendimento" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                 Rendimento
               </label>
               <Input
+                id="ficha-rendimento"
                 type="text"
                 value={rendimento}
                 onChange={(e) => setRendimento(e.target.value)}
                 placeholder="ex: 1 porção (350g)"
-                className="h-9 text-xs rounded-xl"
+                className="min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl"
               />
             </div>
 
             <div>
-              <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+              <label htmlFor="ficha-tempo" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                 Tempo Estimado (min)
               </label>
               <Input
+                id="ficha-tempo"
                 type="number"
+                inputMode="numeric"
                 min={1}
                 max={240}
                 value={tempoPreparoMin}
                 onChange={(e) => setTempoPreparoMin(e.target.value)}
                 placeholder="ex: 15"
-                className="h-9 text-xs rounded-xl"
+                className="min-h-11 sm:min-h-10 text-base sm:text-sm tabular-nums rounded-xl"
               />
             </div>
           </div>
 
           {/* Ingredientes / Componentes */}
-          <div className="space-y-2 p-3.5 rounded-2xl bg-muted/30 border border-border">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-foreground">
+          <div className="space-y-3 p-3.5 rounded-2xl bg-muted/30 border border-border">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-foreground">
                 Ingredientes &amp; Componentes
               </span>
               <Button
@@ -458,45 +500,54 @@ export function FichaTecnicaEditorModal({
                 size="sm"
                 variant="outline"
                 onClick={handleAddIngrediente}
-                className="h-7 px-2.5 text-[11px] font-bold rounded-lg flex items-center gap-1"
+                className="min-h-11 sm:min-h-9 px-3 text-xs font-bold rounded-xl flex items-center gap-1.5"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-4 h-4" />
                 <span>Componente</span>
               </Button>
             </div>
 
-            <div className="space-y-2">
-              {ingredientes.map((ing) => (
-                <div key={ing.id} className="grid grid-cols-12 gap-2 items-center">
+            <div className="space-y-2.5">
+              {ingredientes.map((ing, idx) => (
+                <div
+                  key={ing.id}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 sm:p-0 rounded-xl sm:rounded-none bg-card sm:bg-transparent border border-border sm:border-0"
+                >
                   <Input
                     type="text"
+                    aria-label={`Nome do componente ${idx + 1}`}
                     value={ing.nome}
                     onChange={(e) => handleUpdateIngrediente(ing.id, "nome", e.target.value)}
                     placeholder="Componente (ex: Blend bovino)"
-                    className="col-span-5 h-9 text-xs rounded-xl"
+                    className="sm:col-span-5 min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl"
                   />
-                  <Input
-                    type="text"
-                    value={ing.quantidade}
-                    onChange={(e) => handleUpdateIngrediente(ing.id, "quantidade", e.target.value)}
-                    placeholder="Qtd (ex: 180g)"
-                    className="col-span-3 h-9 text-xs rounded-xl font-bold"
-                  />
-                  <Input
-                    type="text"
-                    value={ing.observacao || ""}
-                    onChange={(e) => handleUpdateIngrediente(ing.id, "observacao", e.target.value)}
-                    placeholder="Obs (opcional)"
-                    className="col-span-3 h-9 text-xs rounded-xl"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemoverIngrediente(ing.id)}
-                    className="col-span-1 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10"
-                    title="Remover componente"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="grid grid-cols-12 sm:contents gap-2">
+                    <Input
+                      type="text"
+                      aria-label={`Quantidade do componente ${idx + 1}`}
+                      value={ing.quantidade}
+                      onChange={(e) => handleUpdateIngrediente(ing.id, "quantidade", e.target.value)}
+                      placeholder="Qtd (ex: 180g)"
+                      className="col-span-5 sm:col-span-3 min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl font-semibold tabular-nums"
+                    />
+                    <Input
+                      type="text"
+                      aria-label={`Observação do componente ${idx + 1}`}
+                      value={ing.observacao || ""}
+                      onChange={(e) => handleUpdateIngrediente(ing.id, "observacao", e.target.value)}
+                      placeholder="Obs (opcional)"
+                      className="col-span-5 sm:col-span-3 min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoverIngrediente(ing.id)}
+                      className="col-span-2 sm:col-span-1 min-h-11 min-w-11 sm:min-h-10 sm:min-w-10 flex items-center justify-center rounded-xl text-muted-foreground hover:text-destructive hover:bg-red-50 border border-border sm:border-0"
+                      aria-label={`Remover componente ${ing.nome || idx + 1}`}
+                      title="Remover componente"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -504,77 +555,137 @@ export function FichaTecnicaEditorModal({
 
           {/* Modo de preparo */}
           <div>
-            <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+            <label htmlFor="ficha-modo-preparo" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
               Modo de Preparo (1 passo por linha)
             </label>
             <textarea
+              id="ficha-modo-preparo"
               rows={4}
               value={modoPreparo}
               onChange={(e) => setModoPreparo(e.target.value)}
               placeholder={"Selar o blend na chapa por 3 minutos de cada lado.\nAdicionar cheddar e abafar por 30 segundos.\nMontar no pão selado com o molho da casa."}
-              className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-ring"
+              className="w-full rounded-xl border border-input bg-background px-3 py-2.5 text-base sm:text-sm leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-ring"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+              <label htmlFor="ficha-alergenos" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                 Alérgenos / Alertas
               </label>
               <Input
+                id="ficha-alergenos"
                 type="text"
                 value={alergenos}
                 onChange={(e) => setAlergenos(e.target.value)}
                 placeholder="ex: Glúten, Lactose, Castanhas"
-                className="h-9 text-xs rounded-xl"
+                className="min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl"
               />
             </div>
 
             <div>
-              <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+              <label htmlFor="ficha-empratamento" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                 Empratamento / Acabamento
               </label>
               <Input
+                id="ficha-empratamento"
                 type="text"
                 value={observacoesEmpratamento}
                 onChange={(e) => setObservacoesEmpratamento(e.target.value)}
                 placeholder="ex: Prato aquecido, finalizar com cebolinha"
-                className="h-9 text-xs rounded-xl"
+                className="min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl"
               />
             </div>
           </div>
 
-          {/* Foto sem custo extra no Firebase Storage */}
-          <div className="p-3 rounded-xl bg-muted/30 border border-border space-y-1.5">
-            <label className="text-[11px] font-black uppercase text-muted-foreground flex items-center gap-1.5">
-              <Link2 className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Link de Foto de Montagem (Opcional — Custo Zero)</span>
-            </label>
-            <Input
-              type="url"
-              value={fotoReferenciaUrl}
-              onChange={(e) => setFotoReferenciaUrl(e.target.value)}
-              placeholder="Por padrão usa a foto do cardápio. Cole https://... apenas se quiser outra."
-              className="h-9 text-xs rounded-xl"
-            />
-            {salvaFichaPreviewUrlCheck(fotoReferenciaUrl, menuItem?.fotoUrl) && (
-              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+          {/* Foto de montagem otimizada (<= 800x800px) — reutiliza a do cardápio por padrão */}
+          <div className="p-3.5 rounded-2xl bg-muted/30 border border-border space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-1.5">
+                <ImagePlus className="w-4 h-4 text-emerald-700" />
+                <span>Foto de Montagem (Opcional)</span>
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={inputFotoRef}
+                  id="ficha-upload-foto"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleUploadFotoMontagem}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={enviandoFoto || salvando}
+                  onClick={() => inputFotoRef.current?.click()}
+                  className="min-h-11 sm:min-h-9 px-3 text-xs font-bold rounded-xl"
+                >
+                  {enviandoFoto ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                      Otimizando...
+                    </>
+                  ) : (
+                    <>
+                      <ImagePlus className="w-3.5 h-3.5 mr-1.5" />
+                      Enviar foto de montagem
+                    </>
+                  )}
+                </Button>
+                {fotoReferenciaUrl.trim() && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={enviandoFoto || salvando}
+                    onClick={() => setFotoReferenciaUrl("")}
+                    aria-label="Usar foto padrão do cardápio"
+                    className="min-h-11 sm:min-h-9 px-2.5 text-xs font-semibold text-muted-foreground hover:text-destructive rounded-xl"
+                  >
+                    <X className="w-3.5 h-3.5 mr-1" />
+                    Limpar
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {fotoPreviewAtual && (
+              <div className="relative h-40 sm:h-48 w-full aspect-video rounded-xl overflow-hidden border border-border bg-muted">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={fotoPreviewAtual}
+                  alt={`Prévia de montagem — ${menuItem?.nome || "Prato"}`}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+
+            {salvaFichaPreviewUrlCheck(fotoReferenciaUrl, menuItem?.fotoUrl) ? (
+              <p className="text-xs text-emerald-800 font-medium">
                 {fotoReferenciaUrl.trim()
-                  ? "Usando link externo informado acima."
+                  ? "Usando foto exclusiva de montagem (otimizada até 800×800px)."
                   : "Reaproveitando automaticamente a foto já cadastrada no cardápio (sem custo extra)."}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Envie uma foto de referência para a bancada (redimensionada automaticamente para até 800×800px) ou cadastre a foto no cardápio.
               </p>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border">
             <div>
               {fichaAtual && (
                 <Button
                   type="button"
                   variant="ghost"
-                  disabled={salvando}
+                  disabled={salvando || enviandoFoto}
                   onClick={handleExcluir}
-                  className="text-rose-600 hover:bg-rose-500/10 text-xs font-bold h-9 px-3 rounded-xl"
+                  className="text-destructive hover:bg-red-50 text-xs font-bold min-h-11 sm:min-h-10 px-3 rounded-xl"
                 >
                   Remover Ficha
                 </Button>
@@ -585,16 +696,16 @@ export function FichaTecnicaEditorModal({
               <Button
                 type="button"
                 variant="outline"
-                disabled={salvando}
+                disabled={salvando || enviandoFoto}
                 onClick={() => onOpenChange(false)}
-                className="h-9 px-4 text-xs font-bold rounded-xl"
+                className="min-h-11 sm:min-h-10 px-4 text-xs font-bold rounded-xl"
               >
                 Cancelar
               </Button>
               <Button
                 type="submit"
-                disabled={salvando}
-                className="h-9 px-5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-black rounded-xl flex items-center gap-1.5"
+                disabled={salvando || enviandoFoto}
+                className="min-h-11 sm:min-h-10 px-5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold rounded-xl flex items-center gap-1.5"
               >
                 {salvando && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Salvar Ficha Técnica</span>

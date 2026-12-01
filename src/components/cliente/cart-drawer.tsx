@@ -22,6 +22,9 @@ import {
 import confetti from "canvas-confetti";
 import { salvarVisitaLocal, gerarComprovanteHash } from "@/lib/historico-cliente";
 import { enfileirarPedidoOffline } from "@/lib/offline-queue";
+import { resolverContrasteCorPrimaria } from "@/lib/cor-contraste";
+import { traduzirErroUsuario } from "@/lib/formatadores";
+import { notificarToast } from "@/lib/feedback-ui";
 import cartStorage from "@/lib/cart-storage.cjs";
 
 const { fingerprintQrCredencial, isMesaTokenCacheValido } = cartStorage;
@@ -259,9 +262,12 @@ export function CartDrawer({
         } catch (backendErr: any) {
           const code = String(backendErr?.code || "");
           if (code.includes("permission-denied") || code.includes("failed-precondition")) {
-            alert(
-              backendErr?.message ||
+            notificarToast(
+              traduzirErroUsuario(
+                backendErr,
                 "Não foi possível enviar o pedido para esta mesa. Escaneie o QR Code novamente ou consulte o atendimento."
+              ),
+              "erro"
             );
             setEnviando(false);
             return;
@@ -278,14 +284,13 @@ export function CartDrawer({
               setUsouOffline(true);
             } else {
               console.error("Falha ao enfileirar pedido offline:", backendErr);
-              setErro("Conexão instável e falha ao gravar na fila local. Tente enviar novamente.");
+              setErro("Conexão instável e falha ao salvar no aparelho. Tente enviar novamente.");
               setEnviando(false);
               return;
             }
           } else {
             console.error("Falha ao registrar pedido no backend:", backendErr);
-            const detalhe = code ? ` (${code})` : "";
-            setErro(`Não foi possível enviar o pedido ao servidor${detalhe}. Seus itens continuam no carrinho; tente novamente.`);
+            setErro("Não foi possível enviar seu pedido agora. Seus itens continuam na sacola — tente novamente.");
             setEnviando(false);
             return;
           }
@@ -352,6 +357,8 @@ export function CartDrawer({
     onClose();
   };
 
+  const ctaTema = resolverContrasteCorPrimaria(corPrimaria);
+
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent
@@ -360,18 +367,19 @@ export function CartDrawer({
       >
         {pedidoConcluido && ticketPayloadRaw ? (
           /* TELA DE SUCESSO / TICKET DIGITAL QR CODE */
-          <div className="flex-1 p-6 overflow-y-auto flex flex-col items-center justify-center text-center space-y-5">
-            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shadow-inner">
+          <div className="flex-1 p-6 pb-safe-bottom overflow-y-auto flex flex-col items-center text-center">
+            <div className="my-auto w-full flex flex-col items-center space-y-5">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shadow-inner">
               <CheckCircle2 className="w-9 h-9 stroke-[2.5]" />
             </div>
 
             <div className="space-y-1">
-              <h2 className="text-2xl font-black text-neutral-900 tracking-tight">
+              <h2 className="text-2xl font-bold text-neutral-900 tracking-tight">
                 Pedido Registrado!
               </h2>
-              <p className="text-sm text-neutral-500">
-                Mesa <span className="font-bold text-neutral-800">{mesa}</span> • Cliente:{" "}
-                <span className="font-bold text-neutral-800">{nomeCliente}</span>
+              <p className="text-sm text-neutral-600">
+                Mesa <span className="font-bold text-neutral-900 tabular-nums">{mesa}</span> • Cliente:{" "}
+                <span className="font-bold text-neutral-900">{nomeCliente}</span>
               </p>
             </div>
 
@@ -379,25 +387,25 @@ export function CartDrawer({
             <div
               className={`p-4 rounded-2xl text-left border flex items-start gap-3 max-w-sm w-full ${
                 usouOffline
-                  ? "bg-amber-50 border-amber-200 text-amber-900"
-                  : "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  ? "bg-amber-50 border-amber-300 text-amber-950"
+                  : "bg-emerald-50 border-emerald-300 text-emerald-950"
               }`}
             >
               {usouOffline ? (
-                <WifiOff className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
+                <WifiOff className="w-5 h-5 text-amber-800 flex-shrink-0 mt-0.5" />
               ) : (
-                <QrCode className="w-5 h-5 text-emerald-700 flex-shrink-0 mt-0.5" />
+                <QrCode className="w-5 h-5 text-emerald-800 flex-shrink-0 mt-0.5" />
               )}
               <div className="text-xs leading-relaxed">
                 {usouOffline ? (
                   <>
-                    <strong className="block font-bold mb-0.5">Modo Resiliente (Offline)</strong>
-                    Seu pedido foi salvo no QR Code abaixo! Apresente este código ao garçom para
-                    injetá-lo diretamente na cozinha.
+                    <strong className="block font-bold mb-0.5">Pedido salvo sem internet</strong>
+                    Seu pedido foi salvo no QR Code abaixo. Apresente este código ao garçom para
+                    enviar o pedido à cozinha.
                   </>
                 ) : (
                   <>
-                    <strong className="block font-bold mb-0.5">Ticket Digital Garantido</strong>
+                    <strong className="block font-bold mb-0.5">Comprovante Digital</strong>
                     Seu pedido já foi enviado ao sistema. O QR Code abaixo é seu comprovante digital.
                   </>
                 )}
@@ -413,8 +421,8 @@ export function CartDrawer({
                 includeMargin={true}
                 className="rounded-lg"
               />
-              <span className="mt-2 text-[10px] uppercase font-bold tracking-widest text-neutral-400">
-                Ticket Digital • MAYaMenu
+              <span className="mt-2 text-xs uppercase font-bold tracking-wider text-muted-foreground">
+                Comprovante Digital • MAYaMenu
               </span>
             </div>
 
@@ -425,17 +433,19 @@ export function CartDrawer({
             >
               Concluir e Voltar ao Cardápio
             </Button>
+            </div>
           </div>
         ) : (
           /* TELA DE REVISÃO DO CARRINHO */
           <>
-            <SheetHeader className="p-5 pb-3 border-b border-neutral-100">
-              <div className="flex items-center justify-between">
-                <SheetTitle className="text-xl font-black text-neutral-900">
+            <SheetHeader className="p-5 pb-3 pr-14 border-b border-neutral-100">
+              <div className="flex items-center justify-between gap-2">
+                <SheetTitle className="text-xl font-bold text-neutral-900">
                   Sua Comanda (Mesa {mesa})
                 </SheetTitle>
-                <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                  {itens.length} {itens.length === 1 ? "item" : "itens"}
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider shrink-0 tabular-nums">
+                   {itens.length} {itens.length === 1 ? "item" : "itens"}
+                 {/* Corrigir pluralização para pt-BR natural  */}
                 </span>
               </div>
             </SheetHeader>
@@ -443,23 +453,28 @@ export function CartDrawer({
             <div className="flex-1 p-5 overflow-y-auto space-y-4">
               {/* Identificação do Cliente */}
               <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-200 space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center justify-between">
+                <label
+                  htmlFor="cart-nome-cliente"
+                  className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex flex-wrap items-center justify-between gap-1"
+                >
                   <span>Seu Nome na Mesa *</span>
-                  <span className="text-[10px] text-neutral-500 font-normal">
-                    (Sem cadastro, apenas para o garçom saber quem pediu)
+                  <span className="text-xs text-muted-foreground font-normal normal-case tracking-normal">
+                    Sem cadastro — apenas para identificar quem pediu
                   </span>
                 </label>
                 <Input
+                  id="cart-nome-cliente"
+                  autoComplete="given-name"
                   value={nomeCliente}
                   onChange={(e) => setNomeCliente(e.target.value)}
                   placeholder="Ex: Marcus, Mayara, Pedro..."
                   maxLength={40}
-                  className="bg-white h-11 text-base font-medium rounded-xl border-neutral-300 focus:ring-neutral-900"
+                  className="bg-white min-h-11 text-base font-medium rounded-xl border-neutral-300 focus:ring-neutral-900"
                 />
               </div>
 
               {erro && (
-                <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl flex items-center gap-2">
+                <div className="p-3 bg-red-50 border border-red-300 text-red-800 text-xs rounded-xl flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                   <span>{erro}</span>
                 </div>
@@ -467,8 +482,8 @@ export function CartDrawer({
 
               {/* Lista de Itens */}
               {itens.length === 0 ? (
-                <div className="py-12 text-center text-neutral-400 space-y-2">
-                  <p className="text-sm font-medium">Sua comanda está vazia.</p>
+                <div className="py-12 text-center text-muted-foreground space-y-2">
+                  <p className="text-sm font-semibold text-foreground">Sua comanda está vazia.</p>
                   <p className="text-xs">Escolha pratos e bebidas no cardápio para adicionar.</p>
                 </div>
               ) : (
@@ -476,21 +491,23 @@ export function CartDrawer({
                   {itens.map((it) => (
                     <div
                       key={it.idUnico}
-                      className="p-3.5 bg-white rounded-2xl border border-neutral-200 shadow-xs flex items-center justify-between gap-3"
+                      className="p-3.5 bg-white rounded-2xl border border-neutral-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <div className="flex-1 min-w-0">
-                        <h4 className="text-sm font-bold text-neutral-900 truncate">{it.nome}</h4>
+                      <div className="flex-1 min-w-0 space-y-0.5">
+                        <h4 className="text-sm font-bold text-neutral-900 line-clamp-2 leading-snug">
+                          {it.nome}
+                        </h4>
                         {it.modificadores.length > 0 && (
-                          <p className="text-xs text-neutral-500 truncate">
+                          <p className="text-xs text-neutral-600 break-words leading-snug">
                             {it.modificadores.map((m) => m.opcao).join(", ")}
                           </p>
                         )}
                         {it.observacoes && (
-                          <p className="text-[11px] text-amber-700 italic truncate">
+                          <p className="text-xs text-amber-800 italic break-words leading-snug">
                             Obs: {it.observacoes}
                           </p>
                         )}
-                        <span className="text-xs font-bold text-neutral-800">
+                        <span className="text-xs font-bold text-neutral-900 tabular-nums block pt-0.5">
                           {(it.precoFinal * it.quantidade).toLocaleString("pt-BR", {
                             style: "currency",
                             currency: "BRL",
@@ -498,34 +515,39 @@ export function CartDrawer({
                         </span>
                       </div>
 
-                      {/* Controles de Quantidade */}
-                      <div className="flex items-center gap-1 bg-neutral-100 rounded-xl p-0.5">
+                      <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                        {/* Controles de Quantidade (>= 44x44px) */}
+                        <div className="flex items-center gap-1 bg-neutral-100 rounded-xl p-0.5 border border-neutral-200">
+                          <button
+                            type="button"
+                            onClick={() => atualizarQuantidade(it.idUnico, -1)}
+                            aria-label={`Diminuir quantidade de ${it.nome}`}
+                            className="size-11 flex items-center justify-center text-neutral-700 rounded-lg hover:bg-white transition-colors"
+                          >
+                            <Minus className="w-4 h-4" />
+                          </button>
+                          <span className="w-7 text-center text-sm font-bold text-neutral-900 tabular-nums">
+                            {it.quantidade}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => atualizarQuantidade(it.idUnico, 1)}
+                            aria-label={`Aumentar quantidade de ${it.nome}`}
+                            className="size-11 flex items-center justify-center text-neutral-700 rounded-lg hover:bg-white transition-colors"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+
                         <button
                           type="button"
-                          onClick={() => atualizarQuantidade(it.idUnico, -1)}
-                          className="w-8 h-8 flex items-center justify-center text-neutral-600 rounded-lg hover:bg-white transition-colors"
+                          onClick={() => removerItem(it.idUnico)}
+                          aria-label={`Remover ${it.nome}`}
+                          className="size-11 flex items-center justify-center rounded-xl text-muted-foreground hover:text-destructive hover:bg-red-50 transition-colors"
                         >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="w-6 text-center text-xs font-bold text-neutral-900">
-                          {it.quantidade}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => atualizarQuantidade(it.idUnico, 1)}
-                          className="w-8 h-8 flex items-center justify-center text-neutral-600 rounded-lg hover:bg-white transition-colors"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => removerItem(it.idUnico)}
-                        className="p-2 text-neutral-400 hover:text-red-600 transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
                     </div>
                   ))}
                 </div>
@@ -534,23 +556,23 @@ export function CartDrawer({
 
             {/* Rodapé de Fechamento */}
             {itens.length > 0 && (
-              <div className="p-4 bg-neutral-50 border-t border-neutral-200 space-y-3">
+              <div className="p-4 pb-safe-bottom bg-neutral-50 border-t border-neutral-200 space-y-3">
                 <div className="space-y-1.5 px-1 mb-3">
-                  <div className="flex justify-between items-center text-sm font-medium text-neutral-500">
+                  <div className="flex justify-between items-center text-sm font-medium text-neutral-600">
                     <span>Subtotal</span>
-                    <span>{subtotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
+                    <span className="tabular-nums">{subtotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
                   </div>
-                  {taxaServicoPercentual && taxaServicoPercentual > 0 && (
-                    <div className="flex justify-between items-center text-sm font-medium text-neutral-500">
+                  {typeof taxaServicoPercentual === "number" && taxaServicoPercentual > 0 && (
+                    <div className="flex justify-between items-center text-sm font-medium text-neutral-600">
                       <span>Taxa de Serviço ({taxaServicoPercentual}%)</span>
-                      <span>
+                      <span className="tabular-nums">
                         {(subtotal * (taxaServicoPercentual / 100)).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                       </span>
                     </div>
                   )}
                   <div className="flex justify-between items-end pt-2 border-t border-neutral-200 mt-2">
                     <span className="text-xs font-bold uppercase text-neutral-900">Total</span>
-                    <span className="text-2xl font-black text-neutral-900 tracking-tight">
+                    <span className="text-2xl font-bold text-neutral-900 tracking-tight tabular-nums">
                       {(subtotal + (subtotal * ((taxaServicoPercentual || 0) / 100))).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                     </span>
                   </div>
@@ -560,8 +582,14 @@ export function CartDrawer({
                   type="button"
                   disabled={!podeFinalizar}
                   onClick={handleFinalizarPedido}
-                  style={{ backgroundColor: podeFinalizar ? corPrimaria : undefined }}
-                  className="w-full h-14 text-base font-bold text-white rounded-2xl shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                  style={
+                    podeFinalizar
+                      ? { backgroundColor: ctaTema.bg, color: ctaTema.text }
+                      : undefined
+                  }
+                  className={`w-full h-14 text-base font-bold rounded-2xl shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 ${
+                    !podeFinalizar ? "bg-neutral-200 text-neutral-700 disabled:opacity-100" : ""
+                  }`}
                 >
                   {enviando ? (
                     <span>Registrando Pedido...</span>
@@ -569,7 +597,7 @@ export function CartDrawer({
                     <span>Digite seu nome acima para pedir</span>
                   ) : (
                     <>
-                      <span>Enviar Pedido • Gerar Ticket</span>
+                      <span>Enviar Pedido para a Cozinha</span>
                       <Sparkles className="w-4 h-4" />
                     </>
                   )}

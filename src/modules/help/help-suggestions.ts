@@ -121,7 +121,12 @@ export function obterSugestoesContextuais(rota?: string | null): SugestaoContext
     ];
   }
 
-  if (path.startsWith("/precos") || path.startsWith("/b2b") || path.startsWith("/ativar")) {
+  if (
+    path.startsWith("/precos") ||
+    path.startsWith("/b2b") ||
+    path.startsWith("/parceiros") ||
+    path.startsWith("/ativar")
+  ) {
     return [
       { id: "free-pro", pergunta: "O que está incluso no plano Free e quanto custa expandir?" },
       { id: "pix-sem-taxa", pergunta: "O MAYaMenu cobra taxa sobre pagamentos via Pix?" },

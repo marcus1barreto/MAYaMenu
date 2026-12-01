@@ -43,42 +43,42 @@ export function B2BSelloutView({ metricas, itensMaster }: B2BSelloutViewProps) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 rounded-3xl bg-white border border-neutral-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
               Volume Total Consumido
             </span>
-            <span className="text-3xl font-black text-neutral-950 mt-1 block">
-              {totalUnidades.toLocaleString("pt-BR")} <span className="text-sm font-normal text-neutral-500">unidades</span>
+            <span className="text-3xl font-bold text-neutral-950 mt-1 block tabular-nums">
+              {totalUnidades.toLocaleString("pt-BR")} <span className="text-sm font-normal text-muted-foreground">unidades</span>
             </span>
           </div>
-          <div className="p-3 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600">
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-primary">
             <ShoppingBag className="w-6 h-6" />
           </div>
         </div>
 
         <div className="p-5 rounded-3xl bg-white border border-neutral-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
               Faturamento no Salão
             </span>
-            <span className="text-3xl font-black text-emerald-600 mt-1 block">
-              {totalFaturamento.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+            <span className="text-3xl font-bold text-emerald-700 mt-1 block tabular-nums">
+              {formatarMoedaBRL(totalFaturamento)}
             </span>
           </div>
-          <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-2xl text-emerald-600">
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-700">
             <DollarSign className="w-6 h-6" />
           </div>
         </div>
 
         <div className="p-5 rounded-3xl bg-white border border-neutral-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
               PDVs com Saída Ativa
             </span>
-            <span className="text-3xl font-black text-amber-600 mt-1 block">
-              {totalRestsAtivos} <span className="text-sm font-normal text-neutral-500">restaurantes</span>
+            <span className="text-3xl font-bold text-amber-800 mt-1 block tabular-nums">
+              {totalRestsAtivos} <span className="text-sm font-normal text-muted-foreground">restaurantes</span>
             </span>
           </div>
-          <div className="p-3 bg-amber-50 border border-amber-100 rounded-2xl text-amber-600">
+          <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl text-amber-800">
             <Store className="w-6 h-6" />
           </div>
         </div>
@@ -118,21 +118,25 @@ export function B2BSelloutView({ metricas, itensMaster }: B2BSelloutViewProps) {
                           <img
                             src={itemInfo?.fotoOficialUrl || "/images/demo/coquetel.webp"}
                             alt={m.itemNome}
+                            width={48}
+                            height={48}
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover"
                             onError={(e) => {
                               (e.target as HTMLImageElement).src = "/images/demo/coquetel.webp";
                             }}
                           />
                         </div>
-                        <div>
-                          <span className="text-[10px] uppercase font-bold text-rose-600 block">
+                        <div className="min-w-0">
+                          <span className="text-xs uppercase font-bold text-primary block">
                             {itemInfo?.categoriaSugerida || "Produto Oficial"}
                           </span>
-                          <h4 className="text-sm font-black text-neutral-950">{m.itemNome}</h4>
+                          <h4 className="text-sm font-bold text-neutral-950 line-clamp-2">{m.itemNome}</h4>
                         </div>
                       </div>
 
-                      <span className="text-xs font-mono font-bold text-neutral-600 px-2.5 py-0.5 rounded-full bg-neutral-100 border border-neutral-200">
+                      <span className="text-xs font-semibold text-neutral-700 px-2.5 py-0.5 rounded-full bg-neutral-100 border border-neutral-200 tabular-nums shrink-0">
                         {percTotal}% do mix
                       </span>
                     </div>
@@ -141,7 +145,7 @@ export function B2BSelloutView({ metricas, itensMaster }: B2BSelloutViewProps) {
                     <div className="space-y-1 mt-3">
                       <div className="w-full h-2 rounded-full bg-neutral-100 overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-rose-600 to-amber-500 transition-all duration-500"
+                          className="h-full bg-primary transition-all duration-500"
                           style={{ width: `${percTotal}%` }}
                         />
                       </div>
@@ -150,15 +154,15 @@ export function B2BSelloutView({ metricas, itensMaster }: B2BSelloutViewProps) {
 
                   <div className="pt-3 border-t border-neutral-100 grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-neutral-400 block text-[10px] uppercase font-bold">Total Vendido</span>
-                      <span className="font-black text-neutral-950 text-base">
+                      <span className="text-muted-foreground block text-xs uppercase font-bold">Total Vendido</span>
+                      <span className="font-bold text-neutral-950 text-base tabular-nums">
                         {m.totalUnidadesVendidas} un.
                       </span>
                     </div>
 
                     <div>
-                      <span className="text-neutral-400 block text-[10px] uppercase font-bold">Faturamento PDV</span>
-                      <span className="font-black text-emerald-600 text-base">
+                      <span className="text-muted-foreground block text-xs uppercase font-bold">Faturamento PDV</span>
+                      <span className="font-bold text-emerald-700 text-base tabular-nums">
                         {formatarMoedaBRL(m.faturamentoTotalEstimado)}
                       </span>
                     </div>
@@ -169,8 +173,8 @@ export function B2BSelloutView({ metricas, itensMaster }: B2BSelloutViewProps) {
                     if (ultimaMs === null) return null;
                     const dt = new Date(ultimaMs);
                     return (
-                      <div className="text-[10px] text-neutral-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-neutral-400" />
+                      <div className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                         <span>
                           Última saída: {dt.toLocaleDateString("pt-BR")} às{" "}
                           {dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}

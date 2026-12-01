@@ -12,8 +12,8 @@ export default function SuperAdminDiagnosticoPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-neutral-950 flex items-center justify-center text-white">
-          <div className="text-sm font-semibold tracking-wider uppercase animate-pulse">
+        <div className="min-h-screen bg-background flex items-center justify-center text-foreground">
+          <div className="text-sm font-semibold tracking-wider uppercase text-muted-foreground animate-pulse">
             Carregando Diagnóstico SuperAdmin...
           </div>
         </div>

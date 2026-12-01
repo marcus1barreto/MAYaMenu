@@ -6,14 +6,16 @@ import { decodeTicket, type TicketPayload } from "@/lib/ticket";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Camera, CheckCircle2, AlertTriangle, RefreshCw } from "lucide-react";
+import type { MenuItem } from "@/types";
 
 interface QrScannerModalProps {
   isOpen: boolean;
   onClose: () => void;
   onTicketLido: (ticket: TicketPayload) => void;
+  cardapio?: MenuItem[];
 }
 
-export function QrScannerModal({ isOpen, onClose, onTicketLido }: QrScannerModalProps) {
+export function QrScannerModal({ isOpen, onClose, onTicketLido, cardapio }: QrScannerModalProps) {
   const [iniciando, setIniciando] = useState(false);
   const [erroCamera, setErroCamera] = useState<string | null>(null);
   const [ticketSucesso, setTicketSucesso] = useState<TicketPayload | null>(null);
@@ -104,10 +106,10 @@ export function QrScannerModal({ isOpen, onClose, onTicketLido }: QrScannerModal
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md p-6 bg-white text-neutral-900 rounded-3xl border-2 border-neutral-200/90 shadow-2xl">
-        <DialogHeader className="flex flex-row items-center justify-between pb-2 border-b border-neutral-100">
-          <DialogTitle className="text-lg font-black text-neutral-950 flex items-center gap-2">
-            <Camera className="w-5 h-5 text-rose-600" />
+      <DialogContent className="max-w-md w-[95vw] max-h-[90dvh] overflow-y-auto p-5 sm:p-6 pb-safe-bottom bg-white text-neutral-900 rounded-3xl border border-neutral-200 shadow-2xl">
+        <DialogHeader className="flex flex-row items-center justify-between pb-2 pr-10 border-b border-neutral-100">
+          <DialogTitle className="text-lg font-bold text-neutral-950 flex items-center gap-2">
+            <Camera className="w-5 h-5 text-primary" />
             <span>Leitor de Ticket Offline</span>
           </DialogTitle>
         </DialogHeader>
@@ -115,55 +117,61 @@ export function QrScannerModal({ isOpen, onClose, onTicketLido }: QrScannerModal
         {ticketSucesso ? (
           /* RESULTADO DA LEITURA */
           <div className="space-y-4 py-2 animate-in fade-in duration-300">
-            <div className="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200/90 flex items-start gap-3 text-neutral-950 shadow-xs">
-              <CheckCircle2 className="w-6 h-6 flex-shrink-0 mt-0.5 text-emerald-600" />
-              <div>
-                <h4 className="text-sm font-black text-neutral-950">
-                  {ticketSucesso.tot !== undefined ? "MAYa Sync-QR (Comanda-Espelho)" : "Ticket Válido Reconhecido!"}
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 flex items-start gap-3 text-neutral-950 shadow-xs">
+              <CheckCircle2 className="w-6 h-6 flex-shrink-0 mt-0.5 text-emerald-700" />
+              <div className="min-w-0">
+                <h4 className="text-sm font-bold text-neutral-950">
+                  {ticketSucesso.tot !== undefined ? "Comanda Digital Offline" : "Pedido Offline Reconhecido!"}
                 </h4>
-                <p className="text-xs text-neutral-600 mt-0.5">
+                <p className="text-xs text-neutral-700 mt-0.5 tabular-nums">
                   Mesa <strong className="text-neutral-950 font-bold">{ticketSucesso.t}</strong> • Cliente:{" "}
                   <strong className="text-neutral-950 font-bold">{ticketSucesso.c.n}</strong>
                 </p>
                 {ticketSucesso.tot !== undefined ? (
-                  <p className="text-sm font-black text-emerald-700 mt-1 font-mono">
+                  <p className="text-sm font-bold text-emerald-800 mt-1 font-sans tabular-nums">
                     Total a Cobrar: {ticketSucesso.tot.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                   </p>
                 ) : (
-                  <p className="text-[11px] text-neutral-500 font-semibold mt-0.5">
+                  <p className="text-xs text-muted-foreground font-semibold mt-0.5 tabular-nums">
                     Itens no pedido: {ticketSucesso.i.reduce((acc, it) => acc + it.q, 0)}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="p-3 bg-neutral-50 rounded-xl space-y-2 max-h-44 overflow-y-auto text-xs border-2 border-neutral-200/80">
-              <span className="text-[10px] uppercase font-black text-neutral-600 block tracking-wider">
+            <div className="p-3 bg-neutral-50 rounded-xl space-y-2 max-h-44 overflow-y-auto text-xs border border-neutral-200">
+              <span className="text-xs uppercase font-bold text-muted-foreground block tracking-wider">
                 Resumo dos Itens
               </span>
-              {ticketSucesso.i.map((it, idx) => (
-                <div key={idx} className="flex justify-between border-b border-neutral-200 pb-1.5 last:border-none">
-                  <div>
-                    <span className="font-bold text-neutral-950">{it.q}x</span> Item ({it.id})
-                    {it.m && it.m.length > 0 && (
-                      <p className="text-rose-600 text-[11px] font-semibold">
-                        {it.m.map(([g, o]) => `${g}: ${o}`).join(", ")}
-                      </p>
-                    )}
-                    {it.o && <p className="text-amber-700 text-[10px] italic">Obs: {it.o}</p>}
+              {ticketSucesso.i.map((it, idx) => {
+                const nomeResolvido = cardapio?.find((m) => m.id === it.id)?.nome;
+                return (
+                  <div key={idx} className="flex justify-between border-b border-neutral-200 pb-1.5 last:border-none">
+                    <div className="min-w-0">
+                      <span className="font-bold text-neutral-950 tabular-nums">{it.q}x</span>{" "}
+                      <span className="font-semibold text-neutral-900 break-words">
+                        {nomeResolvido || `Item (${it.id})`}
+                      </span>
+                      {it.m && it.m.length > 0 && (
+                        <p className="text-primary text-xs font-semibold break-words">
+                          {it.m.map(([g, o]) => `${g}: ${o}`).join(", ")}
+                        </p>
+                      )}
+                      {it.o && <p className="text-amber-900 text-xs italic break-words">Obs: {it.o}</p>}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <Button
               type="button"
               onClick={handleConfirmarInjecao}
-              className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-md shadow-emerald-600/20"
+              className="w-full h-12 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-sm"
             >
               {ticketSucesso.tot !== undefined
-                ? `Receber & Sincronizar Mesa ${ticketSucesso.t}`
-                : "Injetar Pedido no Sistema"}
+                ? `Receber e Sincronizar Mesa ${ticketSucesso.t}`
+                : "Enviar Pedido para a Cozinha"}
             </Button>
           </div>
         ) : (

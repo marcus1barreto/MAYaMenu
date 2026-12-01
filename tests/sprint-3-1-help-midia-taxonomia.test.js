@@ -462,6 +462,61 @@ async function main() {
     assert.strictEqual(textUtils.slugifyTexto("Bistrô São João! 2026"), "bistro-sao-joao-2026");
   });
 
+  await runTest("Fase UX-1 (UX-P0-05, UX-P0-18): resolverContrasteCorPrimaria garante WCAG AA >= 4.5:1 e feedback-ui opera sem window.alert", async () => {
+    const corContraste = carregarModuloTs("src/lib/cor-contraste.ts");
+    const feedbackUi = carregarModuloTs("src/lib/feedback-ui.ts");
+
+    const amostras = [
+      "#E11D48",
+      "#EA1D2C",
+      "#06B6D4",
+      "#F97316",
+      "#D97706",
+      "#059669",
+      "#C26D2B",
+      "#FFFF00",
+      "#FFFFFF",
+      "#000000",
+      "#888888",
+      "cor-invalida",
+      "",
+    ];
+
+    for (const hex of amostras) {
+      const res = corContraste.resolverContrasteCorPrimaria(hex);
+      assert.ok(
+        res.contrast >= 4.5,
+        `Contraste abaixo de 4.5:1 para "${hex}": ${JSON.stringify(res)}`
+      );
+      assert.ok(res.text === "#FFFFFF" || res.text === "#111827");
+    }
+
+    // Cores claras devem escolher texto escuro; vermelho oficial mantém texto branco
+    assert.strictEqual(corContraste.resolverContrasteCorPrimaria("#FFFF00").text, "#111827");
+    assert.strictEqual(corContraste.resolverContrasteCorPrimaria("#E11D48").text, "#FFFFFF");
+
+    // Barramento de toast e confirmação sem window.alert/confirm
+    const recebidos = [];
+    const unsubToast = feedbackUi.assinarToasts((t) => recebidos.push(t));
+    feedbackUi.notificarToast("Pedido atualizado", "sucesso");
+    unsubToast();
+    assert.strictEqual(recebidos.length, 1);
+    assert.strictEqual(recebidos[0].mensagem, "Pedido atualizado");
+    assert.strictEqual(recebidos[0].tipo, "sucesso");
+
+    const unsubConfirm = feedbackUi.assinarConfirmacoes((pedido) => {
+      assert.strictEqual(pedido.titulo, "Excluir item");
+      pedido.resolver(true);
+    });
+    const confirmado = await feedbackUi.confirmarAcao({
+      titulo: "Excluir item",
+      descricao: "Confirma?",
+      destrutivo: true,
+    });
+    unsubConfirm();
+    assert.strictEqual(confirmado, true);
+  });
+
   await runTest("Regra de ouro de desacoplamento: módulos Help e Taxonomia não importam Mesa, Garçom ou Comanda", () => {
     const arquivos = [
       "src/lib/taxonomia-canonica.ts",
@@ -482,6 +537,30 @@ async function main() {
         `Import acoplado detectado em ${rel}: ${linhasImport}`
       );
     }
+  });
+
+  await runTest("Fase UX-3: formatarMetodoPagamento, traduzirErroUsuario e sugestões de /parceiros em pt-BR", () => {
+    const formatadores = carregarModuloTs("src/lib/formatadores.ts");
+    assert.strictEqual(formatadores.formatarMetodoPagamento("pix"), "Pix");
+    assert.strictEqual(formatadores.formatarMetodoPagamento("cartao_garcom"), "Cartão (no salão)");
+    assert.strictEqual(formatadores.formatarMetodoPagamento("DINHEIRO_GARCOM"), "Dinheiro (no salão)");
+    assert.strictEqual(formatadores.formatarMetodoPagamento(undefined), "Confirmado");
+    assert.strictEqual(formatadores.formatarMetodoPagamento("desconhecido_xyz"), "Confirmado");
+
+    const fallback = "Não foi possível concluir agora.";
+    assert.strictEqual(formatadores.traduzirErroUsuario(new Error("internal"), fallback), fallback);
+    assert.strictEqual(
+      formatadores.traduzirErroUsuario(new Error("Missing or insufficient permissions."), fallback),
+      fallback
+    );
+    assert.strictEqual(
+      formatadores.traduzirErroUsuario(new Error("Mesa já está encerrada. (functions/failed-precondition)"), fallback),
+      "Mesa já está encerrada."
+    );
+    assert.strictEqual(formatadores.traduzirErroUsuario(null, fallback), fallback);
+
+    const sugestoesParceiros = helpSuggestions.obterSugestoesContextuais("/parceiros");
+    assert.ok(Array.isArray(sugestoesParceiros) && sugestoesParceiros.length > 0);
   });
 
   console.log("\n=================================================");

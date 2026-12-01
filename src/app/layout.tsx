@@ -1,15 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import type { ReactNode } from "react";
-import { Geist, Geist_Mono, Inter, Playfair_Display } from "next/font/google";
+import { Suspense, type ReactNode } from "react";
+import { Geist_Mono, Inter } from "next/font/google";
 import { SerwistProvider } from "@serwist/turbopack/react";
 import { OfflineBanner } from "@/components/ui/offline-banner";
+import { UiFeedbackHost } from "@/components/ui/ui-feedback-host";
 import { BannerLancamentoContato } from "@/components/suporte/banner-lancamento-contato";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -18,11 +14,6 @@ const geistMono = Geist_Mono({
 
 const inter = Inter({
   variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
   subsets: ["latin"],
 });
 
@@ -46,7 +37,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#111111",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -56,12 +47,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${playfair.variable} h-full antialiased`}
+      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <BannerLancamentoContato />
+        <Suspense fallback={null}>
+          <BannerLancamentoContato />
+        </Suspense>
         <OfflineBanner />
         <SerwistProvider swUrl="/serwist/sw.js">{children}</SerwistProvider>
+        <UiFeedbackHost />
       </body>
     </html>
   );

@@ -26,8 +26,9 @@ import {
   Printer,
   Receipt,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import {
   SuperAdminAcessoBloqueado,
   useSuperAdminOperadorAuth,
@@ -60,9 +61,9 @@ const FAQS_SUPERADMIN: SuperAdminFaq[] = [
   },
   {
     categoria: "planos",
-    pergunta: "O que ocorre quando um restaurante no plano Free ultrapassa 15 pratos ou 5 mesas?",
+    pergunta: "O que ocorre quando um restaurante no Plano Gratuito atinge o limite de 5 mesas?",
     resposta:
-      "A interface administrativa do restaurante avisa o lojista com um alerta de cota atingida e bloqueia a adição de novos pratos ou mesas até que itens sejam removidos ou um upgrade para o plano Pro/VIP seja concedido pelo SuperAdmin. Os itens já existentes continuam funcionando normalmente no salão.",
+      "O cardápio é ilimitado em todos os planos. Quando o estabelecimento precisa de mais de 5 mesas ativas, o painel avisa o gestor para contratar mesas extras sob demanda (R$ 8,00/mês por mesa) ou migrar para o Plano Pro (até 20 mesas). As mesas e itens do cardápio já ativos continuam operando normalmente no salão.",
   },
   {
     categoria: "planos",
@@ -86,7 +87,9 @@ const FAQS_SUPERADMIN: SuperAdminFaq[] = [
 
 export function SuperAdminHelpView() {
   const authOperador = useSuperAdminOperadorAuth();
-  const [faqAberta, setFaqAberta] = useState<number | null>(0);
+  const [faqAberta, setFaqAberta] = useState<string | null>(
+    FAQS_SUPERADMIN[0]?.pergunta ?? null
+  );
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState<"todas" | "licencas" | "planos" | "auditoria" | "seguranca" | "hardware">("todas");
 
@@ -129,11 +132,11 @@ export function SuperAdminHelpView() {
                   <span className="font-black text-sm tracking-tight text-neutral-950">
                     MAYaRAnas HQ
                   </span>
-                  <Badge variant="outline" className="text-[10px] uppercase font-bold py-0 h-4 border-rose-200 bg-rose-50 text-rose-700">
+                  <Badge variant="outline" className="text-xs uppercase font-bold py-0 border-rose-200 bg-rose-50 text-rose-700">
                     Manual Executivo
                   </Badge>
                 </div>
-                <p className="text-[11px] text-neutral-500">
+                <p className="text-xs text-neutral-500">
                   Guia Oficial de Governança, Licenças & Operações
                 </p>
               </div>
@@ -141,15 +144,15 @@ export function SuperAdminHelpView() {
           </div>
 
           <div className="hidden lg:flex items-center gap-5 text-xs font-bold text-neutral-600">
-            <a href="#fabrica-lote" className="hover:text-rose-600 transition-colors flex items-center gap-1">
+            <a href="#fabrica-lote" className="hover:text-rose-600 transition-colors flex items-center gap-1.5">
               <span>Fábrica de Licenças</span>
-              <span className="px-1 py-0.2 rounded text-[8px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
                 NOVO
               </span>
             </a>
-            <a href="#hardware-pix" className="hover:text-rose-600 transition-colors flex items-center gap-1">
-              <span>Web Serial & Pix</span>
-              <span className="px-1 py-0.2 rounded text-[8px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+            <a href="#hardware-pix" className="hover:text-rose-600 transition-colors flex items-center gap-1.5">
+              <span>Impressora USB & Pix</span>
+              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
                 NOVO
               </span>
             </a>
@@ -168,23 +171,25 @@ export function SuperAdminHelpView() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Link href="/manual" target="_blank">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-3 rounded-xl border-neutral-300 hover:bg-neutral-100 text-neutral-700 text-xs font-bold"
-              >
-                <BookOpen className="w-3.5 h-3.5 mr-1 text-rose-600" />
-                Manual do Salão
-              </Button>
+            <Link
+              href="/manual"
+              target="_blank"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "min-h-10 sm:min-h-8 px-3 rounded-xl border-neutral-300 hover:bg-neutral-100 text-neutral-700 text-xs font-bold inline-flex items-center gap-1"
+              )}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-rose-600" />
+              <span>Manual do Salão</span>
             </Link>
-            <Link href="/superadmin">
-              <Button
-                size="sm"
-                className="h-8 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow-sm"
-              >
-                Painel SuperAdmin
-              </Button>
+            <Link
+              href="/superadmin"
+              className={cn(
+                buttonVariants({ variant: "default", size: "sm" }),
+                "min-h-10 sm:min-h-8 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm"
+              )}
+            >
+              Painel SuperAdmin
             </Link>
           </div>
         </div>
@@ -229,7 +234,7 @@ export function SuperAdminHelpView() {
             </div>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-neutral-900">Seleção de Pacotes</h3>
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800">
+              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-amber-100 text-amber-800">
                 5 a 50 un
               </span>
             </div>
@@ -244,7 +249,7 @@ export function SuperAdminHelpView() {
             </div>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-neutral-900">Exportação Planilha (.csv)</h3>
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">
+              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">
                 UTF-8 BOM
               </span>
             </div>
@@ -259,7 +264,7 @@ export function SuperAdminHelpView() {
             </div>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-neutral-900">Disparo WhatsApp / Slack</h3>
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-rose-100 text-rose-800">
+              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-800">
                 1 Clique
               </span>
             </div>
@@ -355,35 +360,35 @@ export function SuperAdminHelpView() {
                     FREE
                   </Badge>
                 </td>
-                <td className="p-4 font-mono font-semibold">Sem limite</td>
-                <td className="p-4 font-mono font-semibold">5 mesas (+ extras R$ 8/mês)</td>
-                <td className="p-4 text-emerald-600 font-bold">Sim</td>
-                <td className="p-4 text-emerald-600 font-bold">Sim</td>
-                <td className="p-4 text-neutral-500">Degustação, cafeterias pequenas, food trucks</td>
+                <td className="p-4 font-semibold tabular-nums">Sem limite</td>
+                <td className="p-4 font-semibold tabular-nums">5 mesas (+ extras R$ 8,00/mês)</td>
+                <td className="p-4 text-emerald-700 font-bold">Sim</td>
+                <td className="p-4 text-emerald-700 font-bold">Sim</td>
+                <td className="p-4 text-neutral-600">Degustação, cafeterias pequenas, food trucks</td>
               </tr>
               <tr className="hover:bg-neutral-50/60">
                 <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">
-                  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 font-bold">
+                  <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900 font-bold">
                     PRO
                   </Badge>
                 </td>
-                <td className="p-4 font-mono font-semibold">Sem limite</td>
-                <td className="p-4 font-mono font-semibold">20 mesas (+ extras R$ 8/mês)</td>
-                <td className="p-4 text-emerald-600 font-bold">Sim</td>
-                <td className="p-4 text-emerald-600 font-bold">Sim</td>
-                <td className="p-4 text-neutral-500">Restaurantes de salão médio, pizzarias, bares</td>
+                <td className="p-4 font-semibold tabular-nums">Sem limite</td>
+                <td className="p-4 font-semibold tabular-nums">20 mesas (+ extras R$ 8,00/mês)</td>
+                <td className="p-4 text-emerald-700 font-bold">Sim</td>
+                <td className="p-4 text-emerald-700 font-bold">Sim</td>
+                <td className="p-4 text-neutral-600">Restaurantes de salão médio, pizzarias, bares</td>
               </tr>
               <tr className="hover:bg-neutral-50/60">
                 <td className="p-4 font-bold text-neutral-900 flex items-center gap-2">
-                  <Badge variant="outline" className="border-purple-300 bg-purple-50 text-purple-800 font-bold">
+                  <Badge className="border-neutral-900 bg-neutral-900 text-white font-bold">
                     ENTERPRISE (Futuro)
                   </Badge>
                 </td>
-                <td className="p-4 font-mono text-purple-700 font-black">Sem limite</td>
-                <td className="p-4 font-mono text-purple-700 font-black">Até 999 mesas</td>
-                <td className="p-4 text-emerald-600 font-bold">Sim</td>
-                <td className="p-4 text-emerald-600 font-bold">Sim</td>
-                <td className="p-4 text-neutral-500">Grandes operações e redes (etapa futura)</td>
+                <td className="p-4 text-neutral-900 font-bold tabular-nums">Sem limite</td>
+                <td className="p-4 text-neutral-900 font-bold tabular-nums">Até 999 mesas</td>
+                <td className="p-4 text-emerald-700 font-bold">Sim</td>
+                <td className="p-4 text-emerald-700 font-bold">Sim</td>
+                <td className="p-4 text-neutral-600">Grandes operações e redes (etapa futura)</td>
               </tr>
             </tbody>
           </table>
@@ -542,8 +547,8 @@ export function SuperAdminHelpView() {
                 Nenhuma dúvida correspondente à sua busca.
               </div>
             ) : (
-              faqsFiltradas.map((faq, index) => {
-                const aberta = faqAberta === index;
+              faqsFiltradas.map((faq) => {
+                const aberta = faqAberta === faq.pergunta;
                 return (
                   <div
                     key={faq.pergunta}
@@ -551,7 +556,8 @@ export function SuperAdminHelpView() {
                   >
                     <button
                       type="button"
-                      onClick={() => setFaqAberta(aberta ? null : index)}
+                      aria-expanded={aberta}
+                      onClick={() => setFaqAberta(aberta ? null : faq.pergunta)}
                       className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 font-bold text-xs sm:text-sm text-neutral-900 hover:text-rose-600"
                     >
                       <span className="flex items-center gap-2.5">
@@ -579,24 +585,24 @@ export function SuperAdminHelpView() {
       </section>
 
       {/* FOOTER */}
-      <footer className="py-10 px-4 sm:px-6 bg-neutral-900 text-neutral-400 text-xs border-t border-neutral-800">
+      <footer className="py-10 px-4 sm:px-6 bg-white text-neutral-600 text-xs border-t border-neutral-200">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-lg bg-rose-600 flex items-center justify-center font-black text-white text-xs">
               M
             </div>
-            <span className="font-bold text-white">MAYaRAnas SuperAdmin HQ</span>
+            <span className="font-bold text-neutral-900">MAYaRAnas Sistemas • SuperAdmin HQ</span>
             <span>• Painel de Governança Geral</span>
           </div>
 
           <div className="flex items-center gap-6">
-            <Link href="/superadmin" className="hover:text-white transition-colors">
+            <Link href="/superadmin" className="hover:text-neutral-950 font-semibold transition-colors">
               Painel SuperAdmin
             </Link>
-            <Link href="/manual" className="hover:text-white transition-colors">
+            <Link href="/manual" className="hover:text-neutral-950 font-semibold transition-colors">
               Manual do Salão
             </Link>
-            <a href="#fabrica-lote" className="hover:text-white transition-colors">
+            <a href="#fabrica-lote" className="hover:text-neutral-950 font-semibold transition-colors">
               Voltar ao Topo
             </a>
           </div>

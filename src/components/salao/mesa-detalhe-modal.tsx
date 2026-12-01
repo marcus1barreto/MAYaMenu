@@ -14,9 +14,10 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import {
   Users,
   DollarSign,
@@ -41,6 +42,8 @@ import type { PedidoFilaOffline } from "@/lib/offline-queue";
 import { BotaoImprimirCaixa } from "@/components/caixa/botao-imprimir-caixa";
 import { functions } from "@/lib/firebase";
 import { httpsCallable } from "firebase/functions";
+import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
+import { traduzirErroUsuario } from "@/lib/formatadores";
 
 interface MesaDetalheModalProps {
   mesa: MesaOperacional | null;
@@ -140,6 +143,10 @@ export function MesaDetalheModal({
   };
 
   useEffect(() => {
+    setObservacao(observacaoInicial || "");
+  }, [mesa?.numero, observacaoInicial]);
+
+  useEffect(() => {
     const restTarget = (restauranteId || slug || "").trim();
     if (!isOpen || !mesa?.numero || !restTarget) {
       setQrCredencialMesa(null);
@@ -161,7 +168,7 @@ export function MesaDetalheModal({
 
   const handleMarcarEntregue = async (refPath?: string) => {
     if (!refPath) {
-      alert("Não foi possível localizar o identificador do pedido no Firestore.");
+      notificarToast("Não foi possível localizar o identificador do pedido no sistema.", "erro");
       return;
     }
     setAtualizandoEntregaId(refPath);
@@ -169,7 +176,7 @@ export function MesaDetalheModal({
       await atualizarStatusPedido(refPath, "entregue");
     } catch (err) {
       console.error("Erro ao marcar pedido como entregue:", err);
-      alert("Falha ao atualizar o status do pedido no Firestore. Tente novamente.");
+      notificarToast("Falha ao atualizar o status do pedido no sistema. Tente novamente.", "erro");
     } finally {
       setAtualizandoEntregaId(null);
     }
@@ -287,7 +294,12 @@ export function MesaDetalheModal({
     const idRestauranteFinal = restauranteId || slug;
     if (!idRestauranteFinal || !mesa?.numero || !clienteId) return;
 
-    if (!confirm(`Confirmar o pagamento da comanda de ${nomeCliente || "Cliente"}?`)) {
+    const confirmou = await confirmarAcao({
+      titulo: "Confirmar pagamento da comanda",
+      descricao: `Confirmar o pagamento da comanda de ${nomeCliente || "Cliente"}?`,
+      textoConfirmar: "Confirmar pagamento",
+    });
+    if (!confirmou) {
       return;
     }
 
@@ -295,10 +307,10 @@ export function MesaDetalheModal({
       setEncerrando(true);
       const pagamentoConfirmado = await onMarcarPago(mesa.numero, clienteId);
       if (!pagamentoConfirmado) return;
-      alert("Pagamento confirmado! A mesa permanece ocupada até você clicar em 'Encerrar e Liberar Mesa'.");
+      notificarToast("Pagamento confirmado! A mesa permanece ocupada até você clicar em 'Encerrar e Liberar Mesa'.", "sucesso");
     } catch (error) {
       console.error("Erro ao fechar conta:", error);
-      alert("Erro ao encerrar a mesa. Tente novamente.");
+      notificarToast("Erro ao confirmar o pagamento. Tente novamente.", "erro");
     } finally {
       setEncerrando(false);
     }
@@ -307,30 +319,34 @@ export function MesaDetalheModal({
   const handleEncerrarMesa = async () => {
     if (!mesa?.numero) return;
 
-    // Confirmação de segurança dupla para o garçom
-    if (!confirm("Tem certeza que deseja fechar esta conta e liberar a mesa?")) return;
+    const confirmou = await confirmarAcao({
+      titulo: `Encerrar e liberar Mesa ${mesa.numero}`,
+      descricao: "Tem certeza que deseja fechar esta conta e liberar a mesa?",
+      textoConfirmar: "Liberar mesa",
+    });
+    if (!confirmou) return;
 
     try {
       setEncerrando(true);
       if (!comandasComItens.length) {
-        alert("Não há comandas para liberar nesta mesa.");
+        notificarToast("Não há comandas para liberar nesta mesa.", "aviso");
         return;
       }
       const temComandaComSaldoEmAberto = comandasComItens.some(
         (c) => c.status !== "pago" && (c.subtotal || 0) > 0
       );
       if (temComandaComSaldoEmAberto) {
-        alert("Confirme o pagamento de todas as comandas antes de liberar a mesa.");
+        notificarToast("Confirme o pagamento de todas as comandas antes de liberar a mesa.", "aviso");
         return;
       }
       // O backend confirma os estados financeiros e grava o histórico atomicamente.
       const mesaLiberada = await onLiberarMesa(mesa.numero);
       if (!mesaLiberada) return;
-      alert("Mesa liberada com sucesso.");
+      notificarToast("Mesa liberada com sucesso.", "sucesso");
       onClose();
     } catch (error) {
       console.error("Erro ao fechar conta da mesa:", error);
-      alert("Erro ao encerrar a mesa. Tente novamente.");
+      notificarToast("Erro ao encerrar a mesa. Tente novamente.", "erro");
     } finally {
       setEncerrando(false);
     }
@@ -352,34 +368,34 @@ export function MesaDetalheModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[92vh] bg-card border-border text-card-foreground p-0 flex flex-col rounded-3xl overflow-hidden shadow-2xl">
+      <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[92dvh] bg-card border-border text-card-foreground p-0 flex flex-col rounded-3xl overflow-hidden shadow-2xl">
         {/* HEADER DA MESA */}
-        <DialogHeader className="p-5 sm:p-6 bg-muted/20 border-b border-border flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+        <DialogHeader className="p-4 sm:p-6 bg-muted/20 border-b border-border flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 pr-12">
+            <div className="flex items-center gap-3 min-w-0">
               <div
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-xl shadow-sm shrink-0 ${mesa.status === "conta_pedida"
-                    ? "bg-primary text-primary-foreground animate-pulse"
+                className={`w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl tabular-nums shadow-sm shrink-0 ${mesa.status === "conta_pedida"
+                    ? "bg-primary text-primary-foreground"
                     : mesa.status === "paga_ocupada"
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-emerald-700 text-white"
                       : mesa.status === "ocupada"
-                        ? "bg-amber-500 text-neutral-950"
-                        : "bg-muted text-muted-foreground"
+                        ? "bg-sky-700 text-white"
+                        : "bg-muted text-neutral-700"
                   }`}
               >
                 {mesa.numero}
               </div>
-              <div>
-                <DialogTitle className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2 text-foreground">
+              <div className="min-w-0">
+                <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight flex flex-wrap items-center gap-2 text-foreground tabular-nums">
                   <span>Mesa {mesa.numero}</span>
                   <Badge
                     variant="outline"
-                    className={`text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full ${mesa.status === "conta_pedida"
-                        ? "bg-primary/10 text-primary border-primary/30"
+                    className={`text-xs uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full ${mesa.status === "conta_pedida"
+                        ? "bg-rose-50 text-rose-800 border-rose-300"
                         : mesa.status === "paga_ocupada"
-                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                          ? "bg-emerald-50 text-emerald-800 border-emerald-300"
                           : mesa.status === "ocupada"
-                            ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                            ? "bg-sky-50 text-sky-900 border-sky-300"
                             : "bg-muted text-muted-foreground border-border"
                       }`}
                   >
@@ -392,7 +408,7 @@ export function MesaDetalheModal({
                           : "Livre"}
                   </Badge>
                 </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-3">
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-3 tabular-nums">
                   <span className="flex items-center gap-1">
                     <Users className="w-3.5 h-3.5 text-muted-foreground" />
                     {totalPessoas} {totalPessoas === 1 ? "pagante" : "pagantes"}
@@ -407,10 +423,10 @@ export function MesaDetalheModal({
 
             {/* TOTAL GERAL DA MESA */}
             <div className="text-right ml-auto">
-              <span className="text-[10px] uppercase font-bold text-muted-foreground block tracking-wider">
+              <span className="text-xs uppercase font-bold text-muted-foreground block tracking-wider">
                 Total da Mesa
               </span>
-              <span className="text-2xl sm:text-3xl font-black text-primary tracking-tight">
+              <span className="text-2xl sm:text-3xl font-bold text-primary tracking-tight tabular-nums">
                 {totalComTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
               </span>
             </div>
@@ -429,18 +445,18 @@ export function MesaDetalheModal({
                         className="w-7 h-7 rounded-full object-cover border border-border"
                       />
                     ) : (
-                      <div className="w-7 h-7 rounded-full bg-blue-500/20 text-blue-500 font-black text-xs flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-full bg-sky-100 text-sky-800 font-bold text-xs flex items-center justify-center">
                         {garcomResponsavel.nome ? garcomResponsavel.nome[0].toUpperCase() : "G"}
                       </div>
                     )}
                     <div className="flex flex-col text-left">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground leading-tight">
+                      <span className="text-xs uppercase font-semibold text-muted-foreground leading-tight">
                         Garçom da Mesa
                       </span>
                       <span className="font-bold text-foreground">
                         {garcomResponsavel.nome}
                         {garcomResponsavel.transferidoDe && (
-                          <span className="text-[10px] text-muted-foreground font-normal ml-1">
+                          <span className="text-xs text-muted-foreground font-normal ml-1">
                             (recebeu de {garcomResponsavel.transferidoDe})
                           </span>
                         )}
@@ -449,15 +465,15 @@ export function MesaDetalheModal({
                   </>
                 ) : (
                   <div className="flex items-center gap-2 text-muted-foreground">
-                    <UserCheck className="w-4 h-4 text-amber-500" />
-                    <span>Mesa em Pool Livre (Aguardando atendente)</span>
+                    <UserCheck className="w-4 h-4 text-amber-800" />
+                    <span>Sem garçom atribuído (Aguardando atendente)</span>
                   </div>
                 )}
               </div>
 
               {/* Ações de Atendimento */}
               {!modoSomenteLeitura && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {(!garcomResponsavel || (garcomLogado && garcomResponsavel.uid !== garcomLogado.uid)) && onAssumirMesa && (
                     <Button
                       type="button"
@@ -472,7 +488,7 @@ export function MesaDetalheModal({
                           setSalvandoAtribuicao(false);
                         }
                       }}
-                      className="h-7 px-2.5 text-xs font-bold border-blue-500/40 text-blue-500 hover:bg-blue-500/10"
+                      className="min-h-11 sm:min-h-10 px-3 text-xs font-bold border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100 rounded-xl"
                     >
                       <UserCheck className="w-3.5 h-3.5 mr-1" />
                       Assumir Atendimento
@@ -486,7 +502,7 @@ export function MesaDetalheModal({
                       variant="ghost"
                       disabled={salvandoAtribuicao}
                       onClick={() => setModalTransferirAberto(true)}
-                      className="h-7 px-2 text-xs font-bold text-muted-foreground hover:text-foreground"
+                      className="min-h-11 sm:min-h-10 px-3 text-xs font-bold text-muted-foreground hover:text-foreground rounded-xl"
                     >
                       <ArrowRightLeft className="w-3.5 h-3.5 mr-1" />
                       Transferir Mesa
@@ -497,14 +513,14 @@ export function MesaDetalheModal({
             </div>
           )}
 
-          {/* ABAS INTERNAS */}
+          {/* ABAS INTERNAS — NEUTRAS + TOQUE >= 44px */}
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
             <button
               type="button"
               onClick={() => setAbaInterna("comandas")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${abaInterna === "comandas"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted"
+              className={`min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 tabular-nums ${abaInterna === "comandas"
+                  ? "bg-neutral-900 text-white shadow-xs"
+                  : "bg-muted/60 text-neutral-700 hover:text-foreground hover:bg-muted"
                 }`}
             >
               <Users className="w-3.5 h-3.5" />
@@ -515,9 +531,9 @@ export function MesaDetalheModal({
               <button
                 type="button"
                 onClick={() => setAbaInterna("lancar")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${abaInterna === "lancar"
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted"
+                className={`min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${abaInterna === "lancar"
+                    ? "bg-neutral-900 text-white shadow-xs"
+                    : "bg-muted/60 text-neutral-700 hover:text-foreground hover:bg-muted"
                   }`}
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -528,9 +544,9 @@ export function MesaDetalheModal({
             <button
               type="button"
               onClick={() => setAbaInterna("qrcode")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${abaInterna === "qrcode"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "bg-muted/50 text-muted-foreground hover:text-foreground hover:bg-muted"
+              className={`min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${abaInterna === "qrcode"
+                  ? "bg-neutral-900 text-white shadow-xs"
+                  : "bg-muted/60 text-neutral-700 hover:text-foreground hover:bg-muted"
                 }`}
             >
               <QrCode className="w-3.5 h-3.5" />
@@ -562,15 +578,15 @@ export function MesaDetalheModal({
                   );
                   if (pedidosOfflineMesa.length === 0) return null;
                   return (
-                    <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center justify-between text-xs text-amber-500 shadow-xs">
+                    <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl flex items-center justify-between gap-2 text-xs text-amber-950 shadow-xs">
                       <div className="flex items-center gap-2">
-                        <WifiOff className="w-4 h-4 shrink-0 animate-pulse text-amber-500" />
+                        <WifiOff className="w-4 h-4 shrink-0 animate-pulse text-amber-800" />
                         <span>
                           {pedidosOfflineMesa.length}{" "}
-                          {pedidosOfflineMesa.length === 1 ? "pedido armazenado" : "pedidos armazenados"} localmente (Sincronização Pendente).
+                          {pedidosOfflineMesa.length === 1 ? "pedido armazenado" : "pedidos armazenados"} localmente (aguardando envio).
                         </span>
                       </div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-500/80 bg-amber-500/10 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-bold uppercase tracking-wider text-amber-900 bg-amber-200/70 px-2.5 py-0.5 rounded-full shrink-0">
                         Fila Offline
                       </span>
                     </div>
@@ -593,14 +609,16 @@ export function MesaDetalheModal({
                         <Plus className="w-3.5 h-3.5 mr-1" />
                         Lançar Pedido
                       </Button>
-                      <Link href={urlMesa} target="_blank">
-                        <Button
-                          variant="outline"
-                          className="h-9 px-4 text-xs font-bold border-border bg-card hover:bg-muted text-primary rounded-xl"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5 mr-1" />
-                          Abrir Cardápio
-                        </Button>
+                      <Link
+                        href={urlMesa}
+                        target="_blank"
+                        className={cn(
+                          buttonVariants({ variant: "outline" }),
+                          "min-h-10 sm:min-h-9 px-4 text-xs font-bold border-border bg-card hover:bg-muted text-primary rounded-xl inline-flex items-center gap-1"
+                        )}
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Abrir Cardápio</span>
                       </Link>
                     </div>
                   </div>
@@ -625,12 +643,12 @@ export function MesaDetalheModal({
                               <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                                 <span>{comanda.nomeCliente}</span>
                                 {jaPago && (
-                                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[9px] py-0 border border-emerald-500/20">
+                                  <Badge className="bg-emerald-500/15 text-emerald-600 text-xs py-0 border border-emerald-500/20">
                                     Pago
                                   </Badge>
                                 )}
                               </h4>
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 {comanda.itens.length} {comanda.itens.length === 1 ? "item" : "itens"}
                               </span>
                             </div>
@@ -644,13 +662,13 @@ export function MesaDetalheModal({
                               })}
                             </span>
                             <span
-                              className={`text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${jaPago
-                                  ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                              className={`text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${jaPago
+                                  ? "bg-emerald-500/15 text-emerald-600"
                                   : comanda.metodoPagamento === "pix"
-                                    ? "bg-teal-500/15 text-teal-600 dark:text-teal-400 border border-teal-500/30"
+                                    ? "bg-teal-500/15 text-teal-600 border border-teal-500/30"
                                     : comanda.status === "conta_pedida"
                                       ? "bg-primary/15 text-primary"
-                                      : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                      : "bg-amber-500/15 text-amber-600"
                                 }`}
                             >
                               {jaPago ? (
@@ -670,21 +688,21 @@ export function MesaDetalheModal({
                         </div>
 
                         {/* Itens do Cliente */}
-                        <div className="space-y-1.5 text-xs text-neutral-300 border-t border-neutral-800/80 pt-2 mb-3">
+                        <div className="space-y-2 text-xs text-foreground border-t border-border pt-2.5 mb-3">
                           {comanda.itens.map((it, idx) => (
-                            <div key={idx} className="flex justify-between items-start">
-                              <div>
+                            <div key={idx} className="flex justify-between items-start gap-2">
+                              <div className="min-w-0">
                                 <span className="font-semibold text-foreground">
                                   {it.quantidade}x {it.nome}
                                 </span>
                                 {it.modificadores && it.modificadores.length > 0 && (
-                                  <div className="text-[10px] text-rose-400">
+                                  <div className="text-xs text-rose-700 font-medium">
                                     {it.modificadores.map((m) => `${m.grupo}: ${m.opcao}`).join(", ")}
                                   </div>
                                 )}
                               </div>
-                              <div className="flex items-center gap-3">
-                                <span className="font-medium text-neutral-400">
+                              <div className="flex items-center gap-2.5 shrink-0">
+                                <span className="font-semibold text-muted-foreground tabular-nums">
                                   {(it.precoFinal * it.quantidade).toLocaleString("pt-BR", {
                                     style: "currency",
                                     currency: "BRL",
@@ -696,14 +714,14 @@ export function MesaDetalheModal({
                                   !it.refPath ? (
                                     <Badge
                                       variant="outline"
-                                      className="text-[9px] bg-amber-500/15 text-amber-500 border-amber-500/30 font-bold uppercase tracking-wider flex items-center gap-1 py-0 px-2 shadow-xs animate-pulse"
+                                      className="text-xs bg-amber-50 text-amber-900 border-amber-300 font-bold flex items-center gap-1 py-0.5 px-2 shadow-xs"
                                     >
-                                      <Clock className="w-2.5 h-2.5 animate-spin" />
-                                      Sync Pendente
+                                      <Clock className="w-3 h-3" />
+                                      Aguardando envio
                                     </Badge>
                                   ) : it.statusPedido === "entregue" ? (
-                                    <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
-                                      <Check className="w-3 h-3" />
+                                    <span className="text-xs text-emerald-700 font-bold flex items-center gap-1">
+                                      <Check className="w-3.5 h-3.5" />
                                       Entregue
                                     </span>
                                   ) : it.statusPedido === "pronto" ? (
@@ -711,18 +729,18 @@ export function MesaDetalheModal({
                                       type="button"
                                       size="sm"
                                       disabled={atualizandoEntregaId === it.refPath}
-                                      className="h-6 px-2 text-[9px] bg-emerald-600 hover:bg-emerald-500 text-white rounded-md uppercase font-black tracking-widest disabled:opacity-50"
+                                      className="min-h-11 px-3.5 text-xs bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold disabled:opacity-50"
                                       onClick={() => handleMarcarEntregue(it.refPath)}
                                     >
                                       {atualizandoEntregaId === it.refPath ? (
-                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
                                       ) : (
                                         "Entregue"
                                       )}
                                     </Button>
                                   ) : (
-                                    <span className="text-[10px] text-amber-500 font-bold flex items-center gap-1">
-                                      <Clock className="w-3 h-3" />
+                                    <span className="text-xs text-amber-800 font-bold flex items-center gap-1">
+                                      <Clock className="w-3.5 h-3.5" />
                                       Na cozinha
                                     </span>
                                   )
@@ -734,9 +752,9 @@ export function MesaDetalheModal({
 
                         {/* Alerta de Chamado do Garçom */}
                         {comanda.chamadoGarcom?.ativo && (
-                          <div className="mb-3 p-2 bg-amber-500/20 border border-amber-500/40 rounded-xl flex items-center justify-between text-xs text-amber-900 dark:text-amber-200">
+                          <div className="mb-3 p-2.5 bg-amber-50 border border-amber-300 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
                             <div className="flex items-center gap-1.5 font-bold">
-                              <Bell className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 animate-bounce" />
+                              <Bell className="w-4 h-4 text-amber-800 shrink-0" />
                               <span>
                                 {moduloAtivo("mod.garcom_salao")
                                   ? "Solicitou garçom na mesa"
@@ -748,7 +766,7 @@ export function MesaDetalheModal({
                                 type="button"
                                 size="sm"
                                 onClick={() => onAtenderGarcom(mesa.numero, comanda.id)}
-                                className="h-7 px-2.5 text-[10px] font-bold bg-amber-500 hover:bg-amber-400 text-neutral-950 rounded-lg shadow-xs"
+                                className="min-h-11 px-3.5 text-xs font-bold bg-amber-400 hover:bg-amber-500 text-neutral-950 rounded-xl shadow-xs"
                               >
                                 Marcar Atendido
                               </Button>
@@ -757,12 +775,12 @@ export function MesaDetalheModal({
                         )}
 
                         {/* Ações da Comanda: Impressão Térmica e Cobrança Individual */}
-                        <div className="flex items-center gap-2 mt-2">
+                        <div className="flex flex-wrap items-center gap-2 mt-2">
                           <BotaoImprimirCaixa
                             comanda={comanda}
                             mesaNumero={mesa.numero}
                             nomeRestaurante={nomeRestaurante}
-                            className="h-10 text-xs px-3"
+                            className="min-h-11 text-xs px-3"
                             label="Imprimir (USB)"
                           />
                           {!jaPago && comanda.subtotal > 0 && (() => {
@@ -777,7 +795,7 @@ export function MesaDetalheModal({
                             );
                             if (!permitirPagamentoAntecipado && temItemNaoServido) {
                               return (
-                                <span className="flex-1 h-10 px-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[11px] font-bold flex items-center justify-center text-center">
+                                <span className="flex-1 min-h-11 px-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold flex items-center justify-center text-center">
                                   Aguardando entrega dos itens
                                 </span>
                               );
@@ -787,10 +805,10 @@ export function MesaDetalheModal({
                                 type="button"
                                 disabled={encerrando}
                                 onClick={() => handleEncerrarComandaMesa(comanda.id, comanda.nomeCliente)}
-                                className="flex-1 h-10 bg-neutral-800 hover:bg-emerald-600 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors"
+                                className="flex-1 min-w-[180px] min-h-11 bg-neutral-900 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors tabular-nums"
                               >
-                                <DollarSign className="w-3.5 h-3.5" />
-                                <span>
+                                <DollarSign className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">
                                   {encerrando
                                     ? "Processando..."
                                     : `Cobrar ${comanda.nomeCliente} (${comanda.subtotal.toLocaleString(
@@ -819,45 +837,45 @@ export function MesaDetalheModal({
                   <div className="space-y-2.5 text-xs border-b border-border pb-3">
                     <div className="flex items-center justify-between gap-2 text-foreground">
                       <span className="shrink-0 text-muted-foreground">Subtotal Consumido:</span>
-                      <span className="font-bold text-right text-foreground">
+                      <span className="font-bold text-right text-foreground tabular-nums">
                         {totalMesa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-foreground relative group">
-                      <span className="shrink-0 text-muted-foreground flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-foreground relative group">
+                      <span className="shrink-0 text-muted-foreground flex items-center gap-1.5 tabular-nums">
                         <span>Taxa de Serviço ({percentualGorjeta}%):</span>
                         {!moduloAtivo("mod.taxa_servico") && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase text-amber-600">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-xs font-bold uppercase text-amber-900">
                             Pro
                           </span>
                         )}
                       </span>
                       {!moduloAtivo("mod.taxa_servico") && (
-                        <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-0 bottom-full mb-1 z-50 whitespace-nowrap rounded-lg bg-neutral-900 px-2.5 py-1 text-[10px] font-bold text-white shadow-lg">
+                        <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-0 bottom-full mb-1 z-50 whitespace-nowrap rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white shadow-lg">
                           Disponível na versão Pro
                         </span>
                       )}
                       <div className="flex items-center gap-2 ml-auto">
-                        <span className="font-bold text-foreground">
+                        <span className="font-bold text-foreground tabular-nums">
                           {taxaServico.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                         </span>
                         <button
                           type="button"
                           onClick={handleAlternarTaxa}
-                          className={`text-[10px] px-2 py-0.5 rounded font-black transition-colors ${taxaServicoAtiva
+                          className={`min-h-11 sm:min-h-9 px-3 rounded-lg text-xs font-bold transition-colors ${taxaServicoAtiva
                               ? "bg-primary/15 text-primary border border-primary/30"
                               : "bg-muted text-muted-foreground border border-border"
                             }`}
                         >
-                          {taxaServicoAtiva ? "ON" : "OFF"}
+                          {taxaServicoAtiva ? "Incluída" : "Isenta"}
                         </button>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-sm font-black text-foreground pt-2 border-t border-border">
+                    <div className="flex items-center justify-between gap-2 text-sm font-bold text-foreground pt-2 border-t border-border">
                       <span className="shrink-0">Total da Mesa:</span>
-                      <span className="text-primary text-base sm:text-lg text-right font-black">
+                      <span className="text-primary text-base sm:text-lg text-right font-bold tabular-nums">
                         {totalComTaxa.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                       </span>
                     </div>
@@ -866,7 +884,7 @@ export function MesaDetalheModal({
                   {/* DIVISÃO IGUALITÁRIA */}
                   {totalPessoas > 1 && (
                     <div className="p-3 bg-muted/30 rounded-xl border border-border text-xs space-y-1">
-                      <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                      <span className="text-xs uppercase font-bold text-muted-foreground block">
                         Rateio Igualitário ({totalPessoas} pessoas)
                       </span>
                       <div className="text-base font-black text-foreground">
@@ -878,7 +896,7 @@ export function MesaDetalheModal({
 
                   {/* CAMPO DE OBSERVAÇÕES DA MESA */}
                   <div className="space-y-1.5 pt-1">
-                    <label className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1">
+                    <label className="text-xs uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1">
                       <FileText className="w-3 h-3 text-muted-foreground" />
                       <span>Observações da Mesa</span>
                     </label>
@@ -910,7 +928,7 @@ export function MesaDetalheModal({
                         type="button"
                         onClick={handleEncerrarMesa}
                         disabled={encerrando}
-                        className="w-full h-14 bg-emerald-600 hover:bg-emerald-500 disabled:bg-muted disabled:text-muted-foreground text-white font-black rounded-xl text-lg transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:cursor-not-allowed"
+                        className="w-full h-14 bg-emerald-700 hover:bg-emerald-800 disabled:bg-muted disabled:text-muted-foreground text-white font-bold rounded-xl text-base sm:text-lg transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:cursor-not-allowed"
                       >
                         <CheckCircle2 className="w-5 h-5" />
                         <span>{encerrando ? "Processando..." : "Encerrar e Liberar Mesa"}</span>
@@ -924,28 +942,30 @@ export function MesaDetalheModal({
                             type="button"
                             onClick={() => setForcarEncerramentoAberto(true)}
                             disabled={encerrando}
-                            className="w-full py-2 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                            className="w-full min-h-11 py-2 text-xs font-bold text-destructive hover:bg-red-50 rounded-xl transition-colors"
                           >
-                            Forçar Encerramento (Kill)
+                            Encerrar mesa sem pagamento
                           </button>
                         ) : (
-                          <div className="p-3 rounded-xl bg-rose-50/80 border border-rose-200 space-y-2.5">
-                            <p className="text-xs font-bold text-rose-900">
-                              Encerrar mesa forçadamente
+                          <div className="p-3 rounded-xl bg-red-50/80 border border-red-200 space-y-2.5">
+                            <p className="text-xs font-bold text-red-900">
+                              Encerrar mesa sem pagamento
                             </p>
                             <input
                               type="text"
+                              aria-label="Motivo do encerramento"
                               value={motivoForcar}
                               onChange={(e) => setMotivoForcar(e.target.value)}
                               placeholder="Motivo obrigatório (ex: Desistência, Erro de abertura)"
-                              className="w-full rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:outline-none focus:border-rose-500"
+                              className="w-full min-h-11 rounded-xl border border-red-300 bg-white px-3 py-2 text-base sm:text-sm text-neutral-900 focus:outline-none focus:border-destructive"
                             />
                             <textarea
+                              aria-label="Observações adicionais do encerramento"
                               value={obsForcar}
                               onChange={(e) => setObsForcar(e.target.value)}
-                              placeholder="Dados adicionais / observações para auditoria (opcional)"
+                              placeholder="Observações adicionais (opcional)"
                               rows={2}
-                              className="w-full rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:outline-none focus:border-rose-500 resize-none"
+                              className="w-full rounded-xl border border-red-300 bg-white px-3 py-2 text-base sm:text-sm text-neutral-900 focus:outline-none focus:border-destructive resize-none"
                             />
                             <div className="flex items-center gap-2">
                               <button
@@ -955,7 +975,7 @@ export function MesaDetalheModal({
                                   setMotivoForcar("");
                                   setObsForcar("");
                                 }}
-                                className="flex-1 py-1.5 rounded-lg border border-neutral-300 bg-white text-xs font-bold text-neutral-700"
+                                className="flex-1 min-h-11 py-2 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-700"
                               >
                                 Cancelar
                               </button>
@@ -980,15 +1000,18 @@ export function MesaDetalheModal({
                                     setMotivoForcar("");
                                     setObsForcar("");
                                     onClose();
-                                  } catch (err: any) {
-                                    alert(err?.message || "Não foi possível forçar o encerramento.");
+                                  } catch (err: unknown) {
+                                    notificarToast(
+                                      traduzirErroUsuario(err, "Não foi possível encerrar a mesa. Por favor, tente novamente."),
+                                      "erro"
+                                    );
                                   } finally {
                                     setEncerrando(false);
                                   }
                                 }}
-                                className="flex-1 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-xs font-bold text-white"
+                                className="flex-1 min-h-11 py-2 rounded-xl bg-destructive hover:bg-destructive/90 disabled:opacity-50 text-xs font-bold text-destructive-foreground"
                               >
-                                Confirmar Kill
+                                Confirmar encerramento
                               </button>
                             </div>
                           </div>
@@ -1075,7 +1098,7 @@ export function MesaDetalheModal({
                     >
                       <div>
                         <div className="text-xs font-bold text-foreground">{item.nome}</div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                           {item.precoBase.toLocaleString("pt-BR", {
                             style: "currency",
                             currency: "BRL",
@@ -1092,22 +1115,24 @@ export function MesaDetalheModal({
 
               {itemSelecionado && (
                 <div className="p-4 bg-muted/20 rounded-2xl border border-border space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-foreground">{itemSelecionado.nome}</span>
-                    {/* Controle de Quantidade */}
-                    <div className="flex items-center gap-2 bg-background rounded-xl p-1 border border-border">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-foreground">{itemSelecionado.nome}</span>
+                    {/* Controle de Quantidade (>= 44x44px) */}
+                    <div className="flex items-center gap-1 bg-background rounded-xl p-1 border border-border">
                       <button
                         type="button"
+                        aria-label="Diminuir quantidade"
                         onClick={() => setQuantidade((q) => Math.max(1, q - 1))}
-                        className="w-7 h-7 flex items-center justify-center font-bold text-xs hover:bg-muted rounded text-foreground"
+                        className="size-11 flex items-center justify-center font-bold text-base hover:bg-muted rounded-lg text-foreground"
                       >
                         -
                       </button>
-                      <span className="w-6 text-center text-xs font-bold text-foreground">{quantidade}</span>
+                      <span className="w-8 text-center text-sm font-bold text-foreground tabular-nums">{quantidade}</span>
                       <button
                         type="button"
+                        aria-label="Aumentar quantidade"
                         onClick={() => setQuantidade((q) => q + 1)}
-                        className="w-7 h-7 flex items-center justify-center font-bold text-xs hover:bg-muted rounded text-foreground"
+                        className="size-11 flex items-center justify-center font-bold text-base hover:bg-muted rounded-lg text-foreground"
                       >
                         +
                       </button>
@@ -1115,16 +1140,17 @@ export function MesaDetalheModal({
                   </div>
 
                   <Input
+                    aria-label="Observação do item"
                     placeholder="Observação (ex: Sem cebola, gelo à parte)"
                     value={obsItem}
                     onChange={(e) => setObsItem(e.target.value)}
-                    className="h-10 bg-background border-input text-foreground rounded-xl text-xs"
+                    className="min-h-11 bg-background border-input text-foreground rounded-xl text-base sm:text-sm"
                   />
 
                   <Button
                     type="button"
                     onClick={handleConfirmarLancamento}
-                    className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs"
+                    className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs tabular-nums"
                   >
                     <Plus className="w-4 h-4" />
                     <span>
@@ -1164,14 +1190,16 @@ export function MesaDetalheModal({
                   </div>
 
                   <div className="flex flex-wrap justify-center gap-3 pt-2">
-                    <Link href={urlMesa} target="_blank">
-                      <Button
-                        variant="outline"
-                        className="h-10 px-4 text-xs font-bold border-border bg-card hover:bg-muted text-primary rounded-xl flex items-center gap-2 shadow-xs"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Testar como Cliente</span>
-                      </Button>
+                    <Link
+                      href={urlMesa}
+                      target="_blank"
+                      className={cn(
+                        buttonVariants({ variant: "outline" }),
+                        "min-h-11 sm:min-h-10 px-4 text-xs font-bold border-border bg-card hover:bg-muted text-primary rounded-xl inline-flex items-center gap-2 shadow-xs"
+                      )}
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Testar como Cliente</span>
                     </Link>
 
                     <Button

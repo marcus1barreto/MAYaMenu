@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   BookOpen,
@@ -58,7 +58,7 @@ export function EspecialistaAssistenteModal(
 ) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-w-lg w-[95vw] max-h-[90vh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
+      <DialogContent className="max-w-lg w-[95vw] max-h-[90dvh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
         {props.open ? (
           <EspecialistaAssistenteConteudo
             key={`${props.origem || "modal"}-${props.rotaAtual || "rota"}`}
@@ -129,6 +129,13 @@ function EspecialistaAssistenteConteudo({
   const [emailStatus, setEmailStatus] = useState<
     HelpTicketResponse["emailStatus"] | null
   >(null);
+  const fimChatRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (etapa !== "ajuda") return;
+    if (mensagens.length === 0 && !consultandoIa) return;
+    fimChatRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [mensagens.length, consultandoIa, etapa]);
 
   const handleConsultarAjuda = async (perguntaTexto?: string) => {
     const pergunta = (perguntaTexto ?? perguntaInput).trim();
@@ -172,7 +179,7 @@ function EspecialistaAssistenteConteudo({
       if (!res.ok) {
         throw new Error(
           data?.error ||
-            "Não foi possível consultar o assistente agora. Você pode abrir um ticket abaixo."
+            "Não foi possível consultar o assistente agora. Você pode abrir um chamado abaixo."
         );
       }
 
@@ -275,7 +282,7 @@ function EspecialistaAssistenteConteudo({
       if (!res.ok || !data?.sucesso) {
         throw new Error(
           data?.error ||
-            "Não foi possível enviar seu ticket agora. Tente pelo e-mail suporte@mayamenu.com.br."
+            "Não foi possível enviar seu chamado agora. Tente pelo e-mail suporte@mayamenu.com.br."
         );
       }
 
@@ -287,7 +294,7 @@ function EspecialistaAssistenteConteudo({
       setErroTicket(
         err instanceof Error
           ? err.message
-          : "Não foi possível abrir o ticket agora. Escreva para suporte@mayamenu.com.br."
+          : "Não foi possível abrir o chamado agora. Escreva para suporte@mayamenu.com.br."
       );
     } finally {
       setEnviandoTicket(false);
@@ -300,7 +307,7 @@ function EspecialistaAssistenteConteudo({
 
   return (
     <>
-      <DialogHeader>
+      <DialogHeader className="pr-10">
         <div className="flex items-center gap-2.5">
           <div className="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shadow-sm shrink-0">
             {etapa === "ajuda" ? (
@@ -316,8 +323,8 @@ function EspecialistaAssistenteConteudo({
               {etapa === "ajuda"
                 ? "Central de Ajuda Contextual"
                 : etapa === "ticket"
-                  ? "Falar com Especialista (Ticket)"
-                  : "Ticket Registrado"}
+                  ? "Falar com Especialista"
+                  : "Chamado Registrado"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               {etapa === "ajuda"
@@ -333,16 +340,16 @@ function EspecialistaAssistenteConteudo({
       {etapa === "ajuda" && (
         <div className="space-y-3.5 pt-2">
           {/* Contexto ativo detectado */}
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <Badge
               variant="secondary"
-              className="font-semibold text-[11px] gap-1"
+              className="font-semibold text-xs gap-1"
             >
               <HelpCircle className="w-3 h-3 text-rose-600" />
               Tela: {nomeTela}
             </Badge>
             {restauranteNome ? (
-              <Badge variant="outline" className="font-semibold text-[11px]">
+              <Badge variant="outline" className="font-semibold text-xs">
                 {restauranteNome}
               </Badge>
             ) : null}
@@ -351,7 +358,7 @@ function EspecialistaAssistenteConteudo({
           {/* Sugestões rápidas da tela atual (antes da primeira pergunta) */}
           {mensagens.length === 0 ? (
             <div className="space-y-2">
-              <div className="text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <div className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-rose-600" />
                 <span>Atalhos rápidos para esta tela</span>
               </div>
@@ -399,7 +406,7 @@ function EspecialistaAssistenteConteudo({
                       {msg.fontes.map((f) => (
                         <span
                           key={f.id}
-                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-background border border-border text-muted-foreground"
+                          className="text-xs font-semibold px-2 py-0.5 rounded-full bg-background border border-border text-muted-foreground"
                         >
                           {f.titulo}
                         </span>
@@ -415,11 +422,12 @@ function EspecialistaAssistenteConteudo({
                   <span>Consultando a documentação oficial do MAYaMenu...</span>
                 </div>
               ) : null}
+              <div ref={fimChatRef} />
             </div>
           )}
 
           {erroAjuda ? (
-            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
+            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 text-xs font-medium">
               {erroAjuda}
             </div>
           ) : null}
@@ -433,17 +441,19 @@ function EspecialistaAssistenteConteudo({
             className="flex items-center gap-2"
           >
             <Input
+              aria-label="Digite sua dúvida sobre o MAYaMenu"
               value={perguntaInput}
               onChange={(e) => setPerguntaInput(e.target.value)}
               maxLength={800}
               disabled={consultandoIa}
               placeholder="Digite sua dúvida sobre o MAYaMenu..."
-              className="rounded-xl h-10 text-xs sm:text-sm"
+              className="rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm"
             />
             <Button
               type="submit"
               disabled={consultandoIa || perguntaInput.trim().length < 3}
-              className="h-10 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shrink-0 flex items-center gap-1.5"
+              aria-label="Enviar pergunta para a Central de Ajuda"
+              className="min-h-11 sm:min-h-10 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs shrink-0 flex items-center gap-1.5"
             >
               {consultandoIa ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -459,14 +469,14 @@ function EspecialistaAssistenteConteudo({
             <div
               className={`pt-3 border-t border-border rounded-2xl p-3 space-y-2 ${
                 destacarEspecialista
-                  ? "bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-800"
+                  ? "bg-rose-50/70 border border-rose-200"
                   : "bg-muted/20"
               }`}
             >
               <p className="text-xs text-muted-foreground leading-relaxed">
                 {destacarEspecialista
-                  ? "Essa solicitação parece exigir atendimento humano ou comercial. Abra um ticket estruturado por e-mail com o contexto desta conversa."
-                  : "Isso não resolveu totalmente? Você pode escalar para um especialista abrindo um ticket por e-mail."}
+                  ? "Essa solicitação parece exigir atendimento humano ou comercial. Abra um chamado por e-mail com o contexto desta conversa."
+                  : "Isso não resolveu totalmente? Você pode escalar para um especialista abrindo um chamado por e-mail."}
               </p>
               <Button
                 type="button"
@@ -474,17 +484,17 @@ function EspecialistaAssistenteConteudo({
                 onClick={handleAbrirTicketEspecialista}
                 className={
                   destacarEspecialista
-                    ? "w-full h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-2"
-                    : "w-full h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-2"
+                    ? "w-full min-h-11 sm:min-h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-2"
+                    : "w-full min-h-11 sm:min-h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-2"
                 }
               >
                 <Mail className="w-4 h-4" />
-                <span>Falar com Especialista (Abrir Ticket por E-mail)</span>
+                <span>Falar com Especialista (Abrir Chamado por E-mail)</span>
               </Button>
             </div>
           ) : (
-            <p className="text-[11px] text-muted-foreground text-center pt-1">
-              Escolha um atalho acima ou faça sua pergunta para respostas imediatas. Caso precise de atendimento humano, a abertura de ticket por e-mail aparece logo em seguida.
+            <p className="text-xs text-muted-foreground text-center pt-1">
+              Escolha um atalho acima ou faça sua pergunta para respostas imediatas. Caso precise de atendimento humano, a abertura de chamado por e-mail aparece logo em seguida.
             </p>
           )}
         </div>
@@ -501,14 +511,13 @@ function EspecialistaAssistenteConteudo({
             <span>Voltar para a Ajuda Contextual</span>
           </button>
 
-          {/* Resumo automático do contexto anexado ao ticket */}
-          <div className="p-3 rounded-2xl bg-muted/40 border border-border text-[11px] text-muted-foreground space-y-1">
+          {/* Resumo automático do contexto anexado ao chamado */}
+          <div className="p-3 rounded-2xl bg-muted/40 border border-border text-xs text-muted-foreground space-y-1">
             <div className="font-bold text-foreground">
-              Contexto anexado automaticamente ao ticket:
+              Contexto anexado automaticamente ao chamado:
             </div>
             <div>
-              Tela: <strong className="text-foreground">{nomeTela}</strong> (
-              <code>{rotaResolvida}</code>)
+              Tela: <strong className="text-foreground">{nomeTela}</strong>
             </div>
             {restauranteNome ? (
               <div>
@@ -527,7 +536,7 @@ function EspecialistaAssistenteConteudo({
           </div>
 
           {erroTicket && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-medium">
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 text-xs font-medium">
               {erroTicket}
             </div>
           )}
@@ -554,7 +563,7 @@ function EspecialistaAssistenteConteudo({
                 onChange={(e) => setNome(e.target.value)}
                 placeholder="Ex: Ana Paula"
                 required
-                className="rounded-xl h-10"
+                className="rounded-xl h-10 text-base sm:text-sm"
               />
             </div>
 
@@ -568,27 +577,27 @@ function EspecialistaAssistenteConteudo({
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="voce@restaurante.com.br"
                 required
-                className="rounded-xl h-10"
+                className="rounded-xl h-10 text-base sm:text-sm"
               />
             </div>
           </div>
 
           <div className="space-y-1">
             <label className="text-xs font-bold text-foreground">
-              Assunto do ticket
+              Assunto do chamado
             </label>
             <select
               value={assunto}
               onChange={(e) =>
                 setAssunto(e.target.value as HelpAssuntoTicket)
               }
-              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
+              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-base sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
             >
               <option value="duvida_operacao">
                 Operação (Cardápio, KDS, Equipe, Mesas)
               </option>
               <option value="duvida_planos">
-                Planos Free, PRO e Mesas Extras
+                Plano Gratuito, Plano Pro e Mesas Extras
               </option>
               <option value="comercial_pro">
                 Comercial, Múltiplas Lojas ou Parceria B2B
@@ -612,12 +621,12 @@ function EspecialistaAssistenteConteudo({
               onChange={(e) => setMensagem(e.target.value)}
               placeholder="Descreva o que aconteceu ou o que precisa. O histórico da conversa com a IA já segue junto."
               required
-              className="w-full rounded-xl border border-input bg-background p-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500 resize-y"
+              className="w-full rounded-xl border border-input bg-background p-3 text-base sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500 resize-y"
             />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-            <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+            <span className="text-xs text-muted-foreground flex items-center gap-1.5">
               <Mail className="w-3.5 h-3.5 shrink-0 text-rose-600" />
               Retorno enviado para seu e-mail
             </span>
@@ -625,7 +634,7 @@ function EspecialistaAssistenteConteudo({
             <Button
               type="submit"
               disabled={enviandoTicket}
-              className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-2"
+              className="min-h-11 sm:min-h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-2"
             >
               {enviandoTicket ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -633,7 +642,7 @@ function EspecialistaAssistenteConteudo({
                 <Send className="w-4 h-4" />
               )}
               <span>
-                {enviandoTicket ? "Abrindo ticket..." : "Abrir Ticket por E-mail"}
+                {enviandoTicket ? "Enviando chamado..." : "Abrir Chamado por E-mail"}
               </span>
             </Button>
           </div>
@@ -642,12 +651,12 @@ function EspecialistaAssistenteConteudo({
 
       {etapa === "sucesso" && (
         <div className="py-5 text-center space-y-4">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center mx-auto">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-700 flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-8 h-8" />
           </div>
           <div className="space-y-1">
             <h3 className="text-base font-black text-foreground">
-              Ticket aberto com sucesso!
+              Chamado aberto com sucesso!
             </h3>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed">
               {emailStatus === "enviado"
@@ -655,7 +664,7 @@ function EspecialistaAssistenteConteudo({
                 : `Registramos seu chamado no histórico de suporte. Nossa equipe responderá para ${email} em breve.`}
             </p>
             {protocolo && (
-              <Badge variant="outline" className="mt-2 font-mono text-[11px]">
+              <Badge variant="outline" className="mt-2 font-mono text-xs">
                 Protocolo: {protocolo}
               </Badge>
             )}
@@ -663,7 +672,7 @@ function EspecialistaAssistenteConteudo({
           <Button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="h-10 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
+            className="min-h-11 sm:min-h-10 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
           >
             Fechar
           </Button>

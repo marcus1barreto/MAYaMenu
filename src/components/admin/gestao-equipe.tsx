@@ -5,6 +5,7 @@ import { db, functions } from "@/lib/firebase";
 import { collection, onSnapshot, query } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { QrAcessoSetoresCard } from "./qr-acesso-setores-card";
+import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -164,7 +165,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
     }
 
     if (roleNovo === "garcom" && !moduloAtivo("mod.garcom_salao")) {
-      setMensagemErro("O perfil Garçom (Salão) está disponível na versão PRO. No Free, cadastre colaboradores no Módulo Chef (Cozinha).");
+      setMensagemErro("O perfil Garçom (Salão) está disponível no Plano Pro. No Plano Gratuito, cadastre colaboradores no Módulo Chef (Cozinha).");
       return;
     }
 
@@ -240,7 +241,13 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
   };
 
   const handleRemoverMembro = async (uid: string, nome: string) => {
-    if (!confirm(`Deseja revogar o acesso de ${nome}?`)) return;
+    const confirmou = await confirmarAcao({
+      titulo: `Revogar acesso de ${nome}`,
+      descricao: `Deseja revogar o acesso de ${nome}? O colaborador perderá o acesso imediatamente.`,
+      textoConfirmar: "Revogar acesso",
+      destrutivo: true,
+    });
+    if (!confirmou) return;
 
     setMensagemSucesso(null);
     setMensagemErro(null);
@@ -269,7 +276,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
 
     const pinLimpo = novoPinValor.trim();
     if (!/^\d{4,6}$/.test(pinLimpo)) {
-      alert("O PIN deve conter de 4 a 6 dígitos numéricos.");
+      notificarToast("O PIN deve conter de 4 a 6 dígitos numéricos.", "aviso");
       return;
     }
 
@@ -288,16 +295,82 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
       setNovoPinValor("");
     } catch (err: any) {
       console.error("Erro ao atualizar PIN:", err);
-      const codigo = typeof err?.code === "string" && err.code ? `[${err.code}] ` : "";
       const detalhe = err?.message || "Erro ao atualizar PIN do colaborador.";
-      alert(`${codigo}${detalhe}`);
+      notificarToast(detalhe, "erro");
     } finally {
       setSalvandoPin(false);
     }
   };
 
   const handleImprimirCracha = () => {
-    window.print();
+    if (!membroSelecionadoCracha || typeof window === "undefined") return;
+    const cardEl = document.getElementById("cracha-imprimivel");
+    const svgEl = cardEl?.querySelector("svg");
+    const qrMarkup = svgEl ? svgEl.outerHTML : "";
+    const escaparHtml = (texto: string) =>
+      texto
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+    const janela = window.open("", "_blank", "width=460,height=680");
+    if (!janela) {
+      notificarToast("Permita pop-ups para abrir a janela de impressão do crachá.", "aviso");
+      return;
+    }
+
+    const cargoLabel =
+      membroSelecionadoCracha.role === "garcom" ? "Garçom (Salão)" : "Cozinha (KDS)";
+    const corFaixa = membroSelecionadoCracha.role === "garcom" ? "#D97706" : "#E11D48";
+    const statusPin =
+      membroSelecionadoCracha.pinHash || membroSelecionadoCracha.pin
+        ? "Configurado (pessoal)"
+        : "Não configurado";
+    const fotoSegura =
+      membroSelecionadoCracha.fotoUrl &&
+      (membroSelecionadoCracha.fotoUrl.startsWith("https://") ||
+        membroSelecionadoCracha.fotoUrl.startsWith("/"))
+        ? `<img src="${escaparHtml(membroSelecionadoCracha.fotoUrl)}" alt="" style="width:80px;height:80px;border-radius:16px;object-fit:cover;border:2px solid #d4d4d4;margin:12px auto;display:block;" />`
+        : "";
+
+    janela.document.write(`<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Crachá Operacional — ${escaparHtml(membroSelecionadoCracha.nome)}</title>
+  <style>
+    @page { size: auto; margin: 12mm; }
+    body { font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; display: flex; justify-content: center; padding: 24px; background: #fff; color: #171717; margin: 0; }
+    .card { width: 290px; border: 2px solid #d4d4d4; border-radius: 24px; overflow: hidden; text-align: center; padding-bottom: 20px; }
+    .faixa { height: 14px; background: ${corFaixa}; }
+    .body { padding: 16px 20px 0; }
+    .rest { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #525252; }
+    .nome { font-size: 18px; font-weight: 800; margin: 8px 0 6px; color: #0a0a0a; }
+    .cargo { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; background: #f5f5f5; border: 1px solid #d4d4d4; }
+    .pin { margin: 12px 0; padding: 6px 10px; border-radius: 10px; background: #f5f5f5; border: 1px solid #e5e5e5; font-size: 12px; font-family: monospace; }
+    .qr { display: inline-block; padding: 10px; border: 2px solid #e5e5e5; border-radius: 16px; background: #fff; }
+    .dica { font-size: 11px; color: #525252; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="faixa"></div>
+    <div class="body">
+      <div class="rest">${escaparHtml(nomeRestaurante)}</div>
+      ${fotoSegura}
+      <div class="nome">${escaparHtml(membroSelecionadoCracha.nome)}</div>
+      <div class="cargo">${cargoLabel}</div>
+      <div class="pin">PIN Individual: <strong>${statusPin}</strong></div>
+      <div class="qr">${qrMarkup}</div>
+      <div class="dica">Aponte para a câmera do tablet para login instantâneo</div>
+    </div>
+  </div>
+  <script>window.onload = function () { setTimeout(function () { window.print(); }, 250); };</script>
+</body>
+</html>`);
+    janela.document.close();
   };
 
   return (
@@ -315,21 +388,21 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
             </p>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-[10px] font-black uppercase tracking-wider shrink-0">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold uppercase tracking-wider shrink-0">
             Módulo Chef Liberado
           </span>
         </div>
 
         {/* FEEDBACKS */}
         {mensagemSucesso && (
-          <div className="mt-4 p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <div className="mt-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{mensagemSucesso}</span>
           </div>
         )}
 
         {mensagemErro && (
-          <div className="mt-4 p-3 bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <div className="mt-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{mensagemErro}</span>
           </div>
@@ -340,7 +413,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
           <div className="flex flex-col sm:flex-row gap-5 items-start">
             {/* FOTO / AVATAR */}
             <div className="w-full sm:w-28 shrink-0 flex flex-col items-center gap-2">
-              <label className="text-[11px] font-black uppercase text-muted-foreground block text-center">
+              <label className="text-xs font-bold uppercase text-muted-foreground block text-center">
                 Foto do Crachá
               </label>
 
@@ -353,17 +426,17 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 w-24 sm:w-full">
+              <div className="flex items-center gap-1.5 w-full">
                 {/* Botão Câmera (Tirar Foto) */}
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => cameraInputRef.current?.click()}
-                  className="h-8 px-2 text-[10px] font-bold rounded-lg flex-1 flex items-center justify-center gap-1"
+                  className="min-h-11 sm:min-h-9 px-2.5 text-xs font-bold rounded-xl flex-1 flex items-center justify-center gap-1"
                   title="Tirar foto com a câmera"
                 >
-                  <Camera className="w-3.5 h-3.5 text-rose-600" />
+                  <Camera className="w-4 h-4 text-primary" />
                   <span>Foto</span>
                 </Button>
 
@@ -373,10 +446,10 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                   variant="outline"
                   size="sm"
                   onClick={() => fileInputRef.current?.click()}
-                  className="h-8 px-2 text-[10px] font-bold rounded-lg flex-1 flex items-center justify-center gap-1"
+                  className="min-h-11 sm:min-h-9 px-2.5 text-xs font-bold rounded-xl flex-1 flex items-center justify-center gap-1"
                   title="Fazer upload de arquivo"
                 >
-                  <Upload className="w-3.5 h-3.5 text-muted-foreground" />
+                  <Upload className="w-4 h-4 text-muted-foreground" />
                   <span>Arquivo</span>
                 </Button>
 
@@ -402,39 +475,41 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
             {/* CAMPOS DE TEXTO */}
             <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+                <label htmlFor="equipe-nome-novo" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                   Nome / Apelido do Colaborador *
                 </label>
                 <Input
+                  id="equipe-nome-novo"
                   type="text"
                   value={nomeNovo}
                   onChange={(e) => setNomeNovo(e.target.value)}
                   placeholder="ex: Chef Carlos, Cozinha 1, Ana"
-                  className="h-10 text-xs rounded-xl font-bold"
+                  className="min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl font-semibold"
                   disabled={processando}
                   required
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+                <label htmlFor="equipe-role-novo" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                   Função / Cargo *
                 </label>
                 <select
+                  id="equipe-role-novo"
                   value={roleNovo}
                   onChange={(e) => setRoleNovo(e.target.value as "garcom" | "cozinha")}
-                  className="w-full h-10 px-3 rounded-xl border border-input bg-background text-xs font-bold focus:outline-hidden focus:ring-2 focus:ring-ring"
+                  className="w-full min-h-11 sm:min-h-10 px-3 rounded-xl border border-input bg-background text-base sm:text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-ring"
                   disabled={processando}
                 >
-                  <option value="cozinha">👨‍🍳 Módulo Chef / Cozinha (Liberado no Free)</option>
+                  <option value="cozinha">Módulo Chef / Cozinha (Liberado no Free)</option>
                   <option value="garcom">
                     {moduloAtivo("mod.garcom_salao")
-                      ? "🍽️ Garçom (Salão, Mesas & Comandas)"
-                      : "🍽️ Garçom (Salão) — Disponível na versão Pro"}
+                      ? "Garçom (Salão, Mesas & Comandas)"
+                      : "Garçom (Salão) — Disponível na versão Pro"}
                   </option>
                 </select>
                 {roleNovo === "garcom" && !moduloAtivo("mod.garcom_salao") && (
-                  <span className="mt-1 inline-block rounded-lg bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                  <span className="mt-1 inline-block rounded-lg bg-amber-50 border border-amber-300 px-2 py-0.5 text-xs font-bold text-amber-900">
                     Disponível na versão Pro
                   </span>
                 )}
@@ -442,22 +517,23 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
 
               {/* CAMPO DE PIN NUMÉRICO (4 A 6 DÍGITOS) */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-black uppercase text-muted-foreground flex items-center gap-1">
-                    <KeyRound className="w-3.5 h-3.5 text-rose-600" />
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="equipe-pin-novo" className="text-xs font-semibold uppercase text-muted-foreground flex items-center gap-1">
+                    <KeyRound className="w-3.5 h-3.5 text-primary" />
                     <span>PIN Numérico (4 a 6 dígitos) *</span>
                   </label>
                   <button
                     type="button"
                     onClick={handleGerarPinAleatorio}
-                    className="text-[10px] text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 underline underline-offset-2"
+                    className="min-h-9 px-2 text-xs text-primary hover:text-primary/80 font-bold flex items-center gap-1 underline underline-offset-2 rounded-lg"
                     title="Gerar 4 números aleatórios"
                   >
-                    <Dices className="w-3 h-3" />
+                    <Dices className="w-3.5 h-3.5" />
                     <span>Gerar PIN</span>
                   </button>
                 </div>
                 <Input
+                  id="equipe-pin-novo"
                   type="text"
                   inputMode="numeric"
                   pattern="[0-9]*"
@@ -465,29 +541,30 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                   value={pinNovo}
                   onChange={(e) => setPinNovo(e.target.value.replace(/\D/g, ""))}
                   placeholder="4 a 6 dígitos"
-                  className={`h-10 text-xs rounded-xl placeholder:font-sans placeholder:tracking-normal placeholder:font-normal ${
+                  className={`min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl placeholder:font-sans placeholder:tracking-normal placeholder:font-normal ${
                     pinNovo ? "font-mono font-bold tracking-widest" : ""
                   }`}
                   disabled={processando}
                 />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
+                <span className="text-xs text-muted-foreground mt-1 block">
                   Usado para o colaborador desbloquear o KDS (ou Salão na versão Pro).
                 </span>
               </div>
 
               <div>
-                <label className="text-[11px] font-black uppercase text-muted-foreground mb-1 block">
+                <label htmlFor="equipe-email-novo" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                   E-mail (Opcional)
                 </label>
                 <Input
+                  id="equipe-email-novo"
                   type="email"
                   value={emailNovo}
                   onChange={(e) => setEmailNovo(e.target.value)}
                   placeholder="ex: carlos@restaurante.com"
-                  className="h-10 text-xs rounded-xl"
+                  className="min-h-11 sm:min-h-10 text-base sm:text-sm rounded-xl"
                   disabled={processando}
                 />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
+                <span className="text-xs text-muted-foreground mt-1 block">
                   Opcional — se vazio, geramos um identificador interno.
                 </span>
               </div>
@@ -588,21 +665,30 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                     <div className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-border bg-card flex items-center justify-center shadow-xs">
                       {membro.fotoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={membro.fotoUrl} alt={membro.nome} className="w-full h-full object-cover" />
+                        <img
+                          src={membro.fotoUrl}
+                          alt={membro.nome}
+                          loading="lazy"
+                          decoding="async"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = "none";
+                          }}
+                          className="w-full h-full object-cover"
+                        />
                       ) : isGarcom ? (
-                        <UtensilsCrossed className="w-5 h-5 text-amber-500" />
+                        <UtensilsCrossed className="w-5 h-5 text-amber-600" />
                       ) : (
-                        <ChefHat className="w-5 h-5 text-rose-500" />
+                        <ChefHat className="w-5 h-5 text-rose-600" />
                       )}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-xs font-black truncate">{membro.nome || membro.email}</p>
                         <Badge
-                          className={`text-[9px] font-black uppercase px-1.5 py-0 ${
+                          className={`text-xs font-bold uppercase px-2 py-0.5 ${
                             isGarcom
-                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                              : "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                              ? "bg-amber-50 text-amber-800 border-amber-300"
+                              : "bg-rose-50 text-rose-700 border-rose-200"
                           }`}
                         >
                           {isGarcom ? "Garçom" : "Cozinha"}
@@ -610,15 +696,15 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                       </div>
 
                       {/* EXIBIÇÃO DO ESTADO DO PIN COM BOTÃO DE ALTERAR */}
-                      <div className="flex items-center gap-2 mt-1">
-                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-background border border-border text-[11px] font-mono font-bold text-foreground">
-                          <KeyRound className="w-3 h-3 text-rose-500 shrink-0" />
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-background border border-border text-xs font-mono font-bold text-foreground">
+                          <KeyRound className="w-3 h-3 text-primary shrink-0" />
                           <span>PIN:</span>
                           <span className="tracking-wide">
                             {pinVisivel
                               ? membro.pin
                               : pinConfigurado
-                              ? "Configurado (hash)"
+                              ? "Configurado"
                               : "Não configurado"}
                           </span>
                         </div>
@@ -627,25 +713,26 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                           <button
                             type="button"
                             onClick={() => togglePinVisivel(membro.id)}
-                            className="text-muted-foreground hover:text-foreground text-xs p-0.5"
+                            aria-label={pinVisivel ? `Ocultar PIN de ${membro.nome}` : `Ver PIN de ${membro.nome}`}
+                            className="size-10 flex items-center justify-center text-muted-foreground hover:text-foreground rounded-lg"
                             title={pinVisivel ? "Ocultar PIN" : "Ver PIN"}
                           >
-                            {pinVisivel ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            {pinVisivel ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
                         )}
 
                         <button
                           type="button"
                           onClick={() => handleAbrirAlterarPin(membro)}
-                          className="text-rose-600 hover:text-rose-700 text-[10px] font-bold underline underline-offset-2 flex items-center gap-0.5"
+                          className="min-h-10 px-2 text-primary hover:text-primary/80 text-xs font-bold underline underline-offset-2 flex items-center gap-1 rounded-lg"
                           title="Alterar PIN deste colaborador"
                         >
-                          <Edit3 className="w-3 h-3" />
-                          <span>Trocar</span>
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Trocar PIN</span>
                         </button>
                       </div>
 
-                      <p className="text-[10px] text-muted-foreground truncate mt-0.5">{membro.email}</p>
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">{membro.email}</p>
                     </div>
                   </div>
 
@@ -656,10 +743,11 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                       variant="outline"
                       size="sm"
                       onClick={() => setMembroSelecionadoCracha(membro)}
-                      className="h-8 px-2.5 rounded-lg text-xs font-bold border-border bg-card hover:bg-muted text-foreground flex items-center gap-1"
+                      aria-label={`Ver crachá de ${membro.nome}`}
+                      className="min-h-11 px-3 rounded-xl text-xs font-bold border-border bg-card hover:bg-muted text-foreground flex items-center gap-1.5"
                       title="Ver e Imprimir Crachá com QR Code"
                     >
-                      <QrCode className="w-3.5 h-3.5 text-primary" />
+                      <QrCode className="w-4 h-4 text-primary" />
                       <span className="hidden sm:inline">Crachá</span>
                     </Button>
 
@@ -669,10 +757,11 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                       variant="ghost"
                       size="icon"
                       onClick={() => handleRemoverMembro(membro.uid, membro.nome)}
-                      className="h-8 w-8 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 rounded-lg"
+                      aria-label={`Revogar acesso de ${membro.nome}`}
+                      className="size-11 text-muted-foreground hover:text-destructive hover:bg-red-50 rounded-xl"
                       title="Revogar acesso"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </Button>
                   </div>
                 </div>
@@ -716,7 +805,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                     onClick={() => {
                       setNovoPinValor(gerarPinOperacionalSeguro());
                     }}
-                    className="text-[10px] text-rose-600 font-bold underline"
+                    className="text-xs text-rose-600 font-bold underline"
                   >
                     Gerar 4 Dígitos
                   </button>
@@ -788,7 +877,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                   }`}
                 />
 
-                <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   {nomeRestaurante}
                 </span>
 
@@ -811,7 +900,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                     {membroSelecionadoCracha.nome}
                   </h4>
                   <Badge
-                    className={`text-[10px] font-black uppercase px-2.5 py-0.5 mt-1 ${
+                    className={`text-xs font-black uppercase px-2.5 py-0.5 mt-1 ${
                       membroSelecionadoCracha.role === "garcom"
                         ? "bg-amber-100 text-amber-800 border-amber-300"
                         : "bg-rose-100 text-rose-800 border-rose-300"
@@ -847,7 +936,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                   />
                 </div>
 
-                <p className="text-[10px] font-bold text-neutral-500">
+                <p className="text-xs font-bold text-neutral-500">
                   Aponte para a câmera do tablet para login instantâneo
                 </p>
               </div>

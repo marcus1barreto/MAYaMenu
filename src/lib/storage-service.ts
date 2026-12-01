@@ -2,7 +2,7 @@
 // Gerenciamento e upload de imagens leves no Firebase Storage para o MAYaMenu
 // Diretriz: Circular Política de Imagens e Cache (<= 800x800 px, WebP/JPEG comprimido, Cache-Control imutável).
 
-import { storage } from "@/lib/firebase";
+import { b2bStorage, storage } from "@/lib/firebase";
 import {
   ref,
   uploadBytes,
@@ -247,6 +247,41 @@ export async function uploadFotoPrato(
   const downloadUrl = await getDownloadURL(snapshot.ref);
 
   return downloadUrl;
+}
+
+/**
+ * Faz upload de foto oficial de produto no Catálogo Master B2B usando a sessão autenticada b2bAuth.
+ * Segue estritamente a Circular (<= 800x800 px, WebP/JPEG comprimido, Cache-Control imutável).
+ */
+export async function uploadFotoCatalogoB2B(
+  patrocinadorId: string,
+  arquivo: File
+): Promise<string> {
+  if (!patrocinadorId) {
+    throw new Error("patrocinadorId é obrigatório para enviar foto oficial.");
+  }
+
+  const otimizada = await otimizarImagemParaUpload(
+    arquivo,
+    POLITICA_IMAGEM_OPERACIONAL.maxDimensaoPrato,
+    POLITICA_IMAGEM_OPERACIONAL.qualidadePadrao
+  );
+  const nomeArquivo = `item-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${otimizada.extensao}`;
+  const caminhoStorage = `restaurantes/${patrocinadorId}/cardapio/${nomeArquivo}`;
+  const storageRef = ref(b2bStorage, caminhoStorage);
+
+  const metadata = {
+    contentType: otimizada.contentType,
+    cacheControl: POLITICA_IMAGEM_OPERACIONAL.cacheControlImutavel,
+    customMetadata: {
+      patrocinadorId,
+      uploadEm: new Date().toISOString(),
+      politica: "operacional-800-b2b",
+    },
+  };
+
+  const snapshot = await uploadBytes(storageRef, otimizada.blob, metadata);
+  return await getDownloadURL(snapshot.ref);
 }
 
 /**

@@ -6,6 +6,7 @@ import { despacharParaImpressoraSerial } from "@/lib/web-serial";
 import { Button } from "@/components/ui/button";
 import { Printer, Loader2, Check, RefreshCw } from "lucide-react";
 import { formatarMoedaBRL } from "@/lib/formatadores";
+import { notificarToast } from "@/lib/feedback-ui";
 import type { ComandaGarcom, ItemComandaGarcom, MesaOperacional } from "@/components/garcom/garcom-view";
 
 export interface BotaoImprimirCaixaProps {
@@ -83,10 +84,10 @@ export function BotaoImprimirCaixa({
 
   async function handleImprimir(forcarSelecao: boolean = false) {
     if (typeof window === "undefined" || !("serial" in navigator)) {
-      alert(
-        "A Web Serial API não está disponível neste navegador.\n\n" +
-        "Para imprimir diretamente em impressoras térmicas USB sem drivers spooler, " +
-        "utilize o Google Chrome, Microsoft Edge ou Opera em ambiente seguro (HTTPS ou localhost)."
+      notificarToast(
+        "Impressão direta USB indisponível neste navegador. Use Google Chrome, Edge ou Opera em conexão segura (HTTPS).",
+        "aviso",
+        7000
       );
       return;
     }
@@ -185,7 +186,7 @@ export function BotaoImprimirCaixa({
         console.log("Seleção de impressora USB cancelada pelo operador.");
       } else {
         console.error("Falha ao comunicar com a impressora térmica via Web Serial:", error);
-        alert(`Erro na impressão térmica USB: ${error?.message || error}`);
+        notificarToast("Não foi possível imprimir na impressora térmica USB. Verifique o cabo e tente novamente.", "erro");
       }
     } finally {
       setImprimindo(false);
@@ -202,8 +203,10 @@ export function BotaoImprimirCaixa({
       ? "Imprimir Conta (USB Direto)"
       : "Imprimir Conta (USB)");
 
+  const ehFullWidth = Boolean(className?.includes("w-full"));
+
   return (
-    <div className="inline-flex items-center gap-1">
+    <div className={ehFullWidth ? "flex w-full items-center gap-1.5" : "inline-flex items-center gap-1"}>
       <Button
         type="button"
         variant={impressoComSucesso ? "default" : variant}
@@ -211,18 +214,20 @@ export function BotaoImprimirCaixa({
         onClick={() => handleImprimir(false)}
         disabled={imprimindo}
         title={portaMemorizada ? "Impressora USB memorizada (Disparo em 1 clique sem modal)" : "Selecionar impressora USB"}
-        className={`font-bold transition-all shadow-xs relative ${className || ""}`}
+        className={`font-bold transition-all shadow-xs relative ${className || ""} ${
+          impressoComSucesso ? "bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-700" : ""
+        }`}
       >
         {imprimindo ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
         ) : impressoComSucesso ? (
-          <Check className="w-3.5 h-3.5 text-emerald-400 mr-1.5" />
+          <Check className="w-3.5 h-3.5 text-white mr-1.5" />
         ) : (
           <div className="relative mr-1.5">
             <Printer className="w-3.5 h-3.5 text-primary" />
             {portaMemorizada && (
               <span
-                className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-500 border border-background animate-pulse"
+                className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-600 border border-background animate-pulse"
                 title="Porta USB Pareada"
               />
             )}
@@ -238,10 +243,11 @@ export function BotaoImprimirCaixa({
           variant="ghost"
           size="icon"
           onClick={() => handleImprimir(true)}
+          aria-label="Trocar ou reconectar impressora USB"
           title="Trocar ou reconectar outra impressora USB"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
+          className="size-10 shrink-0 text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl"
         >
-          <RefreshCw className="w-3 h-3" />
+          <RefreshCw className="w-3.5 h-3.5" />
         </Button>
       )}
     </div>
