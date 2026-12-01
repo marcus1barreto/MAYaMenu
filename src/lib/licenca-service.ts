@@ -24,6 +24,7 @@ import { sanitizarCelulaCSV } from "@/lib/formatadores";
 import { httpsCallable } from "firebase/functions";
 
 export const LIMITES_POR_PLANO: Record<PlanoTipo, LimitesPlano> = {
+  essencial: { maxPratos: 9999, maxItensMenu: 9999, maxMesas: 0, modulosPermitidos: ['cardapio'] },
   free: {
     maxPratos: 9999,
     maxItensMenu: 9999,
