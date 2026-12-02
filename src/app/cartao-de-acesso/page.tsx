@@ -25,14 +25,16 @@ export default function CartaoDeAcessoPage() {
         </div>
       </header>
 
-      <section className="overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 text-white">
+      <section className="relative isolate overflow-hidden bg-[#092719] text-white">
+        <Image src="/salao-ao-vivo.webp" alt="" fill priority sizes="100vw" className="absolute inset-0 -z-20 object-cover opacity-45" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#082719]/95 via-[#0b3522]/90 to-[#0b3522]/55" />
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1fr_.9fr]">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-emerald-50"><BadgeCheck className="h-4 w-4"/> Seu acesso começa com clareza</span>
-            <h1 className="mt-5 text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl">Seu acesso,<br/><span className="text-emerald-200">com um QR Code.</span></h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-emerald-50/90 sm:text-lg">Receba seu cartão digital MAYaMenu. Nele estarão a identidade do seu estabelecimento e as informações necessárias para ativar seu acesso com segurança.</p>
+            <h1 className="mt-5 text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl">Seu estabelecimento,<br/><span className="text-emerald-200">com identidade própria.</span></h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-emerald-50/90 sm:text-lg">O cartão digital reúne a identidade permanente do estabelecimento e os dados da concessão. Ele orienta a ativação com clareza — sem confundir solicitação, autorização e criação da conta.</p>
             <a href="mailto:comercial@mayamenu.com.br?subject=Solicita%C3%A7%C3%A3o%20de%20cart%C3%A3o%20de%20acesso%20MAYaMenu" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-emerald-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-emerald-50">Tenho interesse em solicitar <ArrowRight className="h-4 w-4"/></a>
-            <p className="mt-3 text-xs text-emerald-100/75">Este contato inicia uma conversa com a equipe; não emite automaticamente uma licença.</p>
+            <p className="mt-3 text-xs text-emerald-100/75">A solicitação, a concessão e a ativação são etapas distintas. O contato não emite uma licença automaticamente.</p>
           </div>
           <div className="relative mx-auto w-full max-w-[430px]">
             <div className="rotate-[-2deg] rounded-[2rem] border border-white/30 bg-white p-4 text-slate-900 shadow-2xl shadow-black/30">
