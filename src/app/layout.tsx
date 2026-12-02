@@ -5,6 +5,7 @@ import { SerwistProvider } from "@serwist/turbopack/react";
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import { UiFeedbackHost } from "@/components/ui/ui-feedback-host";
 import { BannerLancamentoContato } from "@/components/suporte/banner-lancamento-contato";
+import { AreaVisualMayamenu } from "@/components/ui/area-visual-mayamenu";
 import "./globals.css";
 
 const geistMono = Geist_Mono({
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <AreaVisualMayamenu />
         <Suspense fallback={null}>
           <BannerLancamentoContato />
         </Suspense>
