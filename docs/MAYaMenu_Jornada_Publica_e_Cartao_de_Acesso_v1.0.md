@@ -28,3 +28,11 @@ O QR Code real deve apontar para a rota oficial de ativação e usar token segur
 
 ## Limite desta entrega
 A rota explica o processo e oferece contato comercial. Ela não implementa ainda um formulário de solicitação conectado ao backend, nem emissão automática, envio do cartão ou QR individual. Esses recursos dependem da implementação do fluxo de concessões e ativação.
+
+## Sistema de cores: ambientes externos e internos
+
+A identidade é única, mas os ambientes têm atmosferas distintas:
+- **Verde MAYaMenu:** toda a experiência pública e externa — site institucional, apresentação, planos, solicitação, concessão e cartão digital.
+- **Azul operacional:** ambientes autenticados e internos — administração, gestão do estabelecimento, financeiro, equipe, cozinha/KDS e ferramentas operacionais.
+
+O botão de acesso na página pública permanece dentro da linguagem verde externa. A transição para o azul acontece ao entrar no ambiente interno autenticado. O logotipo MAYaMenu mantém sua cor institucional verde em ambos os ambientes. O azul não cria uma segunda marca; identifica o espaço de trabalho.
