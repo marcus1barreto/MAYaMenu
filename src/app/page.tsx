@@ -34,7 +34,7 @@ export default function LandingPage() {
           </nav>
           <div className="flex items-center gap-2">
             <a href="mailto:suporte@mayamenu.com.br" className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-800"><Headset className="h-4 w-4 text-emerald-800" /><span>Suporte</span></a>
-            <button type="button" aria-label="Abrir menu" className="rounded-full p-2 text-slate-700 hover:bg-slate-100 md:hidden"><Menu className="h-5 w-5"/></button>
+            <details className="relative md:hidden"><summary aria-label="Abrir menu" className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"><Menu className="h-5 w-5"/></summary><div className="absolute right-0 top-12 z-50 flex min-w-48 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"><a href="#inicio" className="rounded-xl px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-emerald-50">Início</a><Link href="/cartao-de-acesso" className="rounded-xl px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-emerald-50">Como funciona</Link><Link href="/precos" className="rounded-xl px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-emerald-50">Planos</Link></div></details>
           </div>
         </div>
       </header>
