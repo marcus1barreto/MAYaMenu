@@ -63,7 +63,7 @@ export default function LandingPage() {
               <div className="absolute -right-1 top-[16%] z-20 w-[42%] -rotate-[5deg] rounded-2xl border border-white/80 bg-white p-3 shadow-2xl sm:-right-2">
                 <div className="flex items-center gap-2"><Image src="/mayamenu-marca.svg" alt="" width={24} height={24}/><span className="text-[10px] font-black text-emerald-900">MAYaMenu</span></div>
                 <div className="mt-2 flex aspect-square items-center justify-center rounded-lg border border-slate-200 bg-slate-50"><QrCode className="h-3/4 w-3/4 text-slate-900"/></div>
-                <p className="mt-1 text-center text-[9px] font-bold text-slate-700">Aponte a câmera</p>
+                <p className="mt-1 text-center text-[9px] font-bold text-slate-700">Prévia ilustrativa</p>
               </div>
               <div className="absolute -bottom-2 -left-2 z-20 rounded-2xl border border-emerald-100 bg-white px-4 py-3 shadow-xl sm:-left-8"><span className="block text-[10px] font-semibold text-slate-500">Uma experiência</span><strong className="text-sm text-emerald-900">simples e inteligente</strong></div>
             </div>
