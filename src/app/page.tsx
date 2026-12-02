@@ -109,7 +109,7 @@ export default function LandingPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-neutral-800 hover:text-neutral-950 rounded-xl hover:bg-neutral-100 border border-neutral-200/90 transition-all shadow-xs"
             >
               <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500" />
-              <span>Acessar Painel</span>
+              <span>Acessar MAYaMenu</span>
             </Link>
           </div>
         </div>
@@ -395,7 +395,7 @@ export default function LandingPage() {
               <article className="rounded-3xl border border-neutral-200 bg-white p-7 space-y-4"><h3 className="text-lg font-black">Essencial</h3><p><strong className="text-3xl">R$ 39,90</strong><span className="text-sm text-neutral-500"> / mês</span></p><p className="text-sm text-neutral-600">Cardápio PWA com QR Code, WhatsApp direto, itens e categorias ilimitados, identidade visual e suporte padrão.</p><Link href="/precos" className="inline-flex items-center gap-2 text-sm font-bold text-emerald-700">Ver detalhes <ArrowRight className="w-4 h-4" /></Link></article>
               <article className="rounded-3xl border-2 border-emerald-600 bg-white p-7 space-y-4 shadow-lg"><h3 className="text-lg font-black">Pro • Operação completa</h3><p><strong className="text-3xl">R$ 119,90</strong><span className="text-sm text-neutral-500"> / mês</span></p><p className="text-sm text-neutral-600">Até 20 mesas, salão, garçom, KDS em tempo real, Pix dinâmico, impressão térmica USB e elegibilidade B2B.</p><Link href="/precos" className="inline-flex items-center gap-2 text-sm font-bold text-emerald-700">Ver detalhes <ArrowRight className="w-4 h-4" /></Link></article>
             </div>
-            <div className="text-center mt-7"><Link href="/admin" className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-6 py-3 text-sm font-bold text-white">Conhecer o MAYaMenu <ArrowRight className="w-4 h-4" /></Link></div>
+            <div className="text-center mt-7"><Link href="/precos" className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-6 py-3 text-sm font-bold text-white">Consultar planos <ArrowRight className="w-4 h-4" /></Link></div>
           </div>
         </section>
 
