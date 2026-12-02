@@ -37,19 +37,27 @@ export default function LandingPage() {
 
       <section id="inicio" className="relative isolate overflow-hidden bg-emerald-950">
         <div className="absolute inset-0 -z-20">
-          <Image src="/salao-ao-vivo.webp" alt="" fill priority sizes="100vw" className="object-cover opacity-35" />
+          <Image src="/salao-ao-vivo.webp" alt="" fill priority sizes="100vw" className="object-cover opacity-10" />
         </div>
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-white via-white/95 to-white/15" />
-        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.02fr_.98fr] lg:py-20">
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-white via-white/98 to-white/90" />
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[1.02fr_.98fr] lg:py-12">
           <div className="max-w-2xl">
             <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/90 px-3.5 py-1.5 text-xs font-bold text-emerald-800 shadow-sm"><span className="h-2 w-2 rounded-full bg-emerald-600" /> Tecnologia simples para o seu negócio</span>
             <h1 className="text-4xl font-black leading-[1.05] tracking-tight text-emerald-950 sm:text-6xl">Bem-vindo ao<br/>MAYaMenu!</h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-700 sm:text-xl">Transforme a experiência do seu restaurante com um menu digital moderno e interativo.</p>
             <p className="mt-3 text-sm font-semibold tracking-wide text-emerald-800">Mais praticidade para o cliente. Mais organização para sua equipe.</p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              <Link href="/cartao-de-acesso" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 text-sm font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-emerald-800">
+                Experimentar MAYaMenu <ArrowRight className="h-4 w-4"/>
+              </Link>
+              <Link href="/admin" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-emerald-800/20 bg-white px-6 text-sm font-bold text-emerald-950 shadow-sm transition hover:border-emerald-700 hover:bg-emerald-50">
+                Acessar MAYaMenu <KeyRound className="h-4 w-4"/>
+              </Link>
+            </div>
           </div>
           <div className="relative mx-auto w-full max-w-[570px]">
             <div className="overflow-hidden rounded-[2rem] border border-white/70 bg-white p-2 shadow-2xl shadow-emerald-950/20">
-              <Image src="/cardapio-cliente.webp" alt="Exemplo do cardápio digital MAYaMenu em um celular" width={707} height={1343} className="mx-auto max-h-[480px] w-auto rounded-[1.5rem] object-contain" priority />
+              <Image src="/cardapio-cliente.webp" alt="Exemplo do cardápio digital MAYaMenu em um celular" width={707} height={1343} className="mx-auto max-h-[380px] w-auto rounded-[1.5rem] object-contain" priority />
             </div>
             <div className="absolute -bottom-5 -left-4 rounded-2xl border border-emerald-100 bg-white px-4 py-3 shadow-xl sm:-left-8"><span className="block text-xs font-semibold text-slate-500">Uma experiência</span><strong className="text-lg text-emerald-900">simples e inteligente</strong></div>
           </div>
