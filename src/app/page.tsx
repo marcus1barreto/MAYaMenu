@@ -45,7 +45,8 @@ export default function LandingPage() {
         </header>
 
         <section id="inicio" className="relative isolate min-h-[300px] overflow-hidden bg-[#42220f] sm:min-h-[340px] lg:min-h-[370px]">
-          <Image src="/images/landing-hero.svg" alt="Cardápio digital MAYaMenu em um restaurante" fill priority sizes="100vw" className="object-cover object-center" />
+          <Image src="/salao-ao-vivo.webp" alt="Ambiente acolhedor de restaurante" fill priority sizes="100vw" className="object-cover object-center" />
+          <Image src="/images/landing-hero.svg" alt="" fill sizes="100vw" className="object-cover object-center" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/40 to-black/5"/>
           <div className="relative z-10 flex min-h-[300px] items-center px-7 py-9 sm:min-h-[340px] sm:px-12 lg:min-h-[370px] lg:px-16">
             <div className="max-w-[570px] text-white">
@@ -59,7 +60,8 @@ export default function LandingPage() {
 
         <section className="grid gap-4 bg-white px-4 py-5 sm:grid-cols-2 sm:gap-5 sm:px-7 sm:py-7 lg:px-8">
           <article className="relative flex min-h-[255px] flex-col justify-between overflow-hidden rounded-[22px] border border-slate-200 bg-slate-50 p-6 shadow-sm sm:min-h-[280px] sm:p-7">
-            <Image src="/images/landing-trial-card.svg" alt="Cartão ilustrativo de acesso MAYaMenu com QR Code" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover object-right opacity-95"/>
+            <Image src="/salao-ao-vivo.webp" alt="" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover opacity-25"/>
+            <Image src="/images/landing-trial-card.svg" alt="Cartão ilustrativo de acesso MAYaMenu com QR Code" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover object-right"/>
             <div className="absolute inset-0 bg-gradient-to-r from-white via-white/95 to-white/15"/>
             <div className="relative z-10 max-w-[72%]">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg"><Store className="h-7 w-7"/></div>
@@ -73,7 +75,8 @@ export default function LandingPage() {
           </article>
 
           <article className="relative flex min-h-[255px] flex-col justify-between overflow-hidden rounded-[22px] border border-slate-200 bg-slate-50 p-6 shadow-sm sm:min-h-[280px] sm:p-7">
-            <Image src="/images/landing-access-card.svg" alt="Notebook e celular ilustrando o acesso ao painel MAYaMenu" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover object-right opacity-95"/>
+            <Image src="/salao-ao-vivo.webp" alt="" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover opacity-25"/>
+            <Image src="/images/landing-access-card.svg" alt="Notebook e celular ilustrando o acesso ao painel MAYaMenu" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover object-right"/>
             <div className="absolute inset-0 bg-gradient-to-r from-white via-white/95 to-white/25"/>
             <div className="relative z-10 max-w-[72%]">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg"><KeyRound className="h-7 w-7"/></div>
