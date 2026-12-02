@@ -118,7 +118,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center text-neutral-900">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-rose-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-rose-600/20">
+          <div className="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-blue-600/20">
             M
           </div>
           <div className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
@@ -132,7 +132,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
   // Usuário não autenticado ou cliente anônimo -> Login administrativo
   if (!user || user.isAnonymous) {
     return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4 selection:bg-rose-600 selection:text-white">
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4 selection:bg-blue-600 selection:text-white">
         <AdminLoginForm />
       </div>
     );
@@ -158,7 +158,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
             <button
               type="button"
               onClick={() => router.replace("/admin/operacao")}
-              className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition-colors"
+              className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-colors"
             >
               Voltar para Operação ao Vivo
             </button>
@@ -192,7 +192,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
           <button
             type="button"
             onClick={() => logout()}
-            className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition-colors"
+            className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-colors"
           >
             Sair do perfil de equipe e entrar como Proprietário
           </button>
@@ -219,7 +219,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
             <button
               type="button"
               onClick={() => logout()}
-              className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition-colors"
+              className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-colors"
             >
               Sair e Entrar com Outra Conta
             </button>
@@ -265,7 +265,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
             <button
               type="button"
               onClick={() => logout()}
-              className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition-colors"
+              className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-colors"
             >
               Trocar de Conta (Entrar como Proprietário)
             </button>
@@ -280,7 +280,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center text-neutral-900">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-rose-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-rose-600/20">
+          <div className="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-blue-600/20">
             M
           </div>
           <div className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
@@ -310,7 +310,7 @@ export function AdminRouteShell({ modo, redirectRoot = false }: AdminRouteShellP
         fallback={
           <div className="min-h-screen bg-neutral-50 flex items-center justify-center text-neutral-900">
             <div className="flex flex-col items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md">
+              <div className="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md">
                 M
               </div>
               <div className="text-xs font-bold tracking-wider uppercase text-neutral-500">
