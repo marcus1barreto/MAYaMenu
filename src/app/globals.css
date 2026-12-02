@@ -51,8 +51,8 @@
 
 :root {
   /* ----------------------------------------------------
-     DESIGN SYSTEM OFICIAL: TEMA ÚNICO CLARO INDUSTRIAL BENTO
-     Fundo: #FFFFFF | Ação: #E11D48 (>= 4.69:1 AA c/ branco) | Tipografia: Inter + Geist Mono
+     IDENTIDADE VISUAL OFICIAL MAYaMenu — VERDE, BRANCO E NEUTROS
+     Primária: #087A35 | Hover: #06652D | Fundo: #FFFFFF | Tipografia: Inter + Geist Mono
   ----------------------------------------------------- */
   --background: hsl(0 0% 100%);
   --foreground: hsl(0 0% 12%); /* Contraste ideal para leitura móvel (16.5:1) */
@@ -60,29 +60,29 @@
   --card-foreground: hsl(0 0% 12%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(0 0% 12%);
-  --primary: hsl(347 77% 50%); /* #E11D48 — WCAG AA >= 4.69:1 com texto branco */
+  --primary: #087A35; /* #E11D48 — WCAG AA >= 4.69:1 com texto branco */
   --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(0 0% 96%);
+  --secondary: hsl(140 18% 96%);
   --secondary-foreground: hsl(0 0% 15%);
-  --muted: hsl(0 0% 96%);
+  --muted: hsl(140 18% 96%);
   --muted-foreground: hsl(0 0% 42%);
-  --accent: hsl(0 0% 96%);
+  --accent: hsl(140 18% 96%);
   --accent-foreground: hsl(0 0% 12%);
   --destructive: hsl(0 72% 46%); /* #C92121 — WCAG AA >= 5.4:1 c/ branco e >= 4.8:1 em /10 */
   --destructive-foreground: hsl(0 0% 100%);
-  --border: hsl(0 0% 90%);
-  --input: hsl(0 0% 90%);
-  --ring: hsl(347 77% 50%);
+  --border: hsl(140 12% 88%);
+  --input: hsl(140 12% 88%);
+  --ring: #087A35;
   --radius: 0.875rem;
   --font-heading-choice: var(--font-sans);
   --sidebar: hsl(0 0% 98%);
   --sidebar-foreground: hsl(0 0% 12%);
-  --sidebar-primary: hsl(347 77% 50%);
+  --sidebar-primary: #087A35;
   --sidebar-primary-foreground: hsl(0 0% 100%);
-  --sidebar-accent: hsl(0 0% 96%);
+  --sidebar-accent: hsl(140 18% 96%);
   --sidebar-accent-foreground: hsl(0 0% 15%);
-  --sidebar-border: hsl(0 0% 90%);
-  --sidebar-ring: hsl(347 77% 50%);
+  --sidebar-border: hsl(140 12% 88%);
+  --sidebar-ring: #087A35;
 }
 
 /* ----------------------------------------------------
@@ -111,19 +111,19 @@
   --card-foreground: hsl(0 0% 12%);
   --popover: hsl(0 0% 100%);
   --popover-foreground: hsl(0 0% 12%);
-  --primary: hsl(347 77% 50%);
+  --primary: #087A35;
   --primary-foreground: hsl(0 0% 100%);
-  --secondary: hsl(0 0% 96%);
+  --secondary: hsl(140 18% 96%);
   --secondary-foreground: hsl(0 0% 15%);
-  --muted: hsl(0 0% 96%);
+  --muted: hsl(140 18% 96%);
   --muted-foreground: hsl(0 0% 42%);
-  --accent: hsl(0 0% 96%);
+  --accent: hsl(140 18% 96%);
   --accent-foreground: hsl(0 0% 12%);
   --destructive: hsl(0 72% 46%);
   --destructive-foreground: hsl(0 0% 100%);
-  --border: hsl(0 0% 90%);
-  --input: hsl(0 0% 90%);
-  --ring: hsl(347 77% 50%);
+  --border: hsl(140 12% 88%);
+  --input: hsl(140 12% 88%);
+  --ring: #087A35;
   --font-heading-choice: var(--font-sans);
 }
 
