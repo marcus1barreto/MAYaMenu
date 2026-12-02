@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Headset, ShieldCheck, Zap, ChartNoAxesColumnIncreasing, Handshake, Store, KeyRound, Menu, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Headset, ShieldCheck, Zap, ChartNoAxesColumnIncreasing, Handshake, Store, KeyRound, Menu } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "MAYaMenu | Menu Digital Inteligente",
@@ -33,7 +33,14 @@ export default function LandingPage() {
             <a href="mailto:suporte@mayamenu.com.br" className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 shadow-sm transition hover:border-emerald-300 sm:text-sm">
               <Headset className="h-4 w-4 text-emerald-800" /><span>Suporte</span>
             </a>
-            <button type="button" aria-label="Menu" className="rounded-full p-2 text-slate-700 md:hidden"><Menu className="h-5 w-5"/></button>
+            <details className="relative md:hidden">
+              <summary aria-label="Abrir menu" className="list-none cursor-pointer rounded-full p-2 text-slate-700"><Menu className="h-5 w-5"/></summary>
+              <div className="absolute right-0 top-12 z-50 flex min-w-48 flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                <a href="#inicio" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Início</a>
+                <Link href="/cartao-de-acesso" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Como funciona</Link>
+                <Link href="/precos" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-emerald-50">Planos</Link>
+              </div>
+            </details>
           </div>
         </header>
 
