@@ -66,14 +66,14 @@ export default function LandingPage() {
           </div>
           <Link href="/cartao-de-acesso" className="relative mt-6 inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 text-sm font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-emerald-800">Experimentar MAYaMenu <ArrowRight className="h-4 w-4"/></Link>
         </article>
-        <article className="relative flex min-h-[270px] flex-col justify-between overflow-hidden rounded-[1.75rem] border border-blue-200 bg-gradient-to-br from-white via-blue-50 to-blue-100 p-6 shadow-sm sm:p-8">
-          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-blue-200/40 blur-2xl" />
+        <article className="relative flex min-h-[270px] flex-col justify-between overflow-hidden rounded-[1.75rem] border border-emerald-200 bg-gradient-to-br from-white via-emerald-50 to-emerald-100 p-6 shadow-sm sm:p-8">
+          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-200/40 blur-2xl" />
           <div className="relative">
-            <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-blue-700 text-white shadow-lg"><KeyRound className="h-7 w-7"/></div>
+            <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-lg"><KeyRound className="h-7 w-7"/></div>
             <h2 className="text-2xl font-black text-slate-900">Já tenho acesso ao MAYaMenu</h2>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-700">Entre no seu painel para administrar o estabelecimento, consultar pedidos e acompanhar sua operação.</p>
           </div>
-          <Link href="/admin" className="relative mt-6 inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-full bg-blue-700 px-6 text-sm font-bold text-white shadow-lg shadow-blue-900/15 transition hover:-translate-y-0.5 hover:bg-blue-800">Acessar MAYaMenu <ArrowRight className="h-4 w-4"/></Link>
+          <Link href="/admin" className="relative mt-6 inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 text-sm font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-emerald-800">Acessar MAYaMenu <ArrowRight className="h-4 w-4"/></Link>
         </article>
       </section>
 
