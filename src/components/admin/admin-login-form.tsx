@@ -250,7 +250,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
 
         {/* CABEÇALHO */}
         <div className="relative text-center space-y-2 mb-6">
-          <div className="inline-flex p-3 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 mb-1 shadow-xs">
+          <div className="inline-flex p-3 bg-blue-50 border border-blue-100 rounded-2xl text-blue-600 mb-1 shadow-xs">
             <Lock className="w-6 h-6" />
           </div>
           <h2 className="text-2xl font-black tracking-tight text-neutral-950">Acesso ao MAYaMenu</h2>
@@ -283,8 +283,8 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             }}
             className={`py-2 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1.5 ${
               abaAtiva === "cadastro"
-                ? "bg-rose-600 text-white shadow-xs"
-                : "text-rose-600 hover:text-rose-700"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "text-blue-600 hover:text-blue-700"
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -313,7 +313,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
                 onChange={(e) => setLoginEmail(e.target.value)}
                 placeholder="admin@seurestaurante.com"
                 required
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 rounded-xl h-11 focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 rounded-xl h-11 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               />
             </div>
 
@@ -327,7 +327,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
                   type="button"
                   onClick={handleEsqueciSenha}
                   disabled={enviandoReset || submetendo}
-                  className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline disabled:opacity-50"
+                  className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline disabled:opacity-50"
                 >
                   {enviandoReset ? "Enviando..." : "Esqueci minha senha"}
                 </button>
@@ -338,7 +338,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
                 onChange={(e) => setLoginSenha(e.target.value)}
                 placeholder="••••••••"
                 required
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 rounded-xl h-11 focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 rounded-xl h-11 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
               />
             </div>
 
@@ -351,7 +351,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
             <Button
               type="submit"
               disabled={submetendo}
-              className="w-full h-11 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl shadow-xs mt-2 transition-all active:scale-95"
+              className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl shadow-xs mt-2 transition-all active:scale-95"
             >
               {submetendo ? "Autenticando..." : "Entrar no Sistema"}
             </Button>
@@ -362,8 +362,8 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
         {abaAtiva === "cadastro" && (
           <form onSubmit={handleCadastroSubmit} className="relative space-y-3.5">
             {patrocinioValidado ? (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-2.5 text-xs text-rose-800 shadow-2xs">
-                <Sparkles className="w-4 h-4 text-rose-600 flex-shrink-0" />
+              <div className="p-3 bg-blue-50 border border-blue-200 rounded-2xl flex items-center gap-2.5 text-xs text-blue-800 shadow-2xs">
+                <Sparkles className="w-4 h-4 text-blue-600 flex-shrink-0" />
                 <div>
                   <strong className="text-neutral-950 block">Patrocínio Master Confirmado!</strong>
                   <span>Concessão Plus subsidiada por <strong>{patrocinioValidado.patrocinadorNome}</strong> ({patrocinioValidado.campanhaNome}).</span>
@@ -472,7 +472,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
                   type="checkbox"
                   checked={aceitouTermos}
                   onChange={(e) => setAceitouTermos(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-rose-600 focus:ring-rose-500 accent-rose-600 cursor-pointer shrink-0"
+                  className="mt-0.5 h-4 w-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer shrink-0"
                   required
                 />
                 <span className="leading-snug text-[11px] text-neutral-600">
@@ -481,7 +481,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
                     href="/termos-de-uso"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-bold text-rose-600 hover:text-rose-700 underline underline-offset-2"
+                    className="font-bold text-blue-600 hover:text-blue-700 underline underline-offset-2"
                     onClick={(e) => e.stopPropagation()}
                   >
                     Termos de Uso
@@ -491,7 +491,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
                     href="/politica-de-privacidade"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-bold text-rose-600 hover:text-rose-700 underline underline-offset-2"
+                    className="font-bold text-blue-600 hover:text-blue-700 underline underline-offset-2"
                     onClick={(e) => e.stopPropagation()}
                   >
                     Política de Privacidade (LGPD)
@@ -507,7 +507,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
               className={`w-full h-11 text-white font-black rounded-xl shadow-xs mt-2 transition-all flex items-center justify-center gap-2 ${
                 !aceitouTermos
                   ? "bg-neutral-300 text-neutral-500 cursor-not-allowed"
-                  : "bg-rose-600 hover:bg-rose-700 active:scale-95 cursor-pointer"
+                  : "bg-blue-600 hover:bg-blue-700 active:scale-95 cursor-pointer"
               }`}
             >
               <span>
@@ -533,7 +533,7 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
               href="/manual"
               target="_blank"
               rel="noreferrer"
-              className="font-bold text-rose-600 hover:text-rose-700 underline flex items-center gap-1"
+              className="font-bold text-blue-600 hover:text-blue-700 underline flex items-center gap-1"
             >
               <BookOpen className="w-3.5 h-3.5" />
               Manual & Instruções
@@ -541,11 +541,11 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
           </div>
 
           <div className="flex items-center justify-center gap-3 pt-2 text-xs text-muted-foreground border-t border-neutral-100">
-            <Link href="/termos-de-uso" target="_blank" className="hover:text-rose-600 underline">
+            <Link href="/termos-de-uso" target="_blank" className="hover:text-blue-600 underline">
               Termos de Uso
             </Link>
             <span>•</span>
-            <Link href="/politica-de-privacidade" target="_blank" className="hover:text-rose-600 underline">
+            <Link href="/politica-de-privacidade" target="_blank" className="hover:text-blue-600 underline">
               Privacidade (LGPD)
             </Link>
           </div>
