@@ -45,7 +45,7 @@ export default function LandingPage() {
         </header>
 
         <section id="inicio" className="relative isolate min-h-[300px] overflow-hidden bg-[#42220f] sm:min-h-[340px] lg:min-h-[370px]">
-          <Image src="/salao-ao-vivo.webp" alt="Ambiente acolhedor de restaurante" fill priority sizes="100vw" className="object-cover object-center" />
+          <Image src="/images/landing-hero.svg" alt="Cardápio digital MAYaMenu em um restaurante" fill priority sizes="100vw" className="object-cover object-center" />
           <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/40 to-black/5"/>
           <div className="relative z-10 flex min-h-[300px] items-center px-7 py-9 sm:min-h-[340px] sm:px-12 lg:min-h-[370px] lg:px-16">
             <div className="max-w-[570px] text-white">
@@ -53,22 +53,14 @@ export default function LandingPage() {
               <p className="mt-5 max-w-[540px] text-base font-medium leading-snug text-white/95 drop-shadow sm:text-xl">Transforme a experiência do seu restaurante com um menu digital moderno e interativo.</p>
               <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-white/90"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Mais praticidade para o cliente. Mais organização para sua equipe.</div>
             </div>
-            <div className="absolute bottom-3 right-[5%] hidden h-[88%] w-[42%] items-end justify-center gap-5 sm:flex">
-              <div className="relative h-[92%] w-[145px] rotate-[7deg] overflow-hidden rounded-[25px] border-[5px] border-slate-950 bg-slate-950 shadow-2xl">
-                <div className="absolute inset-[3px] overflow-hidden rounded-[19px] bg-white"><Image src="/cardapio-cliente.webp" alt="Prévia do cardápio MAYaMenu no celular" fill sizes="145px" className="object-cover object-top"/></div>
-              </div>
-              <div className="mb-8 flex h-[180px] w-[145px] rotate-[5deg] flex-col items-center justify-center rounded-md border border-slate-200 bg-white p-3 text-center shadow-2xl">
-                <div className="mb-2 h-20 w-20 border-[5px] border-slate-950 bg-[repeating-conic-gradient(#111_0_25%,white_0_50%)] [background-size:12px_12px]"/>
-                <strong className="text-sm text-emerald-900">MAYaMenu</strong><span className="text-[10px] text-slate-600">Aponte a câmera</span>
-              </div>
-            </div>
+            <div className="absolute bottom-3 right-[5%] hidden h-[88%] w-[42%] sm:block"/>
           </div>
         </section>
 
         <section className="grid gap-4 bg-white px-4 py-5 sm:grid-cols-2 sm:gap-5 sm:px-7 sm:py-7 lg:px-8">
           <article className="relative flex min-h-[255px] flex-col justify-between overflow-hidden rounded-[22px] border border-slate-200 bg-slate-50 p-6 shadow-sm sm:min-h-[280px] sm:p-7">
-            <Image src="/salao-ao-vivo.webp" alt="" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover opacity-20"/>
-            <div className="absolute inset-0 bg-gradient-to-r from-white via-white/95 to-white/35"/>
+            <Image src="/images/landing-trial-card.svg" alt="Cartão ilustrativo de acesso MAYaMenu com QR Code" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover object-right opacity-95"/>
+            <div className="absolute inset-0 bg-gradient-to-r from-white via-white/95 to-white/15"/>
             <div className="relative z-10 max-w-[72%]">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg"><Store className="h-7 w-7"/></div>
               <h2 className="text-xl font-black leading-tight text-slate-950 sm:text-2xl">Quero conhecer o MAYaMenu</h2>
@@ -77,15 +69,11 @@ export default function LandingPage() {
             <div className="relative z-10 mt-5">
               <Link href="/cartao-de-acesso" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-800">Experimentar MAYaMenu <ArrowRight className="h-4 w-4"/></Link>
             </div>
-            <div className="absolute bottom-3 right-3 hidden h-[88%] w-[34%] rotate-[7deg] flex-col items-center justify-center rounded-lg border border-slate-200 bg-white/95 p-3 shadow-xl sm:flex">
-              <Image src="/mayamenu-marca.svg" alt="" width={42} height={42}/>
-              <div className="my-2 h-20 w-20 border-[5px] border-slate-950 bg-[repeating-conic-gradient(#111_0_25%,white_0_50%)] [background-size:12px_12px]"/>
-              <span className="text-xs font-black text-emerald-900">MAYaMenu</span>
-            </div>
+            <div className="absolute bottom-3 right-3 hidden h-[88%] w-[34%] sm:block"/>
           </article>
 
           <article className="relative flex min-h-[255px] flex-col justify-between overflow-hidden rounded-[22px] border border-slate-200 bg-slate-50 p-6 shadow-sm sm:min-h-[280px] sm:p-7">
-            <Image src="/salao-ao-vivo.webp" alt="" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover opacity-15"/>
+            <Image src="/images/landing-access-card.svg" alt="Notebook e celular ilustrando o acesso ao painel MAYaMenu" fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover object-right opacity-95"/>
             <div className="absolute inset-0 bg-gradient-to-r from-white via-white/95 to-white/25"/>
             <div className="relative z-10 max-w-[72%]">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg"><KeyRound className="h-7 w-7"/></div>
@@ -95,18 +83,7 @@ export default function LandingPage() {
             <div className="relative z-10 mt-5">
               <Link href="/admin" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-blue-700 px-5 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-blue-800">Acessar MAYaMenu <ArrowRight className="h-4 w-4"/></Link>
             </div>
-            <div className="absolute bottom-5 right-3 hidden w-[38%] sm:block">
-              <div className="rounded-t-lg border-[5px] border-slate-900 bg-white p-2 shadow-xl">
-                <div className="flex flex-col items-center rounded bg-slate-50 px-2 py-3">
-                  <Image src="/mayamenu-marca.svg" alt="" width={30} height={30}/>
-                  <strong className="mt-1 text-[10px] text-emerald-900">MAYaMenu</strong>
-                  <div className="mt-2 w-full rounded border border-slate-200 bg-white px-2 py-1 text-[8px] text-slate-500">E-mail ou usuário</div>
-                  <div className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1 text-[8px] text-slate-500">Senha</div>
-                  <div className="mt-2 rounded-full bg-emerald-700 px-5 py-1 text-[8px] font-bold text-white">Entrar</div>
-                </div>
-              </div>
-              <div className="mx-auto h-2 w-[110%] rounded-b-lg bg-slate-400"/>
-            </div>
+            <div className="absolute bottom-5 right-3 hidden w-[38%] sm:block"/>
           </article>
         </section>
 
