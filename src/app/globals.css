@@ -170,3 +170,62 @@
   --border: #d9e4f1;
   --input: #d9e4f1;
 }
+
+
+/* Sistema visual MAYaMenu — identidade externa e ambiente operacional */
+:root {
+  --maya-green: #087a35;
+  --maya-green-dark: #075d2b;
+  --maya-green-soft: #eaf7ef;
+  --maya-blue: #1763ad;
+  --maya-blue-dark: #104a86;
+  --maya-blue-soft: #eaf2fc;
+  --maya-surface: #ffffff;
+  --maya-canvas: #f5f8f6;
+  --maya-ink: #14231b;
+}
+
+/* O marcador é aplicado pelo AreaVisualMayamenu conforme a rota. */
+body[data-mayamenu-area="interno"] {
+  --background: #f3f6fa;
+  --foreground: #17283b;
+  --card: #ffffff;
+  --card-foreground: #17283b;
+  --popover: #ffffff;
+  --popover-foreground: #17283b;
+  --primary: #1763ad;
+  --primary-foreground: #ffffff;
+  --secondary: #eaf2fc;
+  --secondary-foreground: #163e68;
+  --muted: #edf2f8;
+  --muted-foreground: #5b6b7d;
+  --accent: #eaf2fc;
+  --accent-foreground: #163e68;
+  --border: #d9e3ef;
+  --input: #d4dfeb;
+  --ring: #3984cc;
+  --sidebar: #f8fafd;
+  --sidebar-foreground: #17283b;
+  --sidebar-primary: #1763ad;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eaf2fc;
+  --sidebar-accent-foreground: #163e68;
+  --sidebar-border: #d9e3ef;
+  --sidebar-ring: #3984cc;
+}
+
+body[data-mayamenu-area="interno"] .mayamenu-marca,
+body[data-mayamenu-area="interno"] [data-brand-mark="true"] {
+  color: var(--maya-green);
+}
+
+/* Foco visível e transições discretas, sem interferir em estados semânticos. */
+:where(a, button, input, select, textarea, [role="button"]):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ring) 70%, white);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: #bce8cb;
+  color: #073d20;
+}
