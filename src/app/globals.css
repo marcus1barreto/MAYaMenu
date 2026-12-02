@@ -151,3 +151,22 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Ambiente interno autenticado: azul operacional MAYaMenu.
+   A marca permanece verde; os tokens de interface administrativa passam a azul. */
+.mayamenu-interno {
+  --primary: #1456a0;
+  --primary-foreground: #ffffff;
+  --ring: #2874c7;
+  --sidebar-primary: #1456a0;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eaf2fc;
+  --sidebar-accent-foreground: #123b68;
+  --sidebar-ring: #2874c7;
+  --accent: #eaf2fc;
+  --accent-foreground: #123b68;
+  --secondary: #edf3fa;
+  --secondary-foreground: #183b60;
+  --border: #d9e4f1;
+  --input: #d9e4f1;
+}

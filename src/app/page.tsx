@@ -1,511 +1,93 @@
-import Link from "next/link";
-import { moduloAtivo } from "@/lib/modules";
 import Image from "next/image";
+import Link from "next/link";
 import type { Metadata } from "next";
-import {
-  ArrowRight,
-  Sparkles,
-  Smartphone,
-  ChefHat,
-  TrendingUp,
-  CheckCircle2,
-  HelpCircle,
-  LogIn,
-  Zap,
-  Printer,
-  QrCode,
-  ShieldCheck,
-  Boxes,
-  Cpu,
-  FileSpreadsheet,
-  Lock,
-} from "lucide-react";
+import { ArrowRight, Headset, ShieldCheck, Zap, ChartNoAxesColumnIncreasing, Handshake, Store, KeyRound } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "MAYaMenu | Menus Inteligentes para Restaurantes, Bares e Lanchonetes",
-  description:
-    "Tecnologia de grandes restaurantes acessível para o seu negócio. Cardápio digital PWA e gestão de pedidos ágil, limpo e direto.",
-  openGraph: {
-    title: "MAYaMenu | Menus Inteligentes para Restaurantes, Bares e Lanchonetes",
-    description:
-      "Tecnologia de grandes restaurantes acessível para o seu negócio. Cardápio digital PWA e gestão de pedidos ágil, limpo e direto.",
-    type: "website",
-    locale: "pt_BR",
-    siteName: "MAYaMenu",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "MAYaMenu | Menus Inteligentes para Restaurantes, Bares e Lanchonetes",
-    description:
-      "Tecnologia de grandes restaurantes acessível para o seu negócio. Experimente todos os recursos do Pro por 30 dias e depois escolha Essencial ou Pro.",
-  },
+  title: "MAYaMenu | Menu Digital Inteligente",
+  description: "Conheça o MAYaMenu e solicite seu cartão de acesso. Cardápio digital e gestão simples para restaurantes.",
 };
 
-function HeroMockup() {
-  return (
-    <div className="relative mx-auto w-full max-w-[440px] lg:max-w-lg pt-2 pb-10 sm:pb-14">
-      {/* Painel Principal ao Fundo (Salão ao Vivo) */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-xl">
-        <Image
-          src="/salao-ao-vivo.webp"
-          alt="Painel Salão ao Vivo do MAYaMenu"
-          width={800}
-          height={1085}
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 440px, 512px"
-          className="h-auto w-full object-cover"
-          priority
-        />
-      </div>
-
-      {/* Tela Flutuante à Frente (Celular - Cardápio do Cliente) */}
-      <div className="absolute -bottom-2 right-2 w-36 overflow-hidden rounded-2xl border border-neutral-200/90 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.18)] sm:-right-4 sm:w-44 lg:w-48">
-        <Image
-          src="/cardapio-cliente.webp"
-          alt="Cardápio Digital no Celular do Cliente"
-          width={707}
-          height={1343}
-          sizes="(max-width: 640px) 144px, (max-width: 1024px) 176px, 192px"
-          className="h-auto w-full object-cover"
-        />
-      </div>
-    </div>
-  );
-}
+const benefits = [
+  { icon: ShieldCheck, label: "Seguro e confiável" },
+  { icon: Zap, label: "Acesso rápido" },
+  { icon: ChartNoAxesColumnIncreasing, label: "Gestão eficiente" },
+  { icon: Handshake, label: "Suporte especializado" },
+];
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-white text-neutral-900 flex flex-col selection:bg-primary selection:text-white antialiased font-sans overflow-x-clip">
-      {/* 1. NAVBAR CLARA & PROFISSIONAL */}
-      <header className="sticky top-0 z-50 w-full border-b border-neutral-200/80 bg-white/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-2">
-          <Link href="/" className="flex items-center gap-2 shrink-0 group">
-            <Image src="/mayamenu-marca.svg" alt="" width={42} height={42} className="h-9 w-9 object-contain transition-transform duration-300 group-hover:scale-105" />
-            <div className="flex flex-col">
-              <span className="flex flex-col"><span className="font-black text-lg sm:text-xl tracking-tight text-emerald-900">MAYaMenu</span><span className="text-[10px] sm:text-xs font-medium text-neutral-600 -mt-0.5">Menu Digital Inteligente</span></span>
-            </div>
+    <main className="min-h-screen bg-[#f7faf7] text-slate-900">
+      <header className="sticky top-0 z-40 border-b border-emerald-950/10 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="MAYaMenu - início">
+            <Image src="/mayamenu-marca.svg" alt="" width={48} height={48} priority className="h-11 w-11" />
+            <span className="leading-tight"><strong className="block text-[22px] font-black tracking-tight text-emerald-900">MAYaMenu</strong><small className="block text-[11px] font-medium text-slate-600">Menu Digital Inteligente</small></span>
           </Link>
-
-          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-neutral-600">
-            <a href="#pilares" className="hover:text-emerald-600 transition-colors">
-              Como Funciona
-            </a>
-            <a href="#novidades" className="hover:text-emerald-600 transition-colors flex items-center gap-1.5">
-              <span>Novidades</span>
-              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-emerald-100 text-emerald-700 border border-emerald-200">
-                NOVO
-              </span>
-            </a>
-            <a href="#perguntas" className="hover:text-emerald-600 transition-colors">
-              Dúvidas
-            </a>
-            <Link href="/manual" className="hover:text-emerald-600 transition-colors">
-              Manual & FAQ
-            </Link>
+          <nav className="hidden items-center gap-8 text-sm font-semibold text-slate-700 md:flex">
+            <a href="#inicio" className="hover:text-emerald-700">Início</a>
+            <Link href="/cartao-de-acesso" className="hover:text-emerald-700">Como funciona</Link>
+            <Link href="/precos" className="hover:text-emerald-700">Planos</Link>
           </nav>
-
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-neutral-800 hover:text-neutral-950 rounded-xl hover:bg-neutral-100 border border-neutral-200/90 transition-all shadow-xs"
-            >
-              <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500" />
-              <span>Acessar MAYaMenu</span>
-            </Link>
-          </div>
+          <a href="mailto:suporte@mayamenu.com.br" className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 shadow-sm hover:border-emerald-300">
+            <Headset className="h-4 w-4 text-emerald-800" /><span className="hidden sm:inline">Suporte</span>
+          </a>
         </div>
-
-        {/* Navegação rápida mobile */}
-        <nav
-          aria-label="Atalhos da página"
-          className="md:hidden border-t border-neutral-100 bg-white/95 px-3.5 py-2 flex items-center gap-4 overflow-x-auto no-scrollbar text-xs font-semibold text-neutral-600"
-        >
-          <a href="#pilares" className="shrink-0 py-1 hover:text-emerald-600">
-            Como Funciona
-          </a>
-          <a href="#novidades" className="shrink-0 py-1 hover:text-emerald-600">
-            Novidades
-          </a>
-          <a href="#perguntas" className="shrink-0 py-1 hover:text-emerald-600">
-            Dúvidas
-          </a>
-          <Link href="/manual" className="shrink-0 py-1 hover:text-emerald-600">
-            Manual & FAQ
-          </Link>
-        </nav>
       </header>
 
-      <main className="flex-1 overflow-x-clip">
-        {/* 2. HERO SECTION (M3 DISPLAY & HEADLINE ESCANEÁVEL EM SMARTPHONES) */}
-        <section className="relative overflow-hidden pt-8 sm:pt-16 md:pt-20 pb-14 md:pb-24 border-b border-neutral-200/70 bg-gradient-to-b from-emerald-50/30 via-white to-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-            {/* Texto à Esquerda (7 cols) */}
-            <div className="lg:col-span-7 flex flex-col items-start text-left z-10">
-              {/* Badge Superior */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 mb-4 sm:mb-5 shadow-xs">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Menu digital inteligente. Gestão mais simples.</span>
-              </div>
-
-              {/* Título H1 M3 Headline */}
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-neutral-950 leading-[1.15]">
-                Tecnologia que transforma a rotina do seu restaurante.{" "}
-                <span className="text-emerald-600 block sm:inline">
-                  MAYaMenu aproxima pessoas e negócios.
-                </span>
-              </h1>
-
-              {/* Subtítulo M3 Body Large */}
-              <p className="mt-4 sm:mt-5 text-base sm:text-lg lg:text-xl text-neutral-600 max-w-2xl font-normal leading-relaxed">
-                Organize a sua cozinha, acabe com a confusão nos pedidos e controle todo o salão sem dor de cabeça.{" "}
-                <strong className="text-neutral-950 font-bold">
-                  Experimente todos os recursos do Pro por 30 dias
-                </strong>{" "}
-                e depois escolha o plano ideal. O Essencial custa{" "}
-                <strong className="text-emerald-600 font-bold">
-                  R$ 39,90/mês; o Pro custa R$ 119,90/mês
-                </strong>
-                .
-              </p>
-
-              {/* CTAs de Conversão (Áreas de toque mínimas de 44px) */}
-              <div className="mt-7 sm:mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-                <Link
-                  href="#pilares"
-                  className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 text-sm sm:text-base font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-lg shadow-emerald-600/25 active:scale-95 transition-all group text-center"
-                >
-                  <span>Conhecer o MAYaMenu</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform shrink-0" />
-                </Link>
-              </div>
-
-              {/* Micro-aviso de confiança (M3 Label) */}
-              <div className="mt-6 flex flex-wrap items-center gap-3 sm:gap-4 text-xs font-medium text-neutral-600">
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  Sem cobrança automática
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  Funciona no celular do cliente
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  Tarifa flexível em meses fracos
-                </span>
-              </div>
-            </div>
-
-            {/* Mockup do Produto à Direita (5 cols) */}
-            <div className="lg:col-span-5 relative flex items-center justify-center w-full">
-              <HeroMockup />
-            </div>
+      <section id="inicio" className="relative isolate overflow-hidden bg-emerald-950">
+        <div className="absolute inset-0 -z-20">
+          <Image src="/salao-ao-vivo.webp" alt="" fill priority sizes="100vw" className="object-cover opacity-35" />
+        </div>
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-white via-white/95 to-white/15" />
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.02fr_.98fr] lg:py-20">
+          <div className="max-w-2xl">
+            <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/90 px-3.5 py-1.5 text-xs font-bold text-emerald-800 shadow-sm"><span className="h-2 w-2 rounded-full bg-emerald-600" /> Tecnologia simples para o seu negócio</span>
+            <h1 className="text-4xl font-black leading-[1.05] tracking-tight text-emerald-950 sm:text-6xl">Bem-vindo ao<br/>MAYaMenu!</h1>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-700 sm:text-xl">Transforme a experiência do seu restaurante com um menu digital moderno e interativo.</p>
+            <p className="mt-3 text-sm font-semibold tracking-wide text-emerald-800">Mais praticidade para o cliente. Mais organização para sua equipe.</p>
           </div>
-        </section>
-
-        {/* 3. SEÇÃO PILARES (TECNOLOGIA DE GIGANTE, PREÇO DE BAIRRO) */}
-        <section id="pilares" className="py-16 md:py-24 max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-            <h2 className="text-xs sm:text-sm uppercase tracking-widest font-black text-emerald-600 mb-2.5">
-              Tecnologia de Gigante, Preço de Guardanapo
-            </h2>
-            <p className="text-2xl sm:text-4xl font-black text-neutral-950 tracking-tight">
-              Tudo o que seu salão precisa para rodar sem atrito e com zero complicação
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Card 1: PWA */}
-            <article className="p-7 sm:p-8 rounded-3xl bg-white border border-neutral-200 shadow-xs hover:shadow-lg hover:border-neutral-300 transition-all duration-300 flex flex-col justify-between group">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  <Smartphone className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-bold text-neutral-950 mb-2.5">Acesso Imediato (PWA)</h3>
-                <p className="text-sm text-neutral-600 leading-relaxed">
-                  Nenhum app pesado para baixar. O cliente senta à mesa, aponta a câmera do celular e pede na hora.
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center gap-2 text-xs text-neutral-600 font-medium">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Zero atrito na entrada do cliente</span>
-              </div>
-            </article>
-
-            {/* Card 2: KDS */}
-            <article className="p-7 sm:p-8 rounded-3xl bg-white border border-neutral-200 shadow-xs hover:shadow-lg hover:border-neutral-300 transition-all duration-300 flex flex-col justify-between group">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  <ChefHat className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-bold text-neutral-950 mb-2.5">Cozinha em Paz (KDS)</h3>
-                <p className="text-sm text-neutral-600 leading-relaxed">
-                  Fim dos papéis perdidos ou ilegíveis. O pedido sai da mesa diretamente para a tela da cozinha em ordem cronológica.
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center gap-2 text-xs text-neutral-600 font-medium">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Organização instantânea por rodadas</span>
-              </div>
-            </article>
-
-            {/* Card 3: Vendas */}
-            <article className="p-7 sm:p-8 rounded-3xl bg-white border border-neutral-200 shadow-xs hover:shadow-lg hover:border-neutral-300 transition-all duration-300 flex flex-col justify-between group">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-                  <TrendingUp className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-bold text-neutral-950 mb-2.5">Aumento de Vendas</h3>
-                <p className="text-sm text-neutral-600 leading-relaxed">
-                  O sistema sinaliza o salão sobre o ritmo de consumo de cada mesa. A tecnologia trabalhando para elevar o ticket médio.
-                </p>
-              </div>
-              <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center gap-2 text-xs text-neutral-600 font-medium">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Radar proativo de salão e mesas</span>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        {/* 3.1 SEÇÃO NOVIDADES & ATUALIZAÇÕES TECNOLÓGICAS (LANÇAMENTOS RECENTES) */}
-        <section id="novidades" className="py-16 md:py-24 border-t border-neutral-200/80 bg-gradient-to-b from-neutral-50/70 via-white to-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6">
-            <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-black uppercase tracking-wider mb-3 shadow-2xs">
-                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Lançamentos & Inovações 2026</span>
-              </div>
-              <h2 className="text-2xl sm:text-4xl font-black text-neutral-950 tracking-tight">
-                O MAYaMenu está sempre um passo à frente no seu salão
-              </h2>
-              <p className="mt-3 text-neutral-600 text-sm sm:text-base max-w-2xl mx-auto">
-                Tecnologias recém-lançadas para acelerar o fechamento de contas, cortar custos com equipamentos caros e blindar a segurança financeira do seu restaurante.
-              </p>
+          <div className="relative mx-auto w-full max-w-[570px]">
+            <div className="overflow-hidden rounded-[2rem] border border-white/70 bg-white p-2 shadow-2xl shadow-emerald-950/20">
+              <Image src="/cardapio-cliente.webp" alt="Exemplo do cardápio digital MAYaMenu em um celular" width={707} height={1343} className="mx-auto max-h-[480px] w-auto rounded-[1.5rem] object-contain" priority />
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {/* Card 1: Web Serial USB */}
-              <article className="p-6 sm:p-7 rounded-3xl bg-white border border-neutral-200/90 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between group">
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <Printer className="w-5 h-5" />
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700 border border-emerald-200">
-                      NOVO
-                    </span>
-                  </div>
-                  <h3 className="text-lg font-black text-neutral-950 mb-2">
-                    Impressão Térmica USB (Sem Drivers)
-                  </h3>
-                  <p className="text-xs text-neutral-600 leading-relaxed">
-                    Conecte impressoras térmicas USB de 58mm ou 80mm direto no Google Chrome ou Edge. O sistema memoriza o dispositivo e corta o papel automaticamente sem instalar drivers locais.
-                  </p>
-                </div>
-                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-xs font-bold text-primary">
-                  <Cpu className="w-3.5 h-3.5" />
-                  <span>Epson, Elgin, Bematech e pos80</span>
-                </div>
-              </article>
-
-              {/* Card 2: Pix ESC/POS */}
-              <article className="p-6 sm:p-7 rounded-3xl bg-white border border-neutral-200/90 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all flex flex-col justify-between group">
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <QrCode className="w-5 h-5" />
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-300">
-                      NOVO
-                    </span>
-                  </div>
-                  <h3 className="text-lg font-bold text-neutral-950 mb-2">
-                    QR Code Pix Impresso no Papel
-                  </h3>
-                  <p className="text-xs text-neutral-600 leading-relaxed">
-                    O cupom impresso sai com o QR Code Pix no valor exato da mesa, seguindo o padrão oficial do Banco Central. O cliente aponta o celular e paga na hora da entrega da conta.
-                  </p>
-                </div>
-                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-xs font-bold text-emerald-700">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Zero taxa • Direto na sua conta</span>
-                </div>
-              </article>
-
-              {/* Card 3: Fechamento Blindado */}
-              <article className="p-6 sm:p-7 rounded-3xl bg-white border border-neutral-200/90 shadow-sm hover:shadow-md hover:border-sky-300 transition-all flex flex-col justify-between group">
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-11 h-11 rounded-2xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-sky-50 text-sky-900 border border-sky-300">
-                      SEGURANÇA
-                    </span>
-                  </div>
-                  <h3 className="text-lg font-bold text-neutral-950 mb-2">
-                    Fechamento Blindado no Caixa
-                  </h3>
-                  <p className="text-xs text-neutral-600 leading-relaxed">
-                    Mesas pagas são seladas de forma definitiva no sistema. Clientes jamais conseguem reabrir comandas ou adicionar itens a contas já encerradas.
-                  </p>
-                </div>
-                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-xs font-bold text-sky-800">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Fechamento à prova de adulterações</span>
-                </div>
-              </article>
-
-              {/* Card 4: Fábrica de Licenças */}
-              <article className="p-6 sm:p-7 rounded-3xl bg-white border border-neutral-200/90 shadow-sm hover:shadow-md hover:border-amber-300 transition-all flex flex-col justify-between group">
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <Boxes className="w-5 h-5" />
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-50 text-amber-900 border border-amber-300">
-                      B2B / REDES
-                    </span>
-                  </div>
-                  <h3 className="text-lg font-bold text-neutral-950 mb-2">
-                    Fábrica de Licenças & Lotes CSV
-                  </h3>
-                  <p className="text-xs text-neutral-600 leading-relaxed">
-                    Emita pacotes de 5 a 50 licenças com 1 clique para redes de franquias, eventos ou parceiros comerciais, com exportação instantânea para planilha e disparo direto no WhatsApp.
-                  </p>
-                </div>
-                <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center gap-1.5 text-xs font-bold text-amber-800">
-                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>Onboarding em menos de 1 minuto</span>
-                </div>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. PLANOS E PREÇOS */}
-        <section id="precos" className="py-16 md:py-24 border-t border-neutral-200 bg-neutral-50/60">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6">
-            <div className="text-center mb-10">
-              <span className="inline-flex px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 mb-3">Planos claros para cada momento do seu negócio</span>
-              <h2 className="text-3xl sm:text-5xl font-black text-neutral-950">Uma experiência completa para o seu restaurante.</h2>
-              <p className="mt-4 text-neutral-600 text-sm sm:text-base max-w-2xl mx-auto">Todos os recursos do Pro ficam disponíveis por 30 dias, sem fidelidade ou multa. Ao final, escolha Essencial ou Pro. Não há cobrança nem conversão automática.</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <article className="rounded-3xl border border-neutral-200 bg-white p-7 space-y-4"><h3 className="text-lg font-black">Essencial</h3><p><strong className="text-3xl">R$ 39,90</strong><span className="text-sm text-neutral-500"> / mês</span></p><p className="text-sm text-neutral-600">Cardápio PWA com QR Code, WhatsApp direto, itens e categorias ilimitados, identidade visual e suporte padrão.</p><Link href="/precos" className="inline-flex items-center gap-2 text-sm font-bold text-emerald-700">Ver detalhes <ArrowRight className="w-4 h-4" /></Link></article>
-              <article className="rounded-3xl border-2 border-emerald-600 bg-white p-7 space-y-4 shadow-lg"><h3 className="text-lg font-black">Pro • Operação completa</h3><p><strong className="text-3xl">R$ 119,90</strong><span className="text-sm text-neutral-500"> / mês</span></p><p className="text-sm text-neutral-600">Até 20 mesas, salão, garçom, KDS em tempo real, Pix dinâmico, impressão térmica USB e elegibilidade B2B.</p><Link href="/precos" className="inline-flex items-center gap-2 text-sm font-bold text-emerald-700">Ver detalhes <ArrowRight className="w-4 h-4" /></Link></article>
-            </div>
-            <div className="text-center mt-7"><Link href="/precos" className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-6 py-3 text-sm font-bold text-white">Consultar planos <ArrowRight className="w-4 h-4" /></Link></div>
-          </div>
-        </section>
-
-        {/* 5. SEÇÃO PERGUNTAS FREQUENTES (FAQ) */}
-        <section id="perguntas" className="py-16 md:py-24 max-w-4xl mx-auto px-4 sm:px-6">
-          <div className="text-center mb-10 sm:mb-12">
-            <h2 className="text-2xl sm:text-3xl font-black text-neutral-950">Dúvidas Frequentes</h2>
-            <p className="text-neutral-600 text-sm mt-2">
-              Respostas diretas e sem enrolação para o seu dia a dia.
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            <div className="p-6 rounded-2xl bg-white border border-neutral-200 shadow-xs">
-              <h3 className="font-bold text-neutral-950 text-base flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                Preciso comprar máquinas ou tablets especiais?
-              </h3>
-              <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                Não. O MAYaMenu é 100% web e PWA. Funciona em qualquer celular com câmera (Android e iPhone) dos seus clientes, e nos aparelhos que você e sua equipe já utilizam.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-neutral-200 shadow-xs">
-              <h3 className="font-bold text-neutral-950 text-base flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                E se a internet do meu estabelecimento oscilar?
-              </h3>
-              <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                Nossa tecnologia conta com modo de contingência offline via QR Code. Se o sinal oscilar, o garçom e o cliente continuam registrando e conferindo pedidos pelo celular sem depender de conexão contínua.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-white border border-neutral-200 shadow-xs">
-              <h3 className="font-bold text-neutral-950 text-base flex items-center gap-2">
-                <HelpCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                E se eu precisar de mais mesas do que o meu plano atual?
-              </h3>
-              <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                O Essencial oferece cardápio digital e catálogo, sem mesas ou pedidos. O Pro inclui operação completa com até 20 mesas. Novos cadastros começam com 30 dias de avaliação Pro e depois escolhem um plano, sem cobrança automática.
-              </p>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* 6. FOOTER CLARO & MINIMALISTA */}
-      <footer className="border-t border-neutral-200 bg-neutral-50 py-12 px-4 sm:px-6">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-sm text-neutral-600">
-          <div className="flex items-center gap-3">
-            <Image src="/mayamenu-marca.svg" alt="" width={32} height={32} className="h-8 w-8 object-contain" />
-            <span className="font-black text-neutral-950 tracking-tight">MAYaMenu</span>
-            <span className="text-neutral-500 text-xs">por MAYaRAnas Sistemas</span>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-6 text-xs font-semibold text-neutral-600">
-            <Link href="/historico" className="hover:text-emerald-600 transition-colors">
-              Meus Recibos
-            </Link>
-            <Link href="/admin" className="hover:text-emerald-600 transition-colors">
-              Acesso Restaurante
-            </Link>
-            <a href="#pilares" className="hover:text-emerald-600 transition-colors">
-              PWA e KDS
-            </a>
-            <Link href="/manual" className="hover:text-emerald-600 transition-colors">
-              Manual & FAQ
-            </Link>
-            {moduloAtivo("mod.vendas_assinaturas") ? (
-              <Link href="/precos" className="hover:text-emerald-600 transition-colors">
-                Planos & Preços
-              </Link>
-            ) : (
-              <a href="#precos" className="hover:text-emerald-600 transition-colors">
-                Planos & Preços
-              </a>
-            )}
-            <Link href="/termos-de-uso" className="hover:text-emerald-600 transition-colors">
-              Termos de Uso
-            </Link>
-            <Link href="/politica-de-privacidade" className="hover:text-emerald-600 transition-colors">
-              Privacidade (LGPD)
-            </Link>
-          </div>
-
-          <div className="text-xs text-neutral-600 text-center md:text-right space-y-1">
-            <div className="font-semibold text-neutral-800">
-              MAYaMenu por MAYaRAnas Sistemas • 70.099.118/0001-02
-            </div>
-            <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-2 gap-y-1 text-xs text-neutral-600">
-              <a
-                href="mailto:suporte@mayamenu.com.br"
-                className="hover:text-emerald-600 transition-colors underline underline-offset-2"
-              >
-                suporte@mayamenu.com.br
-              </a>
-              <span aria-hidden="true">•</span>
-              <a
-                href="mailto:comercial@mayamenu.com.br"
-                className="hover:text-emerald-600 transition-colors underline underline-offset-2"
-              >
-                comercial@mayamenu.com.br
-              </a>
-            </div>
-            <div className="text-xs text-neutral-500">
-              © 2026 MAYARANAS SISTEMAS INOVA SIMPLES (I.S.) • CNPJ 70.099.118/0001-02
-            </div>
+            <div className="absolute -bottom-5 -left-4 rounded-2xl border border-emerald-100 bg-white px-4 py-3 shadow-xl sm:-left-8"><span className="block text-xs font-semibold text-slate-500">Uma experiência</span><strong className="text-lg text-emerald-900">simples e inteligente</strong></div>
           </div>
         </div>
+      </section>
+
+      <section className="mx-auto grid max-w-7xl gap-5 px-4 py-10 sm:px-6 md:grid-cols-2 md:py-14">
+        <article className="relative flex min-h-[270px] flex-col justify-between overflow-hidden rounded-[1.75rem] border border-emerald-200 bg-gradient-to-br from-white via-emerald-50 to-emerald-100 p-6 shadow-sm sm:p-8">
+          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-200/40 blur-2xl" />
+          <div className="relative">
+            <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-lg"><Store className="h-7 w-7"/></div>
+            <h2 className="text-2xl font-black text-emerald-950">Quero conhecer o MAYaMenu</h2>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-700">Descubra as vantagens, entenda como funciona e solicite seu cartão de acesso.</p>
+          </div>
+          <Link href="/cartao-de-acesso" className="relative mt-6 inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 text-sm font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-emerald-800">Experimentar MAYaMenu <ArrowRight className="h-4 w-4"/></Link>
+        </article>
+        <article className="relative flex min-h-[270px] flex-col justify-between overflow-hidden rounded-[1.75rem] border border-emerald-200 bg-gradient-to-br from-white via-emerald-50 to-emerald-100 p-6 shadow-sm sm:p-8">
+          <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-200/40 blur-2xl" />
+          <div className="relative">
+            <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-lg"><KeyRound className="h-7 w-7"/></div>
+            <h2 className="text-2xl font-black text-slate-900">Já tenho acesso ao MAYaMenu</h2>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-700">Entre no seu painel para administrar o estabelecimento, consultar pedidos e acompanhar sua operação.</p>
+          </div>
+          <Link href="/admin" className="relative mt-6 inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 text-sm font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-emerald-800">Acessar MAYaMenu <ArrowRight className="h-4 w-4"/></Link>
+        </article>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
+        <div className="grid grid-cols-2 gap-3 rounded-2xl border border-emerald-100 bg-white px-4 py-5 shadow-sm md:grid-cols-4 md:px-7">
+          {benefits.map(({icon: Icon,label}) => <div key={label} className="flex items-center justify-center gap-2.5 border-slate-200 px-2 text-sm font-semibold text-slate-700 md:border-r md:last:border-0"><Icon className="h-6 w-6 shrink-0 text-emerald-700"/><span>{label}</span></div>)}
+        </div>
+      </section>
+
+      <footer className="border-t border-emerald-100 bg-white px-4 py-7 text-center text-xs text-slate-500">
+        <div className="mb-2 flex items-center justify-center gap-2"><Image src="/mayamenu-marca.svg" alt="" width={24} height={24}/><strong className="text-sm text-emerald-900">MAYaMenu</strong></div>
+        <p>Menu Digital Inteligente • MAYaRAnas Sistemas</p>
+        <div className="mt-3 flex flex-wrap justify-center gap-5 font-semibold"><Link href="/cartao-de-acesso" className="hover:text-emerald-800">Como funciona</Link><Link href="/precos" className="hover:text-emerald-800">Planos</Link><Link href="/manual" className="hover:text-emerald-800">Manual & FAQ</Link><a href="mailto:suporte@mayamenu.com.br" className="hover:text-emerald-800">Suporte</a></div>
       </footer>
-    </div>
+    </main>
   );
 }

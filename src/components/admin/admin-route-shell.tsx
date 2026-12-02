@@ -320,9 +320,11 @@ export function AdminRouteShell({ modo, redirectRoot = false }: AdminRouteShellP
           </div>
         }
       >
-        <QrAcessoSetorGate setor="admin">
-          <AdminRouteShellContent modo={modo} redirectRoot={redirectRoot} />
-        </QrAcessoSetorGate>
+        <div className="mayamenu-interno">
+          <QrAcessoSetorGate setor="admin">
+            <AdminRouteShellContent modo={modo} redirectRoot={redirectRoot} />
+          </QrAcessoSetorGate>
+        </div>
       </Suspense>
     </AuthProvider>
   );
