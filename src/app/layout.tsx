@@ -51,7 +51,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <AreaVisualMayamenu />
+        <Suspense fallback={null}>
+          <AreaVisualMayamenu />
+        </Suspense>
         <Suspense fallback={null}>
           <BannerLancamentoContato />
         </Suspense>
