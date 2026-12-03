@@ -274,7 +274,7 @@ export function QrAcessoSetoresCard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-3">
         <div>
           <h3 className="text-xs font-black uppercase text-foreground tracking-wider flex items-center gap-2">
-            <QrCode className="w-4 h-4 text-rose-500" />
+            <QrCode className="w-4 h-4 text-[#2874c7]" />
             <span>QRs de Acesso Rápido por Setor</span>
           </h3>
           <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -297,7 +297,7 @@ export function QrAcessoSetoresCard({
       )}
 
       {erroStatus && (
-        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 text-xs font-semibold flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-blue-500/10 border border-[#2874c7]/20 text-[#1456a0] text-xs font-semibold flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>{erroStatus}</span>
         </div>
@@ -331,7 +331,7 @@ export function QrAcessoSetoresCard({
                         cfg.setor === "cozinha"
                           ? "bg-amber-500/15 text-amber-600"
                           : cfg.setor === "garcom"
-                            ? "bg-rose-500/15 text-rose-600"
+                            ? "bg-[#1456a0]/15 text-[#1456a0]"
                             : "bg-slate-500/15 text-slate-600"
                       }`}
                     >
@@ -553,7 +553,7 @@ export function QrAcessoSetoresCard({
                 <Button
                   type="button"
                   onClick={() => handleImprimirCartazQr(modalQr.setor, modalQr.versao)}
-                  className="flex-1 h-10 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5"
+                  className="flex-1 h-10 bg-[#1456a0] hover:bg-[#0f4582] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Imprimir QR</span>

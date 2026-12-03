@@ -10,7 +10,7 @@ export const RESTAURANTE_DEMO: Restaurante = {
   nome: "MAYaBurger & Co.",
   plano: "pro",
   configuracoes: {
-    corPrimaria: "#E11D48", // Rose-600 vibrante e elegante
+    corPrimaria: "#087A35", // Verde oficial MAYaMenu
     tema: "light",
     capaUrl: "",
     modoOperacao: "hibrido",

@@ -65,7 +65,7 @@ export function QrAcessoSetorGate({
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-6">
         <div className="max-w-sm w-full bg-card border border-border rounded-3xl p-8 text-center shadow-lg space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-500/10 text-[#1456a0] flex items-center justify-center">
             {setor === "cozinha" ? (
               <ChefHat className="w-7 h-7" />
             ) : setor === "garcom" ? (
@@ -78,7 +78,7 @@ export function QrAcessoSetorGate({
             <h1 className="text-lg font-black text-foreground">{label.titulo}</h1>
             <p className="text-xs text-muted-foreground">{label.subtitulo}</p>
           </div>
-          <Loader2 className="w-6 h-6 animate-spin text-rose-500 mx-auto" />
+          <Loader2 className="w-6 h-6 animate-spin text-[#2874c7] mx-auto" />
         </div>
       </div>
     );
@@ -88,7 +88,7 @@ export function QrAcessoSetorGate({
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-6">
         <div className="max-w-md w-full bg-card border border-border rounded-3xl p-8 text-center shadow-lg space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-500/10 text-[#1456a0] flex items-center justify-center">
             <AlertCircle className="w-7 h-7" />
           </div>
           <div className="space-y-2">
@@ -98,7 +98,7 @@ export function QrAcessoSetorGate({
           <Button
             type="button"
             onClick={limparErroQr}
-            className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs"
+            className="w-full h-11 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs"
           >
             Ir para Login Manual / PIN
           </Button>

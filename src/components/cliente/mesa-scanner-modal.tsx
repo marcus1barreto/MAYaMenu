@@ -152,7 +152,7 @@ export function MesaScannerModal({
             <Button
               type="button"
               onClick={handleConfirmar}
-              className="w-full h-12 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm shadow-md shadow-rose-600/20 flex items-center justify-center gap-2"
+              className="w-full h-12 rounded-xl bg-[#087A35] hover:bg-[#06652D] text-white font-black text-sm shadow-md shadow-emerald-900/20 flex items-center justify-center gap-2"
             >
               <MapPin className="w-4 h-4" />
               <span>Confirmar e Mudar para Mesa {mesaLida}</span>
@@ -168,7 +168,7 @@ export function MesaScannerModal({
               <div id={leitorId} className="w-full h-full" />
               {iniciando && (
                 <div className="absolute inset-0 bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center text-xs text-neutral-700 gap-2">
-                  <RefreshCw className="w-6 h-6 animate-spin text-rose-600" />
+                  <RefreshCw className="w-6 h-6 animate-spin text-[#087A35]" />
                   <span className="font-bold">Iniciando câmera...</span>
                 </div>
               )}

@@ -1171,14 +1171,14 @@ export function AdminDashboard({
       {(statusPlanoComercial === "trial" || statusPlanoComercial === "trial_expired" || statusPlanoComercial === "legacy" || statusPlanoComercial === "essencial") && (
         <div className="bg-neutral-950 text-white border-b border-neutral-800 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
           <span className="font-medium">{statusPlanoComercial === "trial" ? "Avaliação Pro ativa por 30 dias. Ao final, escolha Essencial ou Pro; não haverá cobrança automática." : statusPlanoComercial === "trial_expired" ? "Seu acesso expirou. Contrate Essencial ou Pro para continuar; nenhum valor será cobrado automaticamente." : "Conheça os planos atuais do MAYaMenu."}</span>
-          <button type="button" onClick={() => setModalProAberto(true)} className="rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-white font-bold">{statusPlanoComercial === "trial" ? "Ver planos" : statusPlanoComercial === "essencial" ? "Conhecer o Pro" : "Escolher plano"}</button>
+          <button type="button" onClick={() => setModalProAberto(true)} className="rounded-xl bg-[#1456a0] hover:bg-[#0f4582] px-3 py-1.5 text-white font-bold">{statusPlanoComercial === "trial" ? "Ver planos" : statusPlanoComercial === "essencial" ? "Conhecer o Pro" : "Escolher plano"}</button>
         </div>
       )}
 
       {/* BARRA SUPERIOR DO PAINEL SEPARADA POR CONTEXTO DE ROTA */}
       <header className="px-4 sm:px-6 py-3 bg-card border-b border-border flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center font-black text-white shadow-md">
+          <div className="w-9 h-9 rounded-xl bg-[#1456a0] flex items-center justify-center font-black text-white shadow-md">
             M
           </div>
           <div>
@@ -1397,7 +1397,7 @@ export function AdminDashboard({
             type="button"
             variant="ghost"
             onClick={logout}
-            className="text-muted-foreground hover:text-rose-600 hover:bg-muted rounded-xl text-xs h-9 px-2.5 transition-colors"
+            className="text-muted-foreground hover:text-[#1456a0] hover:bg-muted rounded-xl text-xs h-9 px-2.5 transition-colors"
             title="Sair do Painel"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -1420,7 +1420,7 @@ export function AdminDashboard({
             ? "bg-emerald-50 border-emerald-200 text-emerald-900"
             : avisoCheckout.tipo === "info"
               ? "bg-blue-50 border-blue-200 text-blue-900"
-              : "bg-rose-50 border-rose-200 text-rose-900"
+              : "bg-blue-50 border-blue-200 text-[#123b68]"
             }`}
         >
           <div className="flex items-center justify-center gap-2 mx-auto">
@@ -1429,7 +1429,7 @@ export function AdminDashboard({
             ) : avisoCheckout.tipo === "info" ? (
               <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
             ) : (
-              <Lock className="w-4 h-4 text-rose-600 shrink-0" />
+              <Lock className="w-4 h-4 text-[#1456a0] shrink-0" />
             )}
             <span>{avisoCheckout.msg}</span>
           </div>
@@ -1538,8 +1538,8 @@ export function AdminDashboard({
           );
           if (alertasComunicacao.length === 0) return null;
           return (
-            <div className="mb-4 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="text-xs sm:text-sm font-bold text-rose-900">
+            <div className="mb-4 rounded-2xl border border-blue-300 bg-blue-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs sm:text-sm font-bold text-[#123b68]">
                 Comunicações de Mesa:{" "}
                 {alertasComunicacao
                   .map((a) => `Mesa ${a.mesa} (${a.tipo})`)
@@ -1548,7 +1548,7 @@ export function AdminDashboard({
               {abaAtiva !== "monitor" && (
                 <Link
                   href="/admin/operacao"
-                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+                  className="px-3 py-1.5 rounded-lg bg-[#1456a0] hover:bg-[#0f4582] text-white text-xs font-bold"
                 >
                   Ver Salão ao Vivo
                 </Link>
@@ -1582,12 +1582,47 @@ export function AdminDashboard({
           <div className="space-y-4">
             {carregandoCardapio ? (
               <div className="py-20 flex flex-col items-center justify-center space-y-3">
-                <Loader2 className="w-8 h-8 text-rose-500 animate-spin" />
+                <Loader2 className="w-8 h-8 text-[#2874c7] animate-spin" />
                 <p className="text-xs font-bold text-muted-foreground">Carregando cardápio...</p>
               </div>
             ) : itensCardapio.length === 0 ? (
-              /* GUIDED EMPTY STATE: CONVITE AO ESPAÇO DO CHEF OU WIZARD LOCAL */
+              /* TRILHA RÁPIDA + GUIDED EMPTY STATE */
               <div className="space-y-4">
+                <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-blue-200 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-[#1456a0]">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Coloque no ar em poucos minutos
+                    </span>
+                    <h2 className="text-base font-black text-[#123b68]">
+                      1. Importe seu cardápio com IA &bull; 2. Revise &bull; 3. Compartilhe{" "}
+                      <span className="font-mono text-xs sm:text-sm">/r/{restaurante?.slug || "seu-restaurante"}</span>
+                    </h2>
+                    <p className="text-xs text-slate-600">
+                      Envie uma foto ou PDF do cardápio atual para a IA estruturar categorias, preços e adicionais automaticamente — ou cadastre o 1º item abaixo.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      onClick={() => setModalImportarIAAberto(true)}
+                      className="min-h-11 px-5 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-black text-xs flex items-center gap-2 shadow-md shadow-blue-900/20"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      <span>Importar Cardápio com IA (Foto ou PDF)</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setModalImportarCardapioAberto(true)}
+                      className="min-h-11 px-4 rounded-xl border-blue-200 bg-white hover:bg-blue-50 text-[#123b68] text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <FileUp className="w-3.5 h-3.5 text-[#1456a0]" />
+                      <span>Importar JSON</span>
+                    </Button>
+                  </div>
+                </div>
+
                 <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <ChefHat className="w-5 h-5 text-amber-600 shrink-0" />
@@ -1608,28 +1643,11 @@ export function AdminDashboard({
                     }
                     className={cn(
                       buttonVariants({ variant: "default" }),
-                      "min-h-10 sm:min-h-9 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-neutral-950 font-black text-xs"
+                      "min-h-11 sm:min-h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-500 text-neutral-950 font-black text-xs"
                     )}
                   >
                     Criar 1º Item no Espaço do Chef
                   </Link>
-                  <Button
-                    type="button"
-                    onClick={() => setModalImportarIAAberto(true)}
-                    className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs flex items-center gap-1.5 shadow-md shadow-rose-600/20"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Importar Cardápio com IA (Foto ou PDF)</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setModalImportarCardapioAberto(true)}
-                    className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
-                  >
-                    <FileUp className="w-3.5 h-3.5 text-rose-600" />
-                    <span>Importar JSON</span>
-                  </Button>
                 </div>
 
                 <GuidedEmptyCardapio
@@ -1673,7 +1691,7 @@ export function AdminDashboard({
                       onClick={() => setModalImportarIAAberto(true)}
                       className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#1456a0]" />
                       <span>Importar IA (Foto/PDF)</span>
                     </Button>
 
@@ -1683,14 +1701,14 @@ export function AdminDashboard({
                       onClick={() => setModalImportarCardapioAberto(true)}
                       className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
                     >
-                      <FileUp className="w-3.5 h-3.5 text-rose-600" />
+                      <FileUp className="w-3.5 h-3.5 text-[#1456a0]" />
                       <span>Importar JSON</span>
                     </Button>
 
                     <Button
                       type="button"
                       onClick={handleAbrirNovoPrato}
-                      className="bg-rose-600 hover:bg-rose-500 text-white font-black text-xs h-9 px-4 rounded-xl flex items-center gap-1.5 shadow-md shadow-rose-600/20"
+                      className="bg-[#1456a0] hover:bg-[#0f4582] text-white font-black text-xs h-9 px-4 rounded-xl flex items-center gap-1.5 shadow-md shadow-blue-900/20"
                     >
                       <Plus className="w-4 h-4" />
                       <span>+ Adicionar Novo Item</span>
@@ -1703,7 +1721,7 @@ export function AdminDashboard({
                     return (
                       <div key={catNome} className="space-y-2.5">
                         <div className="flex items-center gap-2 px-1">
-                          <span className={`w-2 h-2 rounded-full ${temPatrocinadoNestaCat ? "bg-amber-500" : "bg-rose-600"}`} />
+                          <span className={`w-2 h-2 rounded-full ${temPatrocinadoNestaCat ? "bg-amber-500" : "bg-[#1456a0]"}`} />
                           <h3 className="text-xs font-black uppercase tracking-wider text-neutral-900 flex items-center gap-1.5">
                             <span>{catNome} ({itensDaCat.length})</span>
                             {temPatrocinadoNestaCat && (
@@ -1983,7 +2001,7 @@ export function AdminDashboard({
                         className={`p-3.5 sm:p-4 rounded-2xl border-2 text-left transition-all flex flex-col justify-between min-h-[144px] group relative overflow-hidden cursor-pointer select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ehChamado
                           ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/50 shadow-md"
                           : mesa.status === "conta_pedida"
-                            ? "bg-rose-50/90 border-primary ring-2 ring-primary/30 hover:border-primary shadow-sm"
+                            ? "bg-blue-50/90 border-primary ring-2 ring-primary/30 hover:border-primary shadow-sm"
                             : mesa.status === "paga_ocupada"
                               ? "bg-emerald-50/90 border-emerald-500 shadow-sm"
                               : mesa.status === "ocupada"
@@ -2021,7 +2039,7 @@ export function AdminDashboard({
                               className={`text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${mesa.status === "conta_pedida"
                                 ? mesa.comandas.some((cmd) => cmd.metodoPagamento === "pix")
                                   ? "bg-teal-100 text-teal-900 border-teal-300 flex items-center gap-1"
-                                  : "bg-rose-100 text-rose-800 border-rose-300"
+                                  : "bg-blue-100 text-[#123b68] border-blue-300"
                                 : mesa.status === "paga_ocupada"
                                   ? "bg-emerald-100 text-emerald-900 border-emerald-300"
                                   : mesa.status === "ocupada"
@@ -2218,9 +2236,9 @@ export function AdminDashboard({
                               <div className="bg-white border-2 border-neutral-200/90 p-5 rounded-2xl space-y-2 shadow-sm hover:shadow-md transition-all">
                                 <div className="flex justify-between items-start">
                                   <span className="text-xs font-black text-neutral-600 uppercase tracking-wider">Ticket Médio por Mesa</span>
-                                  <Badge className="bg-rose-100 text-rose-800 border border-rose-300 text-xs font-black">Média</Badge>
+                                  <Badge className="bg-blue-100 text-[#123b68] border border-blue-300 text-xs font-black">Média</Badge>
                                 </div>
-                                <div className="text-3xl font-black text-rose-600">
+                                <div className="text-3xl font-black text-[#1456a0]">
                                   {formatarMoedaBRL(ticketMedio)}
                                 </div>
                                 <p className="text-[11px] text-neutral-500 font-medium">{totalClientes} pagantes registrados</p>
@@ -2291,7 +2309,7 @@ export function AdminDashboard({
                                     m.vezesOcupada === 0
                                       ? "bg-neutral-50 text-neutral-500 border-2 border-neutral-200"
                                       : proporcao > 0.7
-                                        ? "bg-rose-600 text-white border-2 border-rose-600 shadow-md shadow-rose-600/30"
+                                        ? "bg-[#1456a0] text-white border-2 border-[#1456a0] shadow-md shadow-blue-900/25"
                                         : proporcao > 0.3
                                           ? "bg-amber-100 text-amber-950 border-2 border-amber-300 font-bold"
                                           : "bg-neutral-100 text-neutral-800 border-2 border-neutral-200";
@@ -2324,16 +2342,16 @@ export function AdminDashboard({
 
                     return (
                       <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-card/90 backdrop-blur-md z-20 animate-in fade-in">
-                        <div className="w-16 h-16 rounded-3xl bg-rose-500/10 border-2 border-rose-500/20 text-rose-600 flex items-center justify-center mb-4 shadow-lg shadow-rose-600/10 animate-pulse">
+                        <div className="w-16 h-16 rounded-3xl bg-blue-500/10 border-2 border-[#2874c7]/20 text-[#1456a0] flex items-center justify-center mb-4 shadow-lg shadow-blue-900/10 animate-pulse">
                           <Lock className="w-8 h-8" />
                         </div>
 
-                        <Badge className="bg-rose-500/15 text-rose-600 border border-rose-500/30 text-xs font-black uppercase tracking-widest px-3 py-1 mb-3 shadow-xs">
+                        <Badge className="bg-[#1456a0]/15 text-[#1456a0] border border-blue-500/30 text-xs font-black uppercase tracking-widest px-3 py-1 mb-3 shadow-xs">
                           Módulo Exclusivo MAYaMenu PRO
                         </Badge>
 
                         <h2 className="text-2xl sm:text-3xl font-black text-foreground max-w-xl tracking-tight leading-tight">
-                          Descubra onde o seu restaurante <span className="text-rose-600">ganha e perde dinheiro</span>.
+                          Descubra onde o seu restaurante <span className="text-[#1456a0]">ganha e perde dinheiro</span>.
                         </h2>
 
                         {/* TEASER PERSUASIVO COM NÚMEROS REAIS ACUMULADOS */}
@@ -2369,7 +2387,7 @@ export function AdminDashboard({
                           <Button
                             type="button"
                             onClick={() => setModalProAberto(true)}
-                            className="h-11 px-6 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-rose-600/25 flex items-center gap-2 transform active:scale-95 transition-all"
+                            className="h-11 px-6 bg-[#1456a0] hover:bg-[#0f4582] text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg shadow-blue-900/25 flex items-center gap-2 transform active:scale-95 transition-all"
                           >
                             <Sparkles className="w-4 h-4" />
                             <span>Desbloquear Histórico Completo no PRO</span>
@@ -2413,10 +2431,10 @@ export function AdminDashboard({
       <Dialog open={modalProAberto} onOpenChange={(open) => setModalProAberto(open)}>
         <DialogContent className="max-w-lg bg-card border-border text-card-foreground rounded-3xl p-6 sm:p-7 shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
           <DialogHeader className="text-center sm:text-center pb-1">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 mx-auto flex items-center justify-center mb-2.5 shadow-lg shadow-rose-600/20">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#1456a0] via-[#2874c7] to-sky-500 mx-auto flex items-center justify-center mb-2.5 shadow-lg shadow-blue-900/20">
               <Sparkles className="w-6 h-6 text-white" />
             </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-50 text-rose-600 text-xs font-black uppercase tracking-wider mx-auto mb-1 border border-rose-200">
+            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-blue-50 text-[#1456a0] text-xs font-black uppercase tracking-wider mx-auto mb-1 border border-blue-200">
               ⚡ Ativação Instantânea via Mercado Pago
             </div>
             <DialogTitle className="text-2xl font-black text-foreground tracking-tight">
@@ -2434,7 +2452,7 @@ export function AdminDashboard({
                 ? "bg-emerald-50 border-emerald-200 text-emerald-800"
                 : avisoCheckout.tipo === "info"
                   ? "bg-blue-50 border-blue-200 text-blue-800"
-                  : "bg-rose-50 border-rose-200 text-rose-800"
+                  : "bg-blue-50 border-blue-200 text-[#123b68]"
                 }`}
             >
               {avisoCheckout.tipo === "sucesso" ? (
@@ -2447,13 +2465,13 @@ export function AdminDashboard({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 my-2">
-            <button type="button" onClick={() => setPlanoCheckoutSelecionado("essencial_mensal_2026")} className={`text-left rounded-2xl p-4 border-2 ${planoCheckoutSelecionado === "essencial_mensal_2026" ? "border-rose-600 bg-rose-50/40" : "border-border bg-card"}`}>
-              <span className="text-xs font-bold">Essencial</span><div className="text-2xl font-black text-rose-600 mt-2">R$ 39,90 <span className="text-xs font-medium text-muted-foreground">/mês</span></div>
+            <button type="button" onClick={() => setPlanoCheckoutSelecionado("essencial_mensal_2026")} className={`text-left rounded-2xl p-4 border-2 ${planoCheckoutSelecionado === "essencial_mensal_2026" ? "border-[#1456a0] bg-blue-50/50" : "border-border bg-card"}`}>
+              <span className="text-xs font-bold">Essencial</span><div className="text-2xl font-black text-[#1456a0] mt-2">R$ 39,90 <span className="text-xs font-medium text-muted-foreground">/mês</span></div>
               <p className="text-[11px] text-muted-foreground mt-2">Cardápio PWA com QR Code, WhatsApp direto, itens e categorias ilimitados, identidade visual e suporte padrão. Sem operação de mesas ou pedidos. Tarifa flexível mensal, pré-paga e sem renovação automática.</p>
               <span className="block mt-3 text-xs font-bold">{planoCheckoutSelecionado === "essencial_mensal_2026" ? "✓ Selecionado" : "Selecionar Essencial"}</span>
             </button>
-            <button type="button" onClick={() => setPlanoCheckoutSelecionado("pro_mensal_2026")} className={`text-left rounded-2xl p-4 border-2 ${planoCheckoutSelecionado === "pro_mensal_2026" ? "border-rose-600 bg-rose-50/40" : "border-border bg-card"}`}>
-              <span className="text-xs font-bold">Pro • Operação completa</span><div className="text-2xl font-black text-rose-600 mt-2">R$ 119,90 <span className="text-xs font-medium text-muted-foreground">/mês</span></div>
+            <button type="button" onClick={() => setPlanoCheckoutSelecionado("pro_mensal_2026")} className={`text-left rounded-2xl p-4 border-2 ${planoCheckoutSelecionado === "pro_mensal_2026" ? "border-[#1456a0] bg-blue-50/50" : "border-border bg-card"}`}>
+              <span className="text-xs font-bold">Pro • Operação completa</span><div className="text-2xl font-black text-[#1456a0] mt-2">R$ 119,90 <span className="text-xs font-medium text-muted-foreground">/mês</span></div>
               <p className="text-[11px] text-muted-foreground mt-2">Tudo do Essencial + até 20 mesas, salão, garçom, KDS em tempo real, Pix dinâmico, impressão térmica USB, relatórios e elegibilidade B2B. Tarifa flexível mensal, pré-paga e sem renovação automática.</p>
               <span className="block mt-3 text-xs font-bold">{planoCheckoutSelecionado === "pro_mensal_2026" ? "✓ Selecionado" : "Selecionar Pro"}</span>
             </button>
@@ -2488,7 +2506,7 @@ export function AdminDashboard({
               </div>
 
               <div className="flex items-center gap-2 p-1.5 rounded-lg bg-card border border-border">
-                <div className="w-6 h-6 rounded-md bg-rose-600 text-white flex items-center justify-center font-black text-xs shrink-0 shadow-2xs">
+                <div className="w-6 h-6 rounded-md bg-[#1456a0] text-white flex items-center justify-center font-black text-xs shrink-0 shadow-2xs">
                   ⚡
                 </div>
                 <div>
@@ -2525,7 +2543,7 @@ export function AdminDashboard({
               type="button"
               disabled={iniciandoCheckout}
               onClick={handleIniciarCheckoutMercadoPago}
-              className="w-full h-12 bg-rose-600 hover:bg-rose-500 text-white font-black rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-rose-600/25 active:scale-98 transition-all cursor-pointer"
+              className="w-full h-12 bg-[#1456a0] hover:bg-[#0f4582] text-white font-black rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-900/25 active:scale-98 transition-all cursor-pointer"
             >
               {iniciandoCheckout ? (
                 <>
@@ -3271,9 +3289,9 @@ export function AdminDashboard({
             </div>
 
             {/* PATROCÍNIO OFICIAL DE MARCAS & ATIVAÇÃO DE VOUCHER B2B (+6 MESES PRO) */}
-            <div className="space-y-3 p-4 rounded-xl bg-rose-50/40 border border-rose-200/80">
+            <div className="space-y-3 p-4 rounded-xl bg-blue-50/50 border border-blue-200/80">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-rose-950 flex items-center gap-1.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#102d4f] flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-primary" />
                   Patrocínio de Marcas & Voucher Corporativo B2B
                 </span>
@@ -3286,7 +3304,7 @@ export function AdminDashboard({
 
               {restaurante?.patrocinio?.ativo ? (
                 <div className="space-y-3">
-                  <div className="p-3 bg-white rounded-xl border border-rose-100 text-xs space-y-1.5">
+                  <div className="p-3 bg-white rounded-xl border border-blue-100 text-xs space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-1">
                       <span className="font-bold text-neutral-900">
                         {restaurante.patrocinio.patrocinadorNome}
@@ -3303,7 +3321,7 @@ export function AdminDashboard({
                   </div>
 
                   {/* Campo para Inserir Patrocinador Complementar (+6 meses adicionais) */}
-                  <div className="pt-2 border-t border-rose-100 space-y-2">
+                  <div className="pt-2 border-t border-blue-100 space-y-2">
                     <label htmlFor="config-voucher-extra" className="text-xs font-bold text-neutral-800 block">
                       Adicionar Novo Patrocinador Não Concorrente (+6 Meses Grátis):
                     </label>
@@ -3314,7 +3332,7 @@ export function AdminDashboard({
                         placeholder="Ex: NOVOVOUCHER2026"
                         value={voucherPatrocinioInput}
                         onChange={(e) => setVoucherPatrocinioInput(e.target.value.toUpperCase())}
-                        className="flex-1 min-w-[160px] bg-white border-rose-200 text-neutral-900 font-mono text-base sm:text-sm min-h-11 sm:min-h-10 uppercase"
+                        className="flex-1 min-w-[160px] bg-white border-blue-200 text-neutral-900 font-mono text-base sm:text-sm min-h-11 sm:min-h-10 uppercase"
                       />
                       <Button
                         type="button"
@@ -3340,7 +3358,7 @@ export function AdminDashboard({
                       placeholder="Ex: PARCEIRO2026 ou VOUCHER"
                       value={voucherPatrocinioInput}
                       onChange={(e) => setVoucherPatrocinioInput(e.target.value.toUpperCase())}
-                      className="flex-1 min-w-[160px] bg-white border-rose-200 text-neutral-900 font-mono text-base sm:text-sm min-h-11 sm:min-h-10 uppercase"
+                      className="flex-1 min-w-[160px] bg-white border-blue-200 text-neutral-900 font-mono text-base sm:text-sm min-h-11 sm:min-h-10 uppercase"
                     />
                     <Button
                       type="button"
@@ -3355,7 +3373,7 @@ export function AdminDashboard({
               )}
 
               {erroPatrocinio && (
-                <div className="p-2.5 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-xs font-medium">
+                <div className="p-2.5 rounded-lg bg-blue-100 border border-blue-300 text-[#123b68] text-xs font-medium">
                   {erroPatrocinio}
                 </div>
               )}
@@ -3390,7 +3408,7 @@ export function AdminDashboard({
             </div>
 
             {erroConfig && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 text-xs font-medium">
+              <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-[#1456a0] text-xs font-medium">
                 {erroConfig}
               </div>
             )}

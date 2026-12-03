@@ -56,7 +56,7 @@ export function B2BPortal({ patrocinador, onLogout }: B2BPortalProps) {
 
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900 flex flex-col font-sans selection:bg-rose-600 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 text-neutral-900 flex flex-col font-sans selection:bg-[#087A35] selection:text-white">
       {/* BARRA SUPERIOR DO PORTAL B2B (HARMONIZADA COM MAYAMENU) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200/80 px-4 sm:px-8 py-3.5 shadow-xs">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
@@ -81,7 +81,7 @@ export function B2BPortal({ patrocinador, onLogout }: B2BPortalProps) {
                 <h1 className="text-base sm:text-lg font-black tracking-tight text-neutral-950 leading-tight">
                   {patrocinador.nomeFantasia}
                 </h1>
-                <span className="text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                <span className="text-xs font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-[#06652D] border border-emerald-200">
                   Patrocinador Master
                 </span>
               </div>
@@ -101,7 +101,7 @@ export function B2BPortal({ patrocinador, onLogout }: B2BPortalProps) {
               variant="ghost"
               size="sm"
               onClick={onLogout}
-              className="h-9 px-3 rounded-xl text-xs text-neutral-600 hover:text-rose-600 hover:bg-rose-50 flex items-center gap-1.5 transition-colors"
+              className="h-9 px-3 rounded-xl text-xs text-neutral-600 hover:text-[#087A35] hover:bg-emerald-50 flex items-center gap-1.5 transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span className="hidden sm:inline font-bold">Sair</span>

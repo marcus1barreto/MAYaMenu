@@ -214,7 +214,7 @@ export function ReceitasChefView({
           <Button
             type="button"
             onClick={() => setModalNovoPratoAberto(true)}
-            className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black flex items-center gap-1.5 shadow-xs"
+            className="h-9 px-3.5 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white text-xs font-black flex items-center gap-1.5 shadow-xs"
           >
             <Plus className="w-4 h-4" />
             <span>{isGestor ? "Novo Prato + Ficha" : "Sugerir Prato Técnico"}</span>
@@ -248,7 +248,7 @@ export function ReceitasChefView({
 
       <main className="flex-1 px-4 sm:px-6 py-5 max-w-6xl w-full mx-auto space-y-5">
         {erroAcao && (
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 text-xs font-bold flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-red-700 text-xs font-bold flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{erroAcao}</span>
           </div>
@@ -283,7 +283,7 @@ export function ReceitasChefView({
               <Button
                 type="button"
                 onClick={() => setModalNovoPratoAberto(true)}
-                className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black"
+                className="h-10 px-5 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white text-xs font-black"
               >
                 Criar 1º Rascunho Técnico + Ficha
               </Button>

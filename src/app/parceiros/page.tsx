@@ -34,7 +34,7 @@ export default function ParceirosPage() {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center text-neutral-900">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-600 to-red-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-rose-600/20">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#087A35] to-[#06652D] flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md shadow-emerald-900/20">
             M
           </div>
           <div className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
@@ -50,7 +50,7 @@ export default function ParceirosPage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900 flex items-center justify-center p-4 selection:bg-rose-600 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 text-neutral-900 flex items-center justify-center p-4 selection:bg-[#087A35] selection:text-white">
       <B2BLogin onAutenticado={setPatrocinador} />
     </div>
   );

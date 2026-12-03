@@ -139,7 +139,7 @@ export function B2BCatalogoView({ patrocinadorId, itens }: B2BCatalogoViewProps)
         <div>
           <h3 className="text-lg font-black text-neutral-950 tracking-tight flex items-center gap-2">
             <span>Catálogo Master de Produtos da Marca</span>
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold border border-rose-200">
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#06652D] font-bold border border-emerald-200">
               {itens.length} produtos oficiais
             </span>
           </h3>
@@ -151,7 +151,7 @@ export function B2BCatalogoView({ patrocinadorId, itens }: B2BCatalogoViewProps)
         <Button
           type="button"
           onClick={() => setModalAberto(true)}
-          className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center gap-2 shadow-xs transition-all active:scale-95"
+          className="h-10 px-4 rounded-xl bg-[#087A35] hover:bg-[#06652D] text-white font-black text-xs flex items-center gap-2 shadow-xs transition-all active:scale-95"
         >
           <Plus className="w-4 h-4" />
           <span>Cadastrar Produto Oficial</span>
@@ -178,7 +178,7 @@ export function B2BCatalogoView({ patrocinadorId, itens }: B2BCatalogoViewProps)
               <div>
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                    <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-[#06652D] border border-emerald-200">
                       {item.seloPatrocinador || "Parceiro Oficial"}
                     </span>
                     {item.obrigatorioNoCardapio && (

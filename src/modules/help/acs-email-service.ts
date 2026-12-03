@@ -304,7 +304,7 @@ export async function dispararEmailsTicketSuporte(
 
   const html = `
     <div style="font-family: Arial, Helvetica, sans-serif; color: #171717; max-width: 620px; line-height: 1.5;">
-      <h2 style="color: #e11d48; margin-bottom: 4px;">Novo Ticket MAYaMenu — #${escaparHtml(ticket.chamadoId)}</h2>
+      <h2 style="color: #087A35; margin-bottom: 4px;">Novo Ticket MAYaMenu — #${escaparHtml(ticket.chamadoId)}</h2>
       <p style="margin-top: 0; color: #525252; font-size: 13px;">Aberto no final do funil de Help Contextual com IA.</p>
       <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px;">
         <tr><td style="padding: 6px 0; font-weight: bold; width: 170px;">Assunto:</td><td>${escaparHtml(rotuloAssunto)}</td></tr>
@@ -365,7 +365,7 @@ export async function dispararEmailsTicketSuporte(
         ].join("\n"),
         html: `
           <div style="font-family: Arial, Helvetica, sans-serif; color: #171717; max-width: 560px; line-height: 1.5;">
-            <h2 style="color: #e11d48; margin-bottom: 8px;">Chamado recebido — #${escaparHtml(ticket.chamadoId)}</h2>
+            <h2 style="color: #087A35; margin-bottom: 8px;">Chamado recebido — #${escaparHtml(ticket.chamadoId)}</h2>
             <p>Olá, <strong>${escaparHtml(nomeSeguroHeader)}</strong>!</p>
             <p>Registramos seu ticket sobre <strong>${escaparHtml(rotuloAssunto)}</strong> com o contexto da sua tela para agilizar o atendimento.</p>
             <p>Nosso especialista responderá diretamente para este e-mail em breve.</p>

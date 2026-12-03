@@ -1229,7 +1229,7 @@ export function GarcomView({
                   ehChamado
                     ? "bg-amber-50 border-amber-400 ring-2 ring-amber-400/40 shadow-md"
                     : ehConta
-                    ? "bg-rose-50/90 border-primary shadow-sm"
+                    ? "bg-red-50/90 border-red-400 shadow-sm"
                     : ehPagaOcupada
                     ? "bg-emerald-50/90 border-emerald-500 shadow-sm hover:border-emerald-600"
                     : ehOcupada

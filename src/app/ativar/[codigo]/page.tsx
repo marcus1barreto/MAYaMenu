@@ -148,7 +148,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
     return (
       <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center p-4 text-neutral-900">
         <div className="flex flex-col items-center gap-3">
-          <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-rose-600 animate-pulse">
+          <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-[#087A35] animate-pulse">
             <Flame className="w-8 h-8" />
           </div>
           <span className="text-xs uppercase font-bold tracking-widest text-neutral-500 animate-pulse">
@@ -183,7 +183,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
               href="/admin"
               className={cn(
                 buttonVariants({ variant: "default" }),
-                "w-full min-h-11 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs uppercase tracking-wider shadow-sm"
+                "w-full min-h-11 bg-[#087A35] hover:bg-[#06652D] text-white font-bold rounded-xl text-xs uppercase tracking-wider shadow-sm"
               )}
             >
               Ir para Login de Lojistas
@@ -209,7 +209,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
       <div className="w-full max-w-lg p-5 sm:p-8 md:p-10 bg-white border border-neutral-200/80 rounded-3xl shadow-xl space-y-6">
         {/* CABEÇALHO */}
         <div className="text-center space-y-2">
-          <div className="inline-flex p-3 bg-rose-50 border border-rose-200 rounded-2xl text-rose-600 mb-1">
+          <div className="inline-flex p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-[#087A35] mb-1">
             <Sparkles className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-black tracking-tight text-neutral-900">
@@ -242,7 +242,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 flex items-center gap-1.5">
-              <Store className="w-3.5 h-3.5 text-rose-600" />
+              <Store className="w-3.5 h-3.5 text-[#087A35]" />
               Nome do Estabelecimento
             </label>
             <Input
@@ -256,7 +256,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-rose-600" />
+              <Globe className="w-3.5 h-3.5 text-[#087A35]" />
               Endereço Público do Cardápio
             </label>
             <div className="relative">
@@ -279,7 +279,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
           {/* MODO DE OPERAÇÃO DO ESTABELECIMENTO */}
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 flex items-center gap-1.5">
-              <Utensils className="w-3.5 h-3.5 text-rose-600" />
+              <Utensils className="w-3.5 h-3.5 text-[#087A35]" />
               Modelo Operacional do Salão
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -288,7 +288,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
                 onClick={() => setModoOperacao("hibrido")}
                 className={`p-3 rounded-xl border text-left transition-all ${
                   modoOperacao === "hibrido"
-                    ? "bg-rose-50 border-rose-500 text-rose-950 shadow-xs ring-1 ring-rose-400/30"
+                    ? "bg-emerald-50 border-[#087A35] text-emerald-950 shadow-xs ring-1 ring-emerald-600/25"
                     : "bg-neutral-50 border-neutral-200 text-neutral-600 hover:border-neutral-300"
                 }`}
               >
@@ -303,7 +303,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
                   onClick={() => setModoOperacao("com_garcom")}
                   className={`p-3 rounded-xl border text-left transition-all ${
                     modoOperacao === "com_garcom"
-                      ? "bg-rose-50 border-rose-500 text-rose-900 shadow-xs ring-1 ring-rose-400/30"
+                      ? "bg-emerald-50 border-[#087A35] text-emerald-950 shadow-xs ring-1 ring-emerald-600/25"
                       : "bg-neutral-50 border-neutral-200 text-muted-foreground hover:border-neutral-300"
                   }`}
                 >
@@ -318,7 +318,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
                   onClick={() => setModoOperacao("balcao")}
                   className={`p-3 rounded-xl border text-left transition-all ${
                     modoOperacao === "balcao"
-                      ? "bg-rose-50 border-rose-500 text-rose-900 shadow-xs ring-1 ring-rose-400/30"
+                      ? "bg-emerald-50 border-[#087A35] text-emerald-950 shadow-xs ring-1 ring-emerald-600/25"
                       : "bg-neutral-50 border-neutral-200 text-muted-foreground hover:border-neutral-300"
                   }`}
                 >
@@ -371,7 +371,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
           <Button
             type="submit"
             disabled={submetendo}
-            className="w-full h-12 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl shadow-md shadow-rose-600/20 mt-4 flex items-center justify-center gap-2 text-xs uppercase tracking-wider"
+            className="w-full h-12 bg-[#087A35] hover:bg-[#06652D] text-white font-bold rounded-xl shadow-md shadow-emerald-900/20 mt-4 flex items-center justify-center gap-2 text-xs uppercase tracking-wider"
           >
             {submetendo ? (
               "Ativando estabelecimento..."
@@ -384,7 +384,7 @@ function AtivarContent({ codigoParam }: { codigoParam: string }) {
           </Button>
 
           <p className="text-xs text-muted-foreground text-center flex items-center justify-center gap-1.5 pt-1">
-            <Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+            <Flame className="w-3.5 h-3.5 text-[#087A35] shrink-0" />
             Por segurança, este link é de uso único e expira logo após a ativação.
           </p>
         </form>
@@ -406,7 +406,7 @@ export default function AtivarPage({ params }: AtivarPageProps) {
         fallback={
           <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center p-4 text-neutral-900">
             <div className="flex flex-col items-center gap-3">
-              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-rose-600 animate-pulse">
+              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-[#087A35] animate-pulse">
                 <Flame className="w-8 h-8" />
               </div>
               <span className="text-xs uppercase font-bold tracking-widest text-neutral-500 animate-pulse">

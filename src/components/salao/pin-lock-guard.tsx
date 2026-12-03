@@ -325,7 +325,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
           <Button
             type="button"
             onClick={() => setScannerAberto(true)}
-            className="w-full h-11 rounded-xl font-bold text-xs bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-xl font-bold text-xs bg-[#1456a0] hover:bg-[#0f4582] text-white flex items-center justify-center gap-2"
           >
             <QrCode className="w-4 h-4" />
             <span>Escanear Crachá com Câmera</span>
@@ -347,7 +347,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
   const exibirSelecaoColaboradores = !colaboradorSelecionado;
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center p-4 select-none relative overflow-hidden selection:bg-rose-600 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 flex flex-col items-center justify-center p-4 select-none relative overflow-hidden selection:bg-[#1456a0] selection:text-white">
       <div className="relative w-full max-w-sm sm:max-w-md p-6 sm:p-8 bg-white border border-neutral-200/80 rounded-3xl shadow-xl flex flex-col items-center text-center overflow-hidden">
 
         {/* ─────────────────────────────────────────────────────────────
@@ -394,7 +394,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
                       setPinDigitado("");
                       setErro(null);
                     }}
-                    className="p-3 rounded-2xl border-2 border-neutral-200 hover:border-rose-500 hover:bg-rose-50/50 active:scale-95 transition-all flex flex-col items-center text-center gap-2 group shadow-2xs"
+                    className="p-3 rounded-2xl border-2 border-neutral-200 hover:border-[#2874c7] hover:bg-blue-50/60 active:scale-95 transition-all flex flex-col items-center text-center gap-2 group shadow-2xs"
                   >
                     <div className="w-12 h-12 rounded-xl overflow-hidden bg-neutral-100 border border-neutral-200 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
                       {colab.fotoUrl ? (
@@ -407,10 +407,10 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <User className="w-6 h-6 text-neutral-400 group-hover:text-rose-600" />
+                        <User className="w-6 h-6 text-neutral-400 group-hover:text-[#1456a0]" />
                       )}
                     </div>
-                    <span className="text-xs font-black text-neutral-900 group-hover:text-rose-600 line-clamp-1">
+                    <span className="text-xs font-black text-neutral-900 group-hover:text-[#1456a0] line-clamp-1">
                       {colab.nome}
                     </span>
                   </button>
@@ -431,7 +431,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
                 className={`w-full h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs ${
                   ehCozinha
                     ? "bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200"
-                    : "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
+                    : "bg-blue-50 hover:bg-blue-100 text-[#1456a0] border border-blue-200"
                 }`}
               >
                 <QrCode className="w-4 h-4" />
@@ -463,7 +463,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
             {/* Cabeçalho com o colaborador selecionado ou ícone do papel */}
             {colaboradorSelecionado ? (
               <div className="flex flex-col items-center mb-3">
-                <div className="w-16 h-16 rounded-2xl overflow-hidden bg-neutral-100 border-2 border-rose-500 shadow-md flex items-center justify-center mb-2">
+                <div className="w-16 h-16 rounded-2xl overflow-hidden bg-neutral-100 border-2 border-[#2874c7] shadow-md flex items-center justify-center mb-2">
                   {colaboradorSelecionado.fotoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -506,7 +506,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
             <div className="flex items-center justify-center gap-2.5 my-4 min-h-[32px]">
               {autenticando ? (
                 <div className="flex items-center gap-2 text-xs font-bold text-neutral-600 py-1">
-                  <Loader2 className="w-4 h-4 animate-spin text-rose-600" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1456a0]" />
                   <span>Validando credencial...</span>
                 </div>
               ) : (
@@ -521,7 +521,7 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
                           : preenchido
                           ? ehCozinha
                             ? "bg-amber-500 scale-110 shadow-sm shadow-amber-500/40"
-                            : "bg-rose-600 scale-110 shadow-sm shadow-rose-600/40"
+                            : "bg-[#1456a0] scale-110 shadow-sm shadow-blue-900/35"
                           : "bg-neutral-200 border border-neutral-300"
                       }`}
                     />

@@ -42,6 +42,8 @@ export function TemaUsuarioProvider({
     // Operação no-op em modo tema único
   };
 
+  const classeAmbiente = scope === "cliente" ? "" : "mayamenu-interno";
+
   return (
     <TemaUsuarioContext.Provider
       value={{
@@ -51,7 +53,7 @@ export function TemaUsuarioProvider({
         scope,
       }}
     >
-      <div className="min-h-screen bg-background text-foreground antialiased">
+      <div className={`min-h-screen bg-background text-foreground antialiased ${classeAmbiente}`}>
         {children}
       </div>
     </TemaUsuarioContext.Provider>

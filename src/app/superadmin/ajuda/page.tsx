@@ -10,18 +10,20 @@ export const metadata: Metadata = {
 
 export default function SuperAdminAjudaPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-background flex items-center justify-center text-foreground">
-          <div className="text-sm font-semibold tracking-wider uppercase text-muted-foreground animate-pulse">
-            Carregando Manual Executivo...
+    <div className="mayamenu-interno">
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-background flex items-center justify-center text-foreground">
+            <div className="text-sm font-semibold tracking-wider uppercase text-muted-foreground animate-pulse">
+              Carregando Manual Executivo...
+            </div>
           </div>
-        </div>
-      }
-    >
-      <TemaUsuarioProvider scope="superadmin">
-        <SuperAdminHelpView />
-      </TemaUsuarioProvider>
-    </Suspense>
+        }
+      >
+        <TemaUsuarioProvider scope="superadmin">
+          <SuperAdminHelpView />
+        </TemaUsuarioProvider>
+      </Suspense>
+    </div>
   );
 }

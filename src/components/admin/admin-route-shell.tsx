@@ -308,7 +308,7 @@ export function AdminRouteShell({ modo, redirectRoot = false }: AdminRouteShellP
     <AuthProvider>
       <Suspense
         fallback={
-          <div className="min-h-screen bg-neutral-50 flex items-center justify-center text-neutral-900">
+          <div className="mayamenu-interno min-h-screen bg-neutral-50 flex items-center justify-center text-neutral-900">
             <div className="flex flex-col items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-lg animate-pulse shadow-md">
                 M

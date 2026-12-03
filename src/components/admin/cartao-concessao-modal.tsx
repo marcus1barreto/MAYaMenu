@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,13 +15,12 @@ import {
   ExternalLink,
   Share2,
   Sliders,
-  QrCode,
   ArrowRight,
-  ShieldCheck,
   BookOpen,
   Copy,
   Check,
 } from "lucide-react";
+import { CartaoConcessaoVisual } from "@/components/cartao/cartao-concessao-visual";
 import type { ModoOperacao } from "@/types";
 
 interface CartaoConcessaoModalProps {
@@ -44,10 +43,13 @@ export function CartaoConcessaoModal({
   onConcluir,
 }: CartaoConcessaoModalProps) {
   const [modoOperacao, setModoOperacao] = useState<ModoOperacao>(modoOperacaoPadrao);
-  const [slug, setSlug] = useState(initialSlug);
+  const [slug] = useState(initialSlug);
   const [copiado, setCopiado] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [mostrarAjustes, setMostrarAjustes] = useState(false);
+  const [dataEmissaoFormatada] = useState(() =>
+    new Intl.DateTimeFormat("pt-BR").format(new Date())
+  );
   const ehAvaliacao = codigoLicenca.startsWith("TRIAL-");
 
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "https://mayamenu.com.br";
@@ -89,117 +91,92 @@ export function CartaoConcessaoModal({
     <Dialog open onOpenChange={() => {}}>
       <DialogContent
         showCloseButton={false}
-        className="w-[95vw] max-w-xl max-h-[90dvh] flex flex-col overflow-hidden bg-white border border-neutral-200 rounded-3xl p-0 shadow-2xl text-neutral-900"
+        className="w-[95vw] max-w-xl max-h-[90dvh] flex flex-col overflow-hidden bg-white border border-emerald-900/15 rounded-3xl p-0 shadow-2xl text-neutral-900"
       >
-        {/* TOPO */}
-        <div className="bg-primary p-5 sm:p-6 text-primary-foreground text-center shrink-0">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-bold uppercase tracking-wider mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
+        {/* TOPO VERDE INSTITUCIONAL */}
+        <div className="bg-gradient-to-r from-[#064e24] via-[#087A35] to-[#0a8c3e] p-5 sm:p-6 text-white text-center shrink-0">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-emerald-50 text-xs font-bold uppercase tracking-wider mb-2">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-200" />
             {ehAvaliacao ? "Avaliação gratuita iniciada" : "Emissão de Concessão Digital"}
           </div>
           <DialogTitle className="text-xl sm:text-2xl font-bold tracking-tight text-white">
             Seu Passe de Acesso está Pronto!
           </DialogTitle>
-          <DialogDescription className="text-xs text-rose-100 max-w-md mx-auto mt-1">
-            {ehAvaliacao ? "Sua avaliação Pro está ativa por 30 dias, sem cobrança automática. O MAYaMenu está pronto para começar." : "Receba sua credencial digital. O MAYaMenu está configurado e pronto para o primeiro pedido do salão."}
+          <DialogDescription className="text-xs text-emerald-100 max-w-md mx-auto mt-1">
+            {ehAvaliacao
+              ? "Sua avaliação Pro está ativa por 30 dias, sem cobrança automática. O MAYaMenu está pronto para começar."
+              : "Receba sua credencial digital. O MAYaMenu está configurado e pronto para o primeiro pedido do salão."}
           </DialogDescription>
         </div>
 
-        <div className="p-5 sm:p-6 space-y-5 flex-1 overflow-y-auto pb-safe-bottom">
-          {/* CARTÃO FÍSICO DIGITAL */}
-          <div className="relative rounded-2xl bg-neutral-950 text-white p-5 sm:p-6 shadow-xl border border-neutral-800 overflow-hidden">
-            <div className="flex items-start justify-between gap-4 border-b border-neutral-800 pb-4 mb-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center font-bold text-lg text-white shadow-md shrink-0">
-                  M
-                </div>
-                <div className="min-w-0">
-                  <span className="text-xs font-bold tracking-wider uppercase text-rose-300 block">
-                    MAYaMenu Digital Pass
-                  </span>
-                  <h3 className="text-lg font-bold text-white leading-tight line-clamp-2">
-                    {restauranteNome}
-                  </h3>
-                </div>
-              </div>
-
-              <div className="text-right shrink-0">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-emerald-300 text-xs font-bold uppercase tracking-wider">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                   {planoNome} {/* exibir o plano concedido dinamicamente */}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-              {/* QR CODE EMBUTIDO */}
-              <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-white text-neutral-950 shadow-inner">
-                <QRCodeSVG value={`${urlCardapio}?mesa=1`} size={88} level="M" />
-                <span className="text-xs font-bold text-neutral-700 mt-1.5 flex items-center gap-1">
-                  <QrCode className="w-3.5 h-3.5 text-primary" />
-                  Escanear
-                </span>
-              </div>
-
-              {/* DADOS DA CONCESSÃO */}
-              <div className="sm:col-span-2 space-y-2.5 text-xs">
-                <div>
-                  <span className="text-xs uppercase font-semibold text-neutral-300 block">
-                    {ehAvaliacao ? "Avaliação gratuita ativa" : "Chave de Concessão Oficial"}
-                  </span>
-                  {ehAvaliacao ? (
-                    <p className="text-xs text-neutral-200 mt-1">Acesso completo ao Pro por 30 dias. Entre no painel com o e-mail e a senha cadastrados.</p>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2 mt-1">
-                      <code className="text-sm font-mono font-bold text-rose-300 bg-rose-950/60 px-2.5 py-1 rounded border border-rose-800/60 break-all">{codigoLicenca}</code>
-                      <button type="button" onClick={handleCopiarCodigo} aria-label="Copiar chave de concessão" className="min-h-11 min-w-11 flex items-center justify-center rounded-xl bg-neutral-900 border border-neutral-700 text-neutral-200 hover:text-white hover:border-neutral-500 transition-colors" title="Copiar Código">
-                        {copiado ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <span className="text-xs uppercase font-semibold text-neutral-300 block">
-                    Endereço Web PWA
-                  </span>
-                  <a
-                    href={`${urlCardapio}?mesa=1`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-neutral-200 hover:text-white underline text-xs break-all block mt-0.5"
-                  >
-                    /r/{slug}
-                  </a>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-300 pt-1">
-                  <span className="tabular-nums">Disponibilidade: 99,9%</span>
-                  <span>•</span>
-                  <span>Acesso Seguro HTTPS</span>
-                </div>
-              </div>
+        <div className="p-4 sm:p-6 space-y-5 flex-1 overflow-y-auto pb-safe-bottom">
+          {/* CENÁRIO DE FUNDO COM CARTÃO HÍBRIDO DE CONCESSÃO */}
+          <div className="relative isolate overflow-hidden rounded-3xl bg-[#053b1c] p-3.5 sm:p-5">
+            <Image
+              src="/fundo-qr-acesso.jpg"
+              alt=""
+              fill
+              sizes="(max-width: 640px) 92vw, 540px"
+              className="scale-110 object-cover object-center opacity-25 blur-[14px]"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-br from-[#042f16]/90 via-[#065829]/82 to-[#087A35]/78"
+            />
+            <div className="relative z-10">
+              <CartaoConcessaoVisual
+                statusBadge={ehAvaliacao ? "Avaliação gratuita ativa" : "Concessão emitida"}
+                identificadorEstabelecimento={codigoLicenca}
+                estabelecimentoNome={restauranteNome}
+                planoNome={planoNome}
+                qrValue={`${urlCardapio}?mesa=1`}
+                qrLabel="Escanear cardápio digital"
+                dataEmissao={dataEmissaoFormatada}
+                validadeLabel="30 dias"
+                codigoLabel={ehAvaliacao ? "Avaliação Pro gratuita" : "Código de Ativação"}
+                codigoAtivacao={ehAvaliacao ? "Acesso via e-mail e senha" : codigoLicenca}
+                subtextoCodigo={
+                  ehAvaliacao
+                    ? "Acesso completo ao Pro por 30 dias. Entre no painel com o e-mail e a senha cadastrados."
+                    : undefined
+                }
+                acaoCopiar={
+                  !ehAvaliacao ? (
+                    <button
+                      type="button"
+                      onClick={handleCopiarCodigo}
+                      aria-label="Copiar chave de concessão"
+                      title="Copiar Código"
+                      className="min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl bg-white border border-emerald-300 text-[#06652D] hover:bg-emerald-50 transition-colors"
+                    >
+                      {copiado ? <Check className="w-4 h-4 text-[#087A35]" /> : <Copy className="w-4 h-4" />}
+                    </button>
+                  ) : undefined
+                }
+                linkCardapio={{ href: `${urlCardapio}?mesa=1`, label: `/r/${slug}` }}
+                rodapeNota="Disponibilidade 99,9% • Acesso Seguro HTTPS"
+              />
             </div>
           </div>
 
           {/* AJUSTES RÁPIDOS OPCIONAIS (EXPANSÍVEL) */}
-          <div className="border border-neutral-200 rounded-2xl p-4 bg-neutral-50/70">
+          <div className="border border-emerald-900/15 rounded-2xl p-4 bg-emerald-50/40">
             <button
               type="button"
               onClick={() => setMostrarAjustes(!mostrarAjustes)}
               className="w-full min-h-11 flex items-center justify-between gap-2 text-left text-xs font-bold text-neutral-800 hover:text-neutral-950"
             >
               <span className="flex items-center gap-2">
-                <Sliders className="w-4 h-4 text-primary shrink-0" />
-                Ajustes Rápidos Opcionais (Modo do Salão & Link)
+                <Sliders className="w-4 h-4 text-[#087A35] shrink-0" />
+                Ajustes Rápidos Opcionais (Modo do Salão &amp; Link)
               </span>
-              <span className="text-xs text-primary font-semibold underline shrink-0">
+              <span className="text-xs text-[#06652D] font-semibold underline shrink-0">
                 {mostrarAjustes ? "Ocultar" : "Personalizar"}
               </span>
             </button>
 
             {mostrarAjustes && (
-              <div className="mt-4 pt-3 border-t border-neutral-200 space-y-4 animate-in fade-in duration-200">
+              <div className="mt-4 pt-3 border-t border-emerald-200/80 space-y-4 animate-in fade-in duration-200">
                 <div className="space-y-1.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-neutral-700 block">
                     Modo Operacional Inicial
@@ -210,7 +187,7 @@ export function CartaoConcessaoModal({
                       onClick={() => setModoOperacao("hibrido")}
                       className={`min-h-14 p-3 rounded-xl border text-left transition-all ${
                         modoOperacao === "hibrido"
-                          ? "bg-rose-50 border-primary text-rose-950 ring-1 ring-primary"
+                          ? "bg-emerald-50 border-[#087A35] text-[#064e24] ring-1 ring-[#087A35]"
                           : "bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-100"
                       }`}
                     >
@@ -223,7 +200,7 @@ export function CartaoConcessaoModal({
                       onClick={() => setModoOperacao("com_garcom")}
                       className={`min-h-14 p-3 rounded-xl border text-left transition-all ${
                         modoOperacao === "com_garcom"
-                          ? "bg-rose-50 border-primary text-rose-950 ring-1 ring-primary"
+                          ? "bg-emerald-50 border-[#087A35] text-[#064e24] ring-1 ring-[#087A35]"
                           : "bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-100"
                       }`}
                     >
@@ -236,12 +213,12 @@ export function CartaoConcessaoModal({
                       onClick={() => setModoOperacao("balcao")}
                       className={`min-h-14 p-3 rounded-xl border text-left transition-all ${
                         modoOperacao === "balcao"
-                          ? "bg-rose-50 border-primary text-rose-950 ring-1 ring-primary"
+                          ? "bg-emerald-50 border-[#087A35] text-[#064e24] ring-1 ring-[#087A35]"
                           : "bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-100"
                       }`}
                     >
                       <div className="text-xs font-bold">Balcão</div>
-                      <div className="text-xs text-muted-foreground mt-0.5">Retirada & Autoatendimento</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">Retirada &amp; Autoatendimento</div>
                     </button>
                   </div>
                 </div>
@@ -267,16 +244,16 @@ export function CartaoConcessaoModal({
           </div>
 
           {/* CANAL PARALELO DE NOTIFICAÇÃO / WHATSAPP / MANUAL */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-rose-50/60 border border-rose-200">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
             <div className="flex items-center gap-2.5 text-xs text-neutral-800">
-              <BookOpen className="w-4 h-4 text-primary flex-shrink-0" />
+              <BookOpen className="w-4 h-4 text-[#087A35] flex-shrink-0" />
               <span>Dúvidas de operação? Consulte o manual com FAQ e políticas.</span>
             </div>
             <a
               href="/manual"
               target="_blank"
               rel="noreferrer"
-              className="min-h-11 inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+              className="min-h-11 inline-flex items-center gap-1 text-xs font-bold text-[#06652D] hover:underline"
             >
               Abrir Manual de Instruções
               <ExternalLink className="w-3.5 h-3.5" />
@@ -289,7 +266,7 @@ export function CartaoConcessaoModal({
               type="button"
               onClick={handleFinalizar}
               disabled={salvando}
-              className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2"
+              className="w-full min-h-12 bg-[#0B57D0] hover:bg-[#0842A0] text-white font-bold text-sm rounded-xl shadow-md flex items-center justify-center gap-2"
             >
               <span>{salvando ? "Entrando no Sistema..." : "Entrar no Salão e Começar a Trabalhar"}</span>
               <ArrowRight className="w-4 h-4" />
@@ -299,10 +276,10 @@ export function CartaoConcessaoModal({
               type="button"
               variant="outline"
               onClick={handleEnviarWhatsApp}
-              className="w-full h-11 border-neutral-300 hover:bg-neutral-100 text-neutral-800 font-bold text-xs rounded-xl flex items-center justify-center gap-2"
+              className="w-full min-h-11 border-neutral-300 hover:bg-neutral-100 text-neutral-800 font-bold text-xs rounded-xl flex items-center justify-center gap-2"
             >
-              <Share2 className="w-4 h-4 text-emerald-700" />
-              <span>Salvar Cartão & Enviar Boas-Vindas no WhatsApp</span>
+              <Share2 className="w-4 h-4 text-[#087A35]" />
+              <span>Salvar Cartão &amp; Enviar Boas-Vindas no WhatsApp</span>
             </Button>
           </div>
         </div>

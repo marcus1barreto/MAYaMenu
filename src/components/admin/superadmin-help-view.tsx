@@ -111,7 +111,7 @@ export function SuperAdminHelpView() {
   });
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900 font-sans selection:bg-rose-500 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 text-neutral-900 font-sans selection:bg-[#1456a0] selection:text-white">
       {/* HEADER SUPERADMIN HELP - TEMA OFICIAL MAYAMENU (IFOOD STYLE) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-neutral-200 shadow-xs">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -124,7 +124,7 @@ export function SuperAdminHelpView() {
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center font-black text-white text-base shadow-sm">
+              <div className="w-9 h-9 rounded-xl bg-[#1456a0] flex items-center justify-center font-black text-white text-base shadow-sm">
                 M
               </div>
               <div>
@@ -132,7 +132,7 @@ export function SuperAdminHelpView() {
                   <span className="font-black text-sm tracking-tight text-neutral-950">
                     MAYaRAnas HQ
                   </span>
-                  <Badge variant="outline" className="text-xs uppercase font-bold py-0 border-rose-200 bg-rose-50 text-rose-700">
+                  <Badge variant="outline" className="text-xs uppercase font-bold py-0 border-blue-200 bg-blue-50 text-[#1456a0]">
                     Manual Executivo
                   </Badge>
                 </div>
@@ -144,28 +144,28 @@ export function SuperAdminHelpView() {
           </div>
 
           <div className="hidden lg:flex items-center gap-5 text-xs font-bold text-neutral-600">
-            <a href="#fabrica-lote" className="hover:text-rose-600 transition-colors flex items-center gap-1.5">
+            <a href="#fabrica-lote" className="hover:text-[#1456a0] transition-colors flex items-center gap-1.5">
               <span>Fábrica de Licenças</span>
-              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-blue-100 text-[#1456a0] border border-blue-200">
                 NOVO
               </span>
             </a>
-            <a href="#hardware-pix" className="hover:text-rose-600 transition-colors flex items-center gap-1.5">
+            <a href="#hardware-pix" className="hover:text-[#1456a0] transition-colors flex items-center gap-1.5">
               <span>Impressora USB & Pix</span>
               <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
                 NOVO
               </span>
             </a>
-            <a href="#governanca-planos" className="hover:text-rose-600 transition-colors">
+            <a href="#governanca-planos" className="hover:text-[#1456a0] transition-colors">
               Matriz de Planos
             </a>
-            <a href="#arquivo-morto" className="hover:text-rose-600 transition-colors">
+            <a href="#arquivo-morto" className="hover:text-[#1456a0] transition-colors">
               Arquivo Morto
             </a>
-            <a href="#seguranca-acesso" className="hover:text-rose-600 transition-colors">
+            <a href="#seguranca-acesso" className="hover:text-[#1456a0] transition-colors">
               Segurança & Proxy
             </a>
-            <a href="#faq-superadmin" className="hover:text-rose-600 transition-colors">
+            <a href="#faq-superadmin" className="hover:text-[#1456a0] transition-colors">
               FAQ
             </a>
           </div>
@@ -179,14 +179,14 @@ export function SuperAdminHelpView() {
                 "min-h-10 sm:min-h-8 px-3 rounded-xl border-neutral-300 hover:bg-neutral-100 text-neutral-700 text-xs font-bold inline-flex items-center gap-1"
               )}
             >
-              <BookOpen className="w-3.5 h-3.5 text-rose-600" />
+              <BookOpen className="w-3.5 h-3.5 text-[#1456a0]" />
               <span>Manual do Salão</span>
             </Link>
             <Link
               href="/superadmin"
               className={cn(
                 buttonVariants({ variant: "default", size: "sm" }),
-                "min-h-10 sm:min-h-8 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm"
+                "min-h-10 sm:min-h-8 px-3.5 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white text-xs font-black shadow-sm"
               )}
             >
               Painel SuperAdmin
@@ -198,8 +198,8 @@ export function SuperAdminHelpView() {
       {/* HERO SECTION */}
       <section className="py-14 sm:py-18 px-4 sm:px-6 bg-gradient-to-b from-white via-neutral-50 to-neutral-100 border-b border-neutral-200">
         <div className="max-w-4xl mx-auto text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black uppercase tracking-wider shadow-2xs">
-            <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-[#1456a0] text-xs font-black uppercase tracking-wider shadow-2xs">
+            <Sparkles className="w-3.5 h-3.5 text-[#1456a0]" />
             Central de Operações & Governança Executiva
           </div>
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-neutral-950 leading-tight">
@@ -239,7 +239,7 @@ export function SuperAdminHelpView() {
               </span>
             </div>
             <p className="text-xs text-neutral-600 leading-relaxed">
-              No painel de emissão, selecione <strong>Fábrica em Lote</strong> e utilize as opções de <strong>5, 10, 25 ou 50 unidades</strong>. O sistema gera identificadores únicos com máscara <code className="text-rose-600 font-bold">MAYA-XXXX-XXXX</code>.
+              No painel de emissão, selecione <strong>Fábrica em Lote</strong> e utilize as opções de <strong>5, 10, 25 ou 50 unidades</strong>. O sistema gera identificadores únicos com máscara <code className="text-[#1456a0] font-bold">MAYA-XXXX-XXXX</code>.
             </p>
           </div>
 
@@ -259,12 +259,12 @@ export function SuperAdminHelpView() {
           </div>
 
           <div className="p-6 rounded-3xl bg-white border border-neutral-200/90 shadow-sm space-y-3">
-            <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-200 text-[#1456a0] flex items-center justify-center">
               <MessageCircle className="w-5 h-5" />
             </div>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-neutral-900">Disparo WhatsApp / Slack</h3>
-              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-800">
+              <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-blue-100 text-[#123b68]">
                 1 Clique
               </span>
             </div>
@@ -304,7 +304,7 @@ export function SuperAdminHelpView() {
             </div>
 
             <div className="p-6 rounded-3xl bg-neutral-50 border border-neutral-200/80 space-y-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center font-black">
+              <div className="w-10 h-10 rounded-2xl bg-blue-100 text-[#123b68] flex items-center justify-center font-black">
                 <Receipt className="w-5 h-5" />
               </div>
               <h3 className="text-base font-black text-neutral-900">QR Code Pix Vetorial Nativo</h3>
@@ -329,11 +329,11 @@ export function SuperAdminHelpView() {
       {/* SEÇÃO 2: MATRIZ DE GOVERNANÇA DE PLANOS */}
       <section id="governanca-planos" className="py-16 px-4 sm:px-6 max-w-5xl mx-auto space-y-8">
         <div className="text-center space-y-2">
-          <span className="text-xs font-black uppercase tracking-widest text-rose-600">
+          <span className="text-xs font-black uppercase tracking-widest text-[#1456a0]">
             Controle de Cotas & Capacidade
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight flex items-center justify-center gap-2">
-            <Store className="w-7 h-7 text-rose-600" />
+            <Store className="w-7 h-7 text-[#1456a0]" />
             Matriz de Planos & Limites Operacionais
           </h2>
           <p className="text-xs sm:text-sm text-neutral-600 max-w-xl mx-auto">
@@ -483,7 +483,7 @@ export function SuperAdminHelpView() {
 
           <div className="p-6 rounded-3xl bg-white border border-neutral-200/90 shadow-sm space-y-3">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-rose-100 text-rose-800 rounded-xl">
+              <div className="p-2.5 bg-blue-100 text-[#123b68] rounded-xl">
                 <KeyRound className="w-5 h-5" />
               </div>
               <h3 className="text-sm font-black text-neutral-900">Custom Claims no Firebase Auth</h3>
@@ -499,7 +499,7 @@ export function SuperAdminHelpView() {
       <section id="faq-superadmin" className="py-16 px-4 sm:px-6 bg-white border-t border-neutral-200">
         <div className="max-w-4xl mx-auto space-y-8">
           <div className="text-center space-y-2 mb-6">
-            <span className="text-xs font-black uppercase tracking-widest text-rose-600">
+            <span className="text-xs font-black uppercase tracking-widest text-[#1456a0]">
               Dúvidas Frequentes do Administrador
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight">
@@ -519,7 +519,7 @@ export function SuperAdminHelpView() {
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
                 placeholder="Pesquisar por lote, claim, cotas, proxy, arquivamento, web serial..."
-                className="w-full pl-10 pr-4 py-3 bg-neutral-50 border border-neutral-200 rounded-2xl text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 shadow-2xs"
+                className="w-full pl-10 pr-4 py-3 bg-neutral-50 border border-neutral-200 rounded-2xl text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#2874c7]/20 focus:border-[#2874c7] shadow-2xs"
               />
             </div>
 
@@ -538,7 +538,7 @@ export function SuperAdminHelpView() {
                   onClick={() => setCategoria(cat.id as any)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                     categoria === cat.id
-                      ? "bg-rose-600 text-white shadow-xs font-black"
+                      ? "bg-[#1456a0] text-white shadow-xs font-black"
                       : "bg-white border border-neutral-200 text-neutral-600 hover:bg-neutral-100"
                   }`}
                 >
@@ -566,10 +566,10 @@ export function SuperAdminHelpView() {
                       type="button"
                       aria-expanded={aberta}
                       onClick={() => setFaqAberta(aberta ? null : faq.pergunta)}
-                      className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 font-bold text-xs sm:text-sm text-neutral-900 hover:text-rose-600"
+                      className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 font-bold text-xs sm:text-sm text-neutral-900 hover:text-[#1456a0]"
                     >
                       <span className="flex items-center gap-2.5">
-                        <HelpCircle className="w-4 h-4 text-rose-500 flex-shrink-0" />
+                        <HelpCircle className="w-4 h-4 text-[#2874c7] flex-shrink-0" />
                         {faq.pergunta}
                       </span>
                       {aberta ? (
@@ -596,7 +596,7 @@ export function SuperAdminHelpView() {
       <footer className="py-10 px-4 sm:px-6 bg-white text-neutral-600 text-xs border-t border-neutral-200">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-rose-600 flex items-center justify-center font-black text-white text-xs">
+            <div className="w-6 h-6 rounded-lg bg-[#1456a0] flex items-center justify-center font-black text-white text-xs">
               M
             </div>
             <span className="font-bold text-neutral-900">MAYaRAnas Sistemas • SuperAdmin HQ</span>

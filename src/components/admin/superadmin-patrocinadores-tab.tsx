@@ -307,7 +307,7 @@ export function SuperadminPatrocinadoresTab({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-0.5">
           <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2 text-foreground">
-            <Building2 className="w-5 h-5 text-rose-600 shrink-0" />
+            <Building2 className="w-5 h-5 text-[#1456a0] shrink-0" />
             <span>Patrocinadores Corporativos &amp; B2B ({patrocinadores.length})</span>
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -322,7 +322,7 @@ export function SuperadminPatrocinadoresTab({
               value={filtro}
               onChange={(e) => setFiltro(e.target.value)}
               placeholder="Buscar por marca, CNPJ ou chave..."
-              className="bg-card border-border text-foreground pl-9 rounded-xl h-10 sm:h-9 text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-rose-500"
+              className="bg-card border-border text-foreground pl-9 rounded-xl h-10 sm:h-9 text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-[#2874c7]"
             />
           </div>
 
@@ -330,16 +330,16 @@ export function SuperadminPatrocinadoresTab({
             type="button"
             variant="outline"
             onClick={handleAbrirModalVincular}
-            className="h-10 sm:h-9 px-3 rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100 flex items-center justify-center gap-1.5 shadow-xs"
+            className="h-10 sm:h-9 px-3 rounded-xl text-xs font-bold border-blue-200 text-[#1456a0] bg-blue-50/60 hover:bg-blue-100 flex items-center justify-center gap-1.5 shadow-xs"
           >
-            <Store className="w-4 h-4 text-rose-600 shrink-0" />
+            <Store className="w-4 h-4 text-[#1456a0] shrink-0" />
             <span>Vincular Restaurante a Lote</span>
           </Button>
 
           <Button
             type="button"
             onClick={() => setModalNovoAberto(true)}
-            className="h-10 sm:h-9 px-4 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center gap-1.5 shadow-md shadow-rose-600/20"
+            className="h-10 sm:h-9 px-4 rounded-xl text-xs font-bold bg-[#1456a0] hover:bg-[#0f4582] text-white flex items-center justify-center gap-1.5 shadow-md shadow-blue-900/20"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span>Cadastrar Patrocinador</span>
@@ -377,7 +377,7 @@ export function SuperadminPatrocinadoresTab({
 
         <div className="p-4 rounded-2xl bg-card border border-border shadow-xs space-y-1.5">
           <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground flex items-center gap-1.5">
-            <TrendingUp className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+            <TrendingUp className="w-3.5 h-3.5 text-[#1456a0] shrink-0" />
             Proteção do Dono do Bar
           </span>
           <p className="text-sm text-foreground font-semibold">
@@ -410,13 +410,13 @@ export function SuperadminPatrocinadoresTab({
               <div
                 key={pat.id}
                 className={`p-4 sm:p-5 rounded-3xl bg-card border transition-all shadow-xs flex flex-col justify-between gap-4 ${
-                  pat.ativo ? "border-border hover:border-rose-300" : "border-rose-200 bg-rose-50/20 opacity-80"
+                  pat.ativo ? "border-border hover:border-blue-300" : "border-red-200 bg-red-50/30 opacity-80"
                 }`}
               >
                 {/* TOPO DO CARD */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0 flex-1">
-                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 font-black text-base sm:text-lg shrink-0">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-[#1456a0] font-black text-base sm:text-lg shrink-0">
                       {pat.nomeFantasia.slice(0, 2).toUpperCase()}
                     </div>
                     <div className="space-y-0.5 min-w-0 flex-1">
@@ -436,7 +436,7 @@ export function SuperadminPatrocinadoresTab({
                       className={
                         pat.ativo
                           ? "bg-emerald-50 text-emerald-800 border-emerald-200 text-[11px] font-bold uppercase shrink-0"
-                          : "bg-rose-50 text-rose-800 border-rose-200 text-[11px] font-bold uppercase shrink-0"
+                          : "bg-red-50 text-red-800 border-red-200 text-[11px] font-bold uppercase shrink-0"
                       }
                     >
                       {pat.ativo ? "Ativo" : "Suspenso"}
@@ -496,7 +496,7 @@ export function SuperadminPatrocinadoresTab({
                     </span>
                     <div className="space-y-0.5 text-xs text-muted-foreground min-w-0">
                       <p className="font-semibold text-foreground flex items-center gap-1.5 break-words">
-                        <User className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                        <User className="w-3.5 h-3.5 text-[#1456a0] shrink-0" />
                         <span>{pat.contatoResponsavel?.nome || "Não informado"}</span>
                       </p>
                       <p className="flex items-center gap-1.5 break-all">
@@ -517,7 +517,7 @@ export function SuperadminPatrocinadoresTab({
                       "min-h-10 sm:min-h-8 px-3 rounded-xl text-xs font-bold bg-background hover:bg-muted text-foreground inline-flex items-center gap-1.5 shadow-xs"
                     )}
                   >
-                    <ExternalLink className="w-3.5 h-3.5 text-rose-600" />
+                    <ExternalLink className="w-3.5 h-3.5 text-[#1456a0]" />
                     <span>Abrir Portal B2B</span>
                   </Link>
 
@@ -579,7 +579,7 @@ export function SuperadminPatrocinadoresTab({
                           size="sm"
                           className={`h-8 px-3 rounded-xl text-xs font-bold ${
                             pat.ativo
-                              ? "text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                              ? "text-red-600 hover:text-red-700 hover:bg-red-50"
                               : "text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50"
                           }`}
                         >
@@ -603,7 +603,7 @@ export function SuperadminPatrocinadoresTab({
                           <AlertDialogAction
                             onClick={() => handleAlternarStatus(pat)}
                             className={`rounded-xl text-xs font-bold text-white ${
-                              pat.ativo ? "bg-rose-600 hover:bg-rose-500" : "bg-emerald-600 hover:bg-emerald-500"
+                              pat.ativo ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"
                             }`}
                           >
                             Confirmar
@@ -624,7 +624,7 @@ export function SuperadminPatrocinadoresTab({
         <DialogContent className="w-[95vw] max-w-lg max-h-[90vh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-4 sm:p-6 shadow-2xl">
           <DialogHeader className="space-y-2 mb-4">
             <DialogTitle className="text-base sm:text-lg font-black flex items-center gap-2 text-foreground">
-              <Building2 className="w-5 h-5 text-rose-600 shrink-0" />
+              <Building2 className="w-5 h-5 text-[#1456a0] shrink-0" />
               <span>Cadastrar Novo Patrocinador B2B</span>
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -879,7 +879,7 @@ export function SuperadminPatrocinadoresTab({
             <Button
               type="button"
               onClick={() => setPatrocinadorRecemCriado(null)}
-              className="w-full h-10 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider"
+              className="w-full h-10 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs uppercase tracking-wider"
             >
               Concluir e Voltar ao Painel
             </Button>
@@ -942,13 +942,13 @@ export function SuperadminPatrocinadoresTab({
                   "flex-1 min-h-10 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5"
                 )}
               >
-                <ExternalLink className="w-3.5 h-3.5 text-rose-600" />
+                <ExternalLink className="w-3.5 h-3.5 text-[#1456a0]" />
                 Abrir Portal B2B
               </Link>
               <Button
                 type="button"
                 onClick={() => setChaveReemitidaModal(null)}
-                className="flex-1 h-10 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider"
+                className="flex-1 h-10 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs uppercase tracking-wider"
               >
                 Concluir
               </Button>
@@ -962,7 +962,7 @@ export function SuperadminPatrocinadoresTab({
         <DialogContent className="w-[95vw] max-w-md max-h-[90vh] overflow-y-auto bg-card border-border text-foreground rounded-3xl p-4 sm:p-6 shadow-2xl">
           <DialogHeader className="space-y-2 mb-2">
             <DialogTitle className="text-lg font-black flex items-center gap-2 text-foreground">
-              <Store className="w-5 h-5 text-rose-600" />
+              <Store className="w-5 h-5 text-[#1456a0]" />
               <span>Vincular Restaurante ao Patrocínio</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -979,7 +979,7 @@ export function SuperadminPatrocinadoresTab({
               <select
                 value={patrocinadorSelecionadoId}
                 onChange={(e) => handleTrocarPatrocinador(e.target.value)}
-                className="w-full h-10 px-3 bg-background border border-border rounded-xl text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500 font-bold"
+                className="w-full h-10 px-3 bg-background border border-border rounded-xl text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#2874c7] font-bold"
                 required
               >
                 {patrocinadores.map((p) => (
@@ -1003,7 +1003,7 @@ export function SuperadminPatrocinadoresTab({
                 <select
                   value={loteSelecionadoId}
                   onChange={(e) => setLoteSelecionadoId(e.target.value)}
-                  className="w-full h-10 px-3 bg-background border border-border rounded-xl text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500 font-mono"
+                  className="w-full h-10 px-3 bg-background border border-border rounded-xl text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#2874c7] font-mono"
                   required
                 >
                   {lotesPatrocinador.map((l) => (
@@ -1026,7 +1026,7 @@ export function SuperadminPatrocinadoresTab({
                 <select
                   value={restauranteSelecionadoId}
                   onChange={(e) => setRestauranteSelecionadoId(e.target.value)}
-                  className="w-full h-10 px-3 bg-background border border-border rounded-xl text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500 font-bold"
+                  className="w-full h-10 px-3 bg-background border border-border rounded-xl text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#2874c7] font-bold"
                   required
                 >
                   {restaurantesDisponiveis.map((r) => (
@@ -1050,7 +1050,7 @@ export function SuperadminPatrocinadoresTab({
               <Button
                 type="submit"
                 disabled={vinculandoManual || lotesPatrocinador.length === 0}
-                className="bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs h-10 px-5 shadow-md shadow-rose-600/20"
+                className="bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold rounded-xl text-xs h-10 px-5 shadow-md shadow-blue-900/20"
               >
                 {vinculandoManual ? "Vinculando..." : "Confirmar Vínculo (+6m PRO)"}
               </Button>

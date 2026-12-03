@@ -139,8 +139,8 @@ export function GuidedEmptyCardapio({
 
       {/* HEADER DO WIZARD */}
       <div className="text-center max-w-lg mx-auto mb-6 sm:mb-8 space-y-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black uppercase tracking-wider shadow-xs">
-          <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#1456a0] text-xs font-black uppercase tracking-wider shadow-xs">
+          <Sparkles className="w-3.5 h-3.5 text-[#1456a0]" />
           <span>Cardápio Inicial • Boas-Vindas</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight">
@@ -152,9 +152,9 @@ export function GuidedEmptyCardapio({
 
         {/* PROGRESS BAR 3 PASSOS */}
         <div className="flex items-center justify-center gap-2 pt-3">
-          <div className={`h-2 rounded-full transition-all duration-300 ${passo >= 1 ? "w-10 bg-rose-600 shadow-xs" : "w-6 bg-neutral-200"}`} />
-          <div className={`h-2 rounded-full transition-all duration-300 ${passo >= 2 ? "w-10 bg-rose-600 shadow-xs" : "w-6 bg-neutral-200"}`} />
-          <div className={`h-2 rounded-full transition-all duration-300 ${passo >= 3 ? "w-10 bg-rose-600 shadow-xs" : "w-6 bg-neutral-200"}`} />
+          <div className={`h-2 rounded-full transition-all duration-300 ${passo >= 1 ? "w-10 bg-[#1456a0] shadow-xs" : "w-6 bg-neutral-200"}`} />
+          <div className={`h-2 rounded-full transition-all duration-300 ${passo >= 2 ? "w-10 bg-[#1456a0] shadow-xs" : "w-6 bg-neutral-200"}`} />
+          <div className={`h-2 rounded-full transition-all duration-300 ${passo >= 3 ? "w-10 bg-[#1456a0] shadow-xs" : "w-6 bg-neutral-200"}`} />
         </div>
       </div>
 
@@ -162,7 +162,7 @@ export function GuidedEmptyCardapio({
       {passo === 1 && (
         <div className="space-y-6 max-w-lg mx-auto animate-in fade-in slide-in-from-right-4 duration-300">
           <div className="text-center space-y-1">
-            <span className="text-xs font-bold text-rose-600 uppercase tracking-widest">Passo 1 de 3</span>
+            <span className="text-xs font-bold text-[#1456a0] uppercase tracking-widest">Passo 1 de 3</span>
             <h3 className="text-lg font-black text-neutral-950">Escolha a primeira categoria</h3>
             <p className="text-xs text-neutral-500">
               Selecione uma das opções mais vendidas abaixo ou digite um nome personalizado:
@@ -179,7 +179,7 @@ export function GuidedEmptyCardapio({
                   onClick={() => handleSelectCategoria(cat.nome)}
                   className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 shadow-xs ${
                     selecionada
-                      ? "bg-rose-600 text-white shadow-md shadow-rose-600/30 scale-105 border-2 border-rose-600"
+                      ? "bg-[#1456a0] text-white shadow-md shadow-blue-900/25 scale-105 border-2 border-[#1456a0]"
                       : "bg-white hover:bg-neutral-50 text-neutral-800 border-2 border-neutral-200/90 hover:border-neutral-300 active:scale-95"
                   }`}
                 >
@@ -290,7 +290,7 @@ export function GuidedEmptyCardapio({
               type="button"
               onClick={() => setPasso(3)}
               disabled={!nomePrato.trim()}
-              className="bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs px-6 h-11 flex items-center gap-2 shadow-md shadow-rose-600/20"
+              className="bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold rounded-xl text-xs px-6 h-11 flex items-center gap-2 shadow-md shadow-blue-900/20"
             >
               <span>Próximo: Foto & Imagem</span>
               <ArrowRight className="w-4 h-4" />
@@ -303,7 +303,7 @@ export function GuidedEmptyCardapio({
       {passo === 3 && (
         <div className="space-y-6 max-w-lg mx-auto animate-in fade-in slide-in-from-right-4 duration-300">
           <div className="text-center space-y-1">
-            <span className="text-xs font-bold text-rose-600 uppercase tracking-widest">Passo 3 de 3</span>
+            <span className="text-xs font-bold text-[#1456a0] uppercase tracking-widest">Passo 3 de 3</span>
             <h3 className="text-lg font-black text-neutral-950">Dê água na boca do seu cliente</h3>
             <p className="text-xs text-neutral-500">
               Envie uma foto real ou escolha uma opção profissional da nossa <strong>Galeria MAYa</strong>:
@@ -342,7 +342,7 @@ export function GuidedEmptyCardapio({
           <div className="space-y-2">
             <label className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center justify-between">
               <span>Opções da Galeria MAYa</span>
-              <span className="text-xs text-rose-600 font-bold">Toque para selecionar</span>
+              <span className="text-xs text-[#1456a0] font-bold">Toque para selecionar</span>
             </label>
             <div className="grid grid-cols-4 gap-2">
               {MAYA_MEDIA_LIBRARY.map((foto) => {
@@ -358,13 +358,13 @@ export function GuidedEmptyCardapio({
                     }}
                     className={`relative aspect-square rounded-xl overflow-hidden border-2 transition-all group ${
                       selecionada
-                        ? "border-rose-600 scale-105 shadow-md shadow-rose-600/30 ring-2 ring-rose-500/20"
+                        ? "border-[#1456a0] scale-105 shadow-md shadow-blue-900/25 ring-2 ring-blue-500/20"
                         : "border-neutral-200 hover:border-neutral-400 opacity-80 hover:opacity-100 shadow-xs"
                     }`}
                   >
                     <Image src={foto.thumbnail} alt={foto.titulo} fill sizes="96px" className="object-cover" />
                     {selecionada && (
-                      <div className="absolute inset-0 bg-rose-600/40 flex items-center justify-center">
+                      <div className="absolute inset-0 bg-[#1456a0]/40 flex items-center justify-center">
                         <Check className="w-5 h-5 text-white stroke-[3] drop-shadow-md" />
                       </div>
                     )}
@@ -376,8 +376,8 @@ export function GuidedEmptyCardapio({
 
           {/* OU FAZER UPLOAD DE FOTO PRÓPRIA */}
           <div className="pt-1">
-            <label className="flex items-center justify-center w-full py-3 px-4 border-2 border-dashed border-neutral-300 hover:border-rose-500 rounded-xl cursor-pointer bg-neutral-50/70 hover:bg-rose-50/40 transition-all text-center gap-2 shadow-xs">
-              <Upload className="w-4 h-4 text-rose-600" />
+            <label className="flex items-center justify-center w-full py-3 px-4 border-2 border-dashed border-neutral-300 hover:border-[#2874c7] rounded-xl cursor-pointer bg-neutral-50/70 hover:bg-blue-50/40 transition-all text-center gap-2 shadow-xs">
+              <Upload className="w-4 h-4 text-[#1456a0]" />
               <span className="text-xs font-bold text-neutral-700">
                 {uploadPreview ? "Trocar foto do dispositivo" : "Ou envie uma foto do seu dispositivo / câmera"}
               </span>
@@ -407,7 +407,7 @@ export function GuidedEmptyCardapio({
               type="button"
               onClick={handleConcluirPrimeiroPrato}
               disabled={salvando}
-              className="bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs px-6 h-11 flex items-center gap-2 shadow-md shadow-rose-600/20"
+              className="bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold rounded-xl text-xs px-6 h-11 flex items-center gap-2 shadow-md shadow-blue-900/20"
             >
               {salvando ? (
                 <>

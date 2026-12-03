@@ -54,7 +54,7 @@ export function CartDrawer({
   restauranteId,
   slug = "demo",
   restauranteNome = "MAYaMenu",
-  corPrimaria = "#E11D48",
+  corPrimaria = "#087A35",
   taxaServicoPercentual,
   qrCredencial,
 }: CartDrawerProps) {

@@ -183,7 +183,7 @@ export function ImportarCardapioModal({
       <DialogContent className="w-[95vw] max-w-xl bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
         <DialogHeader className="space-y-1.5">
           <DialogTitle className="text-base sm:text-lg font-black flex items-center gap-2">
-            <FileUp className="w-5 h-5 text-rose-600 shrink-0" />
+            <FileUp className="w-5 h-5 text-[#1456a0] shrink-0" />
             <span>Importar Cardápio em JSON</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
@@ -197,7 +197,7 @@ export function ImportarCardapioModal({
               Conteúdo JSON *
             </label>
             <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-muted/40 hover:bg-muted text-xs font-bold cursor-pointer transition-colors">
-              <FileUp className="w-3.5 h-3.5 text-rose-600" />
+              <FileUp className="w-3.5 h-3.5 text-[#1456a0]" />
               <span>Carregar arquivo .json</span>
               <input
                 type="file"
@@ -244,7 +244,7 @@ export function ImportarCardapioModal({
             <Button
               type="submit"
               disabled={importando || !jsonTexto.trim()}
-              className="bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs h-10 px-5 flex items-center gap-1.5"
+              className="bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold rounded-xl text-xs h-10 px-5 flex items-center gap-1.5"
             >
               {importando ? (
                 <>

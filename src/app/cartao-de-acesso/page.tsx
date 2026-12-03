@@ -1,76 +1,214 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowLeft, ArrowRight, BadgeCheck, CalendarClock, CheckCircle2, CircleUserRound, ClipboardList, KeyRound, QrCode, ShieldCheck, Store } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+  CalendarClock,
+  CircleUserRound,
+  ClipboardList,
+  KeyRound,
+  ShieldCheck,
+  Store,
+} from "lucide-react";
+import { PreCadastroCartaoForm } from "@/components/cartao/pre-cadastro-cartao-form";
+import { BotaoFalarEspecialista } from "@/components/suporte/botao-falar-especialista";
 
 export const metadata: Metadata = {
   title: "Seu cartão de acesso | MAYaMenu",
-  description: "Entenda como solicitar, receber e ativar seu cartão de acesso MAYaMenu.",
+  description:
+    "Cadastre-se em segundos, receba seu cartão digital MAYaMenu por e-mail e entre apenas com seu código exclusivo.",
 };
 
 const steps = [
-  { icon: ClipboardList, title: "1. Você solicita", text: "Informe seus dados e os dados básicos do estabelecimento. A solicitação registra seu interesse — ainda não cria uma conta nem publica um cardápio." },
-  { icon: ShieldCheck, title: "2. A solicitação é analisada", text: "As regras de concessão verificam as informações, a elegibilidade e a modalidade de acesso. Se necessário, a equipe poderá analisar uma exceção." },
-  { icon: BadgeCheck, title: "3. Seu cartão é emitido", text: "Quando a concessão é aprovada, você recebe um cartão digital com a identidade do estabelecimento, modalidade, validade e instruções de ativação." },
-  { icon: KeyRound, title: "4. Você ativa seu acesso", text: "Use o QR Code ou informe o código de ativação na página oficial. Depois, confirme sua identidade e conclua a configuração do estabelecimento." },
+  {
+    icon: ClipboardList,
+    title: "1. Pré-cadastro rápido",
+    text: "Informe apenas o nome do estabelecimento e o seu e-mail. Sem cartão de crédito e sem burocracia.",
+  },
+  {
+    icon: BadgeCheck,
+    title: "2. Cartão enviado por e-mail",
+    text: "Você recebe automaticamente o cartão digital com a identidade do estabelecimento, validade de 30 dias, QR Code e código exclusivo.",
+  },
+  {
+    icon: KeyRound,
+    title: "3. Acesso somente pelo código",
+    text: "Ao escanear o QR Code ou abrir o link do cartão, informe apenas o código exclusivo — sem precisar digitar e-mail, CPF ou senha.",
+  },
+  {
+    icon: Store,
+    title: "4. Importe o cardápio e use",
+    text: "Importe seu cardápio por foto ou PDF com IA (ou cadastre rapidamente) e coloque seu restaurante no ar em poucos minutos.",
+  },
 ];
 
 export default function CartaoDeAcessoPage() {
   return (
-    <main className="min-h-screen bg-[#f7faf7] text-slate-900">
+    <main className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f5faf6] text-slate-900">
       <header className="border-b border-emerald-950/10 bg-white">
-        <div className="mx-auto flex h-[76px] max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5"><Image src="/mayamenu-marca.svg" alt="" width={44} height={44}/><span className="leading-tight"><strong className="block text-xl font-black text-emerald-900">MAYaMenu</strong><small className="text-[11px] text-slate-600">Menu Digital Inteligente</small></span></Link>
-          <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-emerald-800"><ArrowLeft className="h-4 w-4"/> Voltar ao início</Link>
+        <div className="mx-auto flex h-[76px] max-w-6xl items-center justify-between gap-2 px-3.5 sm:gap-3 sm:px-6">
+          <Link
+            href="/"
+            className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087A35] focus-visible:ring-offset-2 sm:gap-2.5"
+          >
+            <Image
+              src="/mayamenu-marca.svg"
+              alt=""
+              width={44}
+              height={44}
+              preload
+              className="h-9 w-9 shrink-0 sm:h-11 sm:w-11"
+            />
+            <span className="min-w-0 leading-tight">
+              <strong className="block truncate text-lg font-black tracking-tight text-[#087A35] sm:text-xl">
+                MAYaMenu
+              </strong>
+              <small className="block truncate text-[11px] font-medium text-slate-600">
+                Menu Digital Inteligente
+              </small>
+            </span>
+          </Link>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-emerald-50 hover:text-[#06652D] sm:gap-2 sm:px-3 sm:text-sm"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" />
+              <span className="hidden sm:inline">Voltar ao início</span>
+              <span className="sm:hidden">Início</span>
+            </Link>
+            <Link
+              href="/acesso"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-[#06652D] transition hover:bg-emerald-100 sm:px-4 sm:text-sm"
+            >
+              Tenho um código
+            </Link>
+            <Link
+              href="/admin"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#0B57D0] px-3.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#0842A0] sm:px-4 sm:text-sm"
+            >
+              Acessar
+            </Link>
+          </div>
         </div>
       </header>
 
-      <section className="overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 text-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1fr_.9fr]">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-emerald-50"><BadgeCheck className="h-4 w-4"/> Seu acesso começa com clareza</span>
-            <h1 className="mt-5 text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl">Seu acesso,<br/><span className="text-emerald-200">com um QR Code.</span></h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-emerald-50/90 sm:text-lg">Receba seu cartão digital MAYaMenu. Nele estarão a identidade do seu estabelecimento e as informações necessárias para ativar seu acesso com segurança.</p>
-            <a href="mailto:comercial@mayamenu.com.br?subject=Solicita%C3%A7%C3%A3o%20de%20cart%C3%A3o%20de%20acesso%20MAYaMenu" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-emerald-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-emerald-50">Tenho interesse em solicitar <ArrowRight className="h-4 w-4"/></a>
-            <p className="mt-3 text-xs text-emerald-100/75">Este contato inicia uma conversa com a equipe; não emite automaticamente uma licença.</p>
+      {/* SEÇÃO SUPERIOR COM /belo-banner.png LIMPO + PRÉ-CADASTRO RÁPIDO LOGO ABAIXO */}
+      <section className="border-b border-emerald-950/10 bg-gradient-to-b from-white via-[#f3f9f4] to-[#ebf5ed] px-3.5 py-6 sm:px-6 sm:py-10">
+        <div className="mx-auto max-w-6xl space-y-6">
+          <h1 className="sr-only">
+            Seu acesso, com um QR Code — Cartão de acesso MAYaMenu
+          </h1>
+
+          <div className="overflow-hidden rounded-2xl border border-emerald-900/10 bg-white shadow-[0_22px_54px_-22px_rgba(6,68,32,0.28)] sm:rounded-[28px]">
+            <Image
+              src="/belo-banner.png"
+              alt="Seu acesso com um QR Code — Cartão de concessão MAYaMenu com identidade do estabelecimento, validade de 30 dias e código de ativação"
+              width={1536}
+              height={1024}
+              preload
+              sizes="(max-width: 1280px) 100vw, 1152px"
+              className="block h-auto w-full"
+            />
           </div>
-          <div className="relative mx-auto w-full max-w-[430px]">
-            <div className="rotate-[-2deg] rounded-[2rem] border border-white/30 bg-white p-4 text-slate-900 shadow-2xl shadow-black/30">
-              <div className="rounded-[1.4rem] border border-emerald-100 bg-gradient-to-br from-white to-emerald-50 p-5">
-                <div className="flex items-center gap-3 border-b border-emerald-100 pb-4"><Image src="/mayamenu-marca.svg" alt="" width={44} height={44}/><div><strong className="block text-lg font-black text-emerald-900">MAYaMenu</strong><span className="text-[10px] font-medium text-slate-500">IDENTIDADE DO ESTABELECIMENTO</span></div></div>
-                <div className="mt-5 flex items-center justify-between"><span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">CARTÃO DIGITAL</span><BadgeCheck className="h-6 w-6 text-emerald-700"/></div>
-                <div className="mt-5 space-y-1"><p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Identificador permanente</p><p className="font-mono text-2xl font-black tracking-tight text-emerald-950">MAY-••••••••</p></div>
-                <div className="mt-5 grid grid-cols-[1fr_auto] items-end gap-3 border-t border-dashed border-slate-300 pt-4"><div><p className="text-[10px] font-bold uppercase text-slate-500">Modalidade</p><p className="font-bold text-slate-800">Conforme concessão</p><p className="mt-2 text-[10px] font-bold uppercase text-slate-500">Validade</p><p className="text-sm font-semibold text-slate-800">Informada na emissão</p></div><div className="flex h-24 w-24 items-center justify-center rounded-xl border border-emerald-200 bg-white"><QrCode className="h-16 w-16 text-emerald-800"/></div></div>
-                <div className="mt-4 rounded-xl bg-emerald-800 px-4 py-3 text-center text-xs font-bold text-white">Prévia ilustrativa • dados reais no cartão emitido</div>
-              </div>
-            </div>
-            <div className="absolute -bottom-4 -left-3 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-emerald-900 shadow-lg"><ShieldCheck className="mr-1 inline h-4 w-4"/> Identidade que permanece</div>
-          </div>
+
+          <PreCadastroCartaoForm />
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-        <div className="mx-auto mb-10 max-w-2xl text-center"><span className="text-xs font-black uppercase tracking-[.2em] text-emerald-700">Simples, seguro e organizado</span><h2 className="mt-3 text-3xl font-black tracking-tight text-emerald-950 sm:text-4xl">Como funciona, passo a passo</h2><p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">Cada etapa tem uma finalidade. Assim, você sabe exatamente quando está solicitando, quando recebeu uma concessão e quando o estabelecimento foi ativado.</p></div>
+        <div className="mx-auto mb-10 max-w-2xl text-center">
+          <span className="text-xs font-black tracking-[0.2em] text-[#087A35] uppercase">
+            Simples, seguro e organizado
+          </span>
+          <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
+            Como funciona, passo a passo
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+            Do pré-cadastro ao primeiro cardápio no ar em poucos minutos, sem
+            cobrança automática ao fim dos 30 dias de avaliação.
+          </p>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          {steps.map(({icon:Icon,title,text})=><article key={title} className="rounded-3xl border border-emerald-100 bg-white p-6 shadow-sm sm:p-7"><div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-800"><Icon className="h-6 w-6"/></div><h3 className="text-lg font-black text-emerald-950">{title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-600">{text}</p></article>)}
+          {steps.map(({ icon: Icon, title, text }) => (
+            <article
+              key={title}
+              className="rounded-3xl border border-emerald-900/10 bg-white p-6 shadow-sm sm:p-7"
+            >
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-[#087A35]">
+                <Icon className="h-6 w-6" />
+              </div>
+              <h3 className="text-lg font-black text-slate-950">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                {text}
+              </p>
+            </article>
+          ))}
         </div>
       </section>
 
-      <section className="border-y border-emerald-100 bg-white">
+      <section className="border-y border-emerald-900/10 bg-white">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3">
-          <div><CircleUserRound className="h-7 w-7 text-emerald-700"/><h3 className="mt-3 font-black text-emerald-950">Solicitação</h3><p className="mt-1 text-sm leading-relaxed text-slate-600">É o pedido inicial de acesso. Seus dados são recebidos para análise.</p></div>
-          <div><BadgeCheck className="h-7 w-7 text-emerald-700"/><h3 className="mt-3 font-black text-emerald-950">Concessão</h3><p className="mt-1 text-sm leading-relaxed text-slate-600">É a autorização emitida, com modalidade, validade e identificador próprio.</p></div>
-          <div><Store className="h-7 w-7 text-emerald-700"/><h3 className="mt-3 font-black text-emerald-950">Ativação</h3><p className="mt-1 text-sm leading-relaxed text-slate-600">É quando o responsável valida o acesso e conclui a criação do estabelecimento.</p></div>
+          <div>
+            <CircleUserRound className="h-7 w-7 text-[#087A35]" />
+            <h3 className="mt-3 font-black text-slate-950">Pré-cadastro</h3>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">
+              Apenas nome do estabelecimento e e-mail para emissão imediata do
+              seu cartão digital.
+            </p>
+          </div>
+          <div>
+            <ShieldCheck className="h-7 w-7 text-[#087A35]" />
+            <h3 className="mt-3 font-black text-slate-950">Código exclusivo</h3>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">
+              Validado no servidor com proteção contra uso indevido, liberando o
+              acesso sem pedir e-mail, nome ou senha novamente.
+            </p>
+          </div>
+          <div>
+            <Store className="h-7 w-7 text-[#087A35]" />
+            <h3 className="mt-3 font-black text-slate-950">Cardápio no ar</h3>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">
+              Importe foto ou PDF do cardápio com IA e comece a usar com sua
+              equipe em minutos.
+            </p>
+          </div>
         </div>
       </section>
 
       <section className="mx-auto max-w-4xl px-4 py-14 text-center sm:px-6 sm:py-20">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-800"><CalendarClock className="h-7 w-7"/></div>
-        <h2 className="mt-5 text-3xl font-black text-emerald-950">Seu cartão acompanha a história do estabelecimento.</h2>
-        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">O identificador permanente representa o estabelecimento dentro do MAYaMenu. A modalidade e a validade podem mudar conforme novas concessões; o código de ativação, por sua vez, é temporário e não substitui essa identidade.</p>
-        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row"><a href="mailto:comercial@mayamenu.com.br?subject=Solicita%C3%A7%C3%A3o%20de%20cart%C3%A3o%20de%20acesso%20MAYaMenu" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 text-sm font-bold text-white hover:bg-emerald-800">Falar sobre meu cartão <ArrowRight className="h-4 w-4"/></a><Link href="/" className="inline-flex min-h-12 items-center justify-center rounded-full border border-slate-200 bg-white px-6 text-sm font-bold text-slate-700 hover:border-emerald-300">Voltar ao início</Link></div>
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-[#087A35]">
+          <CalendarClock className="h-7 w-7" />
+        </div>
+        <h2 className="mt-5 text-3xl font-black text-slate-950">
+          Seu cartão acompanha a história do estabelecimento.
+        </h2>
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+          Ao final dos 30 dias de avaliação Pro gratuita, você decide livremente
+          entre Essencial (R$ 39,90/mês) ou Pro (R$ 119,90/mês) — sem cobrança
+          automática.
+        </p>
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <a
+            href="#solicitar-cartao"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#087A35] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#06652D]"
+          >
+            <span>Receber meu cartão agora</span>
+            <ArrowRight className="h-4 w-4" />
+          </a>
+          <BotaoFalarEspecialista
+            origem="cartao_de_acesso_rodape"
+            rotulo="Ajuda por E-mail com IA"
+          />
+        </div>
       </section>
-      <footer className="border-t border-emerald-100 bg-white px-4 py-7 text-center text-xs text-slate-500">MAYaMenu • Menu Digital Inteligente • MAYaRAnas Sistemas</footer>
+
+      <footer className="border-t border-emerald-900/10 bg-white px-4 py-7 text-center text-xs text-slate-600">
+        MAYaMenu • Menu Digital Inteligente • MAYaRAnas Sistemas
+      </footer>
     </main>
   );
 }

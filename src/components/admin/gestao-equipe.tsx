@@ -323,7 +323,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
 
     const cargoLabel =
       membroSelecionadoCracha.role === "garcom" ? "Garçom (Salão)" : "Cozinha (KDS)";
-    const corFaixa = membroSelecionadoCracha.role === "garcom" ? "#D97706" : "#E11D48";
+    const corFaixa = membroSelecionadoCracha.role === "garcom" ? "#D97706" : "#1456a0";
     const statusPin =
       membroSelecionadoCracha.pinHash || membroSelecionadoCracha.pin
         ? "Configurado (pessoal)"
@@ -380,7 +380,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-border/70">
           <div>
             <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-rose-600" />
+              <Users className="w-5 h-5 text-[#1456a0]" />
               <h2 className="text-base font-black tracking-tight">Cadastro Nominal, PIN &amp; Crachás</h2>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -402,7 +402,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
         )}
 
         {mensagemErro && (
-          <div className="mt-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{mensagemErro}</span>
           </div>
@@ -575,7 +575,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
             <Button
               type="submit"
               disabled={processando}
-              className="h-10 px-6 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-xs transition-all active:scale-95"
+              className="h-10 px-6 bg-[#1456a0] hover:bg-[#0f4582] text-white font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-xs transition-all active:scale-95"
             >
               {processando ? (
                 <>
@@ -638,7 +638,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
 
             {carregando ? (
               <div className="py-12 flex flex-col items-center justify-center space-y-2">
-                <Loader2 className="w-6 h-6 text-rose-500 animate-spin" />
+                <Loader2 className="w-6 h-6 text-[#2874c7] animate-spin" />
                 <p className="text-xs font-bold text-muted-foreground">Carregando colaboradores...</p>
               </div>
             ) : equipeHumana.length === 0 ? (
@@ -678,7 +678,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                       ) : isGarcom ? (
                         <UtensilsCrossed className="w-5 h-5 text-amber-600" />
                       ) : (
-                        <ChefHat className="w-5 h-5 text-rose-600" />
+                        <ChefHat className="w-5 h-5 text-[#1456a0]" />
                       )}
                     </div>
                     <div className="min-w-0">
@@ -688,7 +688,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                           className={`text-xs font-bold uppercase px-2 py-0.5 ${
                             isGarcom
                               ? "bg-amber-50 text-amber-800 border-amber-300"
-                              : "bg-rose-50 text-rose-700 border-rose-200"
+                              : "bg-blue-50 text-[#1456a0] border-blue-200"
                           }`}
                         >
                           {isGarcom ? "Garçom" : "Cozinha"}
@@ -781,7 +781,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
         <DialogContent className="max-w-xs bg-card border-border text-foreground rounded-3xl p-5 shadow-2xl">
           <DialogHeader className="text-center sm:text-center pb-2">
             <DialogTitle className="text-sm font-black text-foreground flex items-center justify-center gap-2">
-              <KeyRound className="w-4 h-4 text-rose-600" />
+              <KeyRound className="w-4 h-4 text-[#1456a0]" />
               <span>Alterar PIN de Acesso</span>
             </DialogTitle>
           </DialogHeader>
@@ -805,7 +805,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                     onClick={() => {
                       setNovoPinValor(gerarPinOperacionalSeguro());
                     }}
-                    className="text-xs text-rose-600 font-bold underline"
+                    className="text-xs text-[#1456a0] font-bold underline"
                   >
                     Gerar 4 Dígitos
                   </button>
@@ -837,7 +837,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                 <Button
                   type="submit"
                   disabled={salvandoPin || !/^\d{4,6}$/.test(novoPinValor.trim())}
-                  className="flex-1 h-10 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl shadow-xs"
+                  className="flex-1 h-10 bg-[#1456a0] hover:bg-[#0f4582] text-white text-xs font-bold rounded-xl shadow-xs"
                 >
                   {salvandoPin ? (
                     <Loader2 className="w-4 h-4 animate-spin mx-auto" />
@@ -873,7 +873,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                 {/* Faixa decorativa superior */}
                 <div
                   className={`w-full h-3 -mt-5 mb-2 ${
-                    membroSelecionadoCracha.role === "garcom" ? "bg-amber-500" : "bg-rose-600"
+                    membroSelecionadoCracha.role === "garcom" ? "bg-amber-500" : "bg-[#1456a0]"
                   }`}
                 />
 
@@ -903,7 +903,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                     className={`text-xs font-black uppercase px-2.5 py-0.5 mt-1 ${
                       membroSelecionadoCracha.role === "garcom"
                         ? "bg-amber-100 text-amber-800 border-amber-300"
-                        : "bg-rose-100 text-rose-800 border-rose-300"
+                        : "bg-blue-100 text-[#123b68] border-blue-300"
                     }`}
                   >
                     {membroSelecionadoCracha.role === "garcom" ? "Garçom (Salão)" : "Cozinha (KDS)"}
@@ -946,7 +946,7 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
                 <Button
                   type="button"
                   onClick={handleImprimirCracha}
-                  className="flex-1 h-11 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-xs"
+                  className="flex-1 h-11 bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-xs"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Imprimir Crachá</span>

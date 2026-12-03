@@ -522,8 +522,15 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
           </form>
         )}
 
-        {/* RODAPÉ COM LINK PARA MANUAL E POLÍTICAS LEGAIS */}
-        <div className="relative mt-6 pt-5 border-t border-neutral-100 flex flex-col gap-2 text-xs text-neutral-500">
+        {/* RODAPÉ COM ACESSO POR CÓDIGO, MANUAL E POLÍTICAS LEGAIS */}
+        <div className="relative mt-6 pt-5 border-t border-neutral-100 flex flex-col gap-2.5 text-xs text-neutral-500">
+          <Link
+            href="/acesso"
+            className="w-full min-h-11 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 text-[#1456a0] font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+          >
+            <span>Recebeu um cartão? Entrar apenas com o código exclusivo</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
           <p className="text-xs text-muted-foreground text-center pb-1">
             Ou aponte a câmera para o <strong>QR Administrativo opcional</strong> (quando ativado pelo proprietário em Equipe &amp; Chef).
           </p>

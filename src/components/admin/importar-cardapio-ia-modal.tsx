@@ -260,7 +260,7 @@ export function ImportarCardapioIAModal({
         <DialogHeader className="px-5 py-4 border-b border-border shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <DialogTitle className="text-base sm:text-lg font-black flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-rose-600 shrink-0" />
+              <Sparkles className="w-5 h-5 text-[#1456a0] shrink-0" />
               <span>Importar Cardápio com IA</span>
             </DialogTitle>
             {cotaRestante !== null && (
@@ -295,13 +295,13 @@ export function ImportarCardapioIAModal({
             <label
               className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
                 processando
-                  ? "border-rose-300 bg-rose-50/40 cursor-wait"
-                  : "border-border hover:border-rose-400 hover:bg-muted/30 cursor-pointer"
+                  ? "border-blue-300 bg-blue-50/50 cursor-wait"
+                  : "border-border hover:border-blue-400 hover:bg-muted/30 cursor-pointer"
               }`}
             >
               {processando ? (
                 <>
-                  <Loader2 className="w-10 h-10 text-rose-600 animate-spin" />
+                  <Loader2 className="w-10 h-10 text-[#1456a0] animate-spin" />
                   <div className="space-y-1">
                     <p className="text-sm font-black text-foreground">
                       {statusTexto}
@@ -313,7 +313,7 @@ export function ImportarCardapioIAModal({
                 </>
               ) : (
                 <>
-                  <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-[#1456a0] flex items-center justify-center">
                     <Upload className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
@@ -370,7 +370,7 @@ export function ImportarCardapioIAModal({
                 return (
                   <div key={categoria} className="space-y-2.5">
                     <div className="flex items-center gap-2">
-                      <FileText className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                      <FileText className="w-3.5 h-3.5 text-[#1456a0] shrink-0" />
                       <h3 className="text-xs font-black uppercase tracking-wider text-foreground">
                         {categoria} ({itensDaCat.length})
                       </h3>
@@ -400,7 +400,7 @@ export function ImportarCardapioIAModal({
                                       selected: e.target.checked,
                                     })
                                   }
-                                  className="h-4 w-4 accent-rose-600 rounded"
+                                  className="h-4 w-4 accent-[#1456a0] rounded"
                                 />
                                 <span>Incluir</span>
                               </label>
@@ -538,7 +538,7 @@ export function ImportarCardapioIAModal({
                 type="button"
                 onClick={handlePublicar}
                 disabled={publicando || itensSelecionados.length === 0}
-                className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs h-10 px-5 rounded-xl flex items-center gap-1.5"
+                className="bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs h-10 px-5 rounded-xl flex items-center gap-1.5"
               >
                 {publicando ? (
                   <>

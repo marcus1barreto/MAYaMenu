@@ -122,7 +122,7 @@ export default function ManualPage() {
   });
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900 font-sans selection:bg-rose-500 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 text-neutral-900 font-sans selection:bg-[#087A35] selection:text-white">
       {/* NAVBAR */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-neutral-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
@@ -150,7 +150,7 @@ export default function ManualPage() {
             <a href="#impressao-pix" className="hover:text-primary transition-colors flex items-center gap-1.5">
               <Printer className="w-3.5 h-3.5 text-primary" />
               <span>Impressão e Pix</span>
-              <span className="px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-200">
+              <span className="px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-emerald-100 text-[#064e24] border border-emerald-200">
                 Novo
               </span>
             </a>
@@ -204,7 +204,7 @@ export default function ManualPage() {
       {/* HERO SECTION */}
       <section className="py-14 sm:py-20 px-4 sm:px-6 bg-gradient-to-b from-white via-neutral-50 to-neutral-100 border-b border-neutral-200">
         <div className="max-w-4xl mx-auto text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-xs font-black uppercase tracking-wider">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-[#087A35] text-xs font-black uppercase tracking-wider">
             <BookOpen className="w-3.5 h-3.5" />
             Manual Oficial do Operador
           </div>
@@ -220,7 +220,7 @@ export default function ManualPage() {
               href="#guia-rapido"
               className={cn(
                 buttonVariants({ variant: "default" }),
-                "min-h-11 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20"
+                "min-h-11 px-5 rounded-xl bg-[#087A35] hover:bg-[#06652D] text-white font-bold text-xs shadow-md shadow-emerald-900/20"
               )}
             >
               Começar pelo Guia Rápido de 3 Minutos
@@ -241,7 +241,7 @@ export default function ManualPage() {
       {/* SEÇÃO 1: GUIA RÁPIDO DE 3 MINUTOS */}
       <section id="guia-rapido" className="py-16 px-4 sm:px-6 max-w-5xl mx-auto">
         <div className="text-center space-y-2 mb-12">
-          <span className="text-xs font-black uppercase tracking-widest text-rose-600">
+          <span className="text-xs font-black uppercase tracking-widest text-[#087A35]">
             Passo a Passo Instantâneo
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight">
@@ -256,7 +256,7 @@ export default function ManualPage() {
           {/* PASSO 1 */}
           <div className="bg-white p-6 rounded-3xl border border-neutral-200/90 shadow-sm relative flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center font-black text-rose-600 text-lg mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center font-black text-[#087A35] text-lg mb-4">
                 1
               </div>
               <h3 className="text-base font-black text-neutral-900 mb-2">Cadastre Categorias e Pratos</h3>
@@ -264,7 +264,7 @@ export default function ManualPage() {
                 No Painel Admin, acesse a aba <strong>Cardápio</strong>. Cadastre suas categorias (Bebidas, Pratos Principais, Sobremesas) e adicione pratos com foto, valor e opcionais como ponto da carne ou adicionais.
               </p>
             </div>
-            <div className="pt-4 border-t border-neutral-100 text-[11px] font-bold text-rose-600 flex items-center gap-1">
+            <div className="pt-4 border-t border-neutral-100 text-[11px] font-bold text-[#087A35] flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5" />
               Dica: Adicione fotos reais para elevar as vendas.
             </div>
@@ -273,7 +273,7 @@ export default function ManualPage() {
           {/* PASSO 2 */}
           <div className="bg-white p-6 rounded-3xl border border-neutral-200/90 shadow-sm relative flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center font-black text-rose-600 text-lg mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center font-black text-[#087A35] text-lg mb-4">
                 2
               </div>
               <h3 className="text-base font-black text-neutral-900 mb-2">Imprima os QR Codes das Mesas</h3>
@@ -282,7 +282,7 @@ export default function ManualPage() {
               </p>
             </div>
             <div className="pt-4 border-t border-neutral-100 text-[11px] font-bold text-neutral-700 flex items-center gap-1">
-              <QrCode className="w-3.5 h-3.5 text-rose-600" />
+              <QrCode className="w-3.5 h-3.5 text-[#087A35]" />
               Cada mesa possui QR individual pré-configurado.
             </div>
           </div>
@@ -290,7 +290,7 @@ export default function ManualPage() {
           {/* PASSO 3 */}
           <div className="bg-white p-6 rounded-3xl border border-neutral-200/90 shadow-sm relative flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center font-black text-rose-600 text-lg mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center font-black text-[#087A35] text-lg mb-4">
                 3
               </div>
               <h3 className="text-base font-black text-neutral-900 mb-2">Abra a Cozinha (KDS) e Atenda</h3>
@@ -310,7 +310,7 @@ export default function ManualPage() {
       <section id="modos-salao" className="py-16 px-4 sm:px-6 bg-white border-y border-neutral-200">
         <div className="max-w-5xl mx-auto space-y-12">
           <div className="text-center space-y-2">
-            <span className="text-xs font-black uppercase tracking-widest text-rose-600">
+            <span className="text-xs font-black uppercase tracking-widest text-[#087A35]">
               Flexibilidade Operacional
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight">
@@ -323,7 +323,7 @@ export default function ManualPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="p-6 rounded-3xl bg-neutral-50 border border-neutral-200/80 space-y-3">
-              <div className="inline-flex p-2.5 rounded-xl bg-rose-100 text-rose-700 font-bold text-xs">
+              <div className="inline-flex p-2.5 rounded-xl bg-emerald-100 text-[#06652D] font-bold text-xs">
                 🍽️ Modo Híbrido (Recomendado)
               </div>
               <h3 className="text-base font-black text-neutral-900">Garçom + QR Code na Mesa</h3>
@@ -359,12 +359,12 @@ export default function ManualPage() {
       <section id="impressao-pix" className="py-16 px-4 sm:px-6 bg-neutral-50 border-b border-neutral-200 text-neutral-900">
         <div className="max-w-5xl mx-auto space-y-12">
           <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-black uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#06652D] text-xs font-black uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5 text-[#087A35]" />
               Impressão Direta no Navegador • NOVIDADE
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight flex items-center justify-center gap-2">
-              <Printer className="w-7 h-7 text-rose-600" />
+              <Printer className="w-7 h-7 text-[#087A35]" />
               Impressão Térmica USB & QR Code Pix no Cupom
             </h2>
             <p className="text-xs sm:text-sm text-neutral-600 max-w-2xl mx-auto">
@@ -374,19 +374,19 @@ export default function ManualPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="p-6 rounded-3xl bg-white border border-neutral-200/90 shadow-sm space-y-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 text-[#087A35] flex items-center justify-center">
                 <Cpu className="w-5 h-5" />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-base font-black text-neutral-900">Conexão USB Direta</h3>
-                <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+                <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-emerald-100 text-[#06652D] border border-emerald-200">
                   NOVO
                 </span>
               </div>
               <p className="text-xs text-neutral-600 leading-relaxed">
                 Comunicação direta com impressoras térmicas USB de 58mm e 80mm. O operador autoriza a porta USB uma única vez e o sistema memoriza o dispositivo para disparos com 1 clique.
               </p>
-              <div className="pt-2 text-xs font-bold text-rose-600">
+              <div className="pt-2 text-xs font-bold text-[#087A35]">
                 Suporte: Epson, Elgin, Daruma, Bematech, pos58/80.
               </div>
             </div>
@@ -483,7 +483,7 @@ export default function ManualPage() {
       {/* SEÇÃO 3: FAQ OPERACIONAL */}
       <section id="faq" className="py-16 px-4 sm:px-6 max-w-4xl mx-auto">
         <div className="text-center space-y-2 mb-10">
-          <span className="text-xs font-black uppercase tracking-widest text-rose-600">
+          <span className="text-xs font-black uppercase tracking-widest text-[#087A35]">
             Tire Suas Dúvidas
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 tracking-tight">
@@ -550,10 +550,10 @@ export default function ManualPage() {
                     type="button"
                     aria-expanded={aberta}
                     onClick={() => setFaqAbertaId(aberta ? null : faq.id)}
-                    className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 font-bold text-xs sm:text-sm text-neutral-900 hover:text-rose-600"
+                    className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 font-bold text-xs sm:text-sm text-neutral-900 hover:text-[#087A35]"
                   >
                     <span className="flex items-center gap-2.5">
-                      <HelpCircle className="w-4 h-4 text-rose-500 flex-shrink-0" />
+                      <HelpCircle className="w-4 h-4 text-[#087A35] flex-shrink-0" />
                       {faq.pergunta}
                     </span>
                     {aberta ? (
@@ -610,7 +610,7 @@ export default function ManualPage() {
             {/* PRIVACIDADE E LGPD */}
             <div className="p-6 rounded-3xl bg-neutral-50 border border-neutral-200/90 space-y-3">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-rose-100 text-rose-800 rounded-xl">
+                <div className="p-2.5 bg-emerald-100 text-[#064e24] rounded-xl">
                   <Lock className="w-5 h-5" />
                 </div>
                 <div>
@@ -662,7 +662,7 @@ export default function ManualPage() {
       <footer className="py-10 px-4 sm:px-6 bg-white text-neutral-600 text-xs border-t border-neutral-200">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-rose-600 flex items-center justify-center font-black text-white text-xs">
+            <div className="w-6 h-6 rounded-lg bg-[#087A35] flex items-center justify-center font-black text-white text-xs">
               M
             </div>
             <span className="font-bold text-neutral-900">MAYaMenu por MAYaRAnas Sistemas</span>
@@ -672,17 +672,17 @@ export default function ManualPage() {
           <div className="flex flex-wrap items-center justify-center gap-6 font-semibold">
             <a
               href="mailto:suporte@mayamenu.com.br"
-              className="hover:text-rose-600 transition-colors underline underline-offset-2"
+              className="hover:text-[#087A35] transition-colors underline underline-offset-2"
             >
               suporte@mayamenu.com.br
             </a>
-            <Link href="/" className="hover:text-rose-600 transition-colors">
+            <Link href="/" className="hover:text-[#087A35] transition-colors">
               Página Inicial
             </Link>
-            <Link href="/admin" className="hover:text-rose-600 transition-colors">
+            <Link href="/admin" className="hover:text-[#087A35] transition-colors">
               Painel Administrativo
             </Link>
-            <a href="#guia-rapido" className="hover:text-rose-600 transition-colors">
+            <a href="#guia-rapido" className="hover:text-[#087A35] transition-colors">
               Voltar ao Topo
             </a>
           </div>

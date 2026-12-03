@@ -155,7 +155,7 @@ export const FAMILIAS_TEMAS: FamiliaTemaDef[] = [
         descricao: "Contraste absoluto, base sólida de ouro do e-commerce com botão vermelho chama-fome.",
         classe: "", // Padrão no :root
         corAmostra: "#FFFFFF",
-        corPrimaria: "#E11D48",
+        corPrimaria: "#087A35",
         corTexto: "#09090B",
         tagline: "WCAG 2.1 AAA",
       },

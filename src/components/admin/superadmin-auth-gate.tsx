@@ -164,10 +164,10 @@ export function SuperAdminAcessoBloqueado({
 
   if (!usuarioAuth || usuarioAuth.isAnonymous) {
     return (
-      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-3.5 sm:p-4 selection:bg-rose-600 selection:text-white">
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-3.5 sm:p-4 selection:bg-[#1456a0] selection:text-white">
         <div className="max-w-md w-full p-5 sm:p-8 bg-white border border-neutral-200/80 rounded-3xl shadow-xl text-neutral-900 space-y-5 sm:space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 mx-auto rounded-2xl bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center shadow-xs">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 mx-auto rounded-2xl bg-blue-50 border border-blue-100 text-[#1456a0] flex items-center justify-center shadow-xs">
               <ShieldCheck className="w-7 h-7 sm:w-8 sm:h-8" />
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight">
@@ -217,7 +217,7 @@ export function SuperAdminAcessoBloqueado({
             <Button
               type="submit"
               disabled={autenticando}
-              className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold h-11 rounded-xl text-sm uppercase tracking-wider shadow-md shadow-rose-600/20"
+              className="w-full bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold h-11 rounded-xl text-sm uppercase tracking-wider shadow-md shadow-blue-900/20"
             >
               {autenticando ? "Autenticando..." : "Entrar como Operador"}
             </Button>
@@ -250,9 +250,9 @@ export function SuperAdminAcessoBloqueado({
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-3.5 sm:p-4 selection:bg-rose-600 selection:text-white">
-      <div className="max-w-md w-full p-5 sm:p-8 bg-white border border-rose-200/80 rounded-3xl shadow-xl shadow-rose-900/5 text-center space-y-5 sm:space-y-6 animate-in fade-in zoom-in-95 duration-200">
-        <div className="w-14 h-14 sm:w-16 sm:h-16 mx-auto rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shadow-sm">
+    <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-3.5 sm:p-4 selection:bg-[#1456a0] selection:text-white">
+      <div className="max-w-md w-full p-5 sm:p-8 bg-white border border-blue-200/80 rounded-3xl shadow-xl shadow-blue-900/5 text-center space-y-5 sm:space-y-6 animate-in fade-in zoom-in-95 duration-200">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 mx-auto rounded-2xl bg-blue-50 border border-blue-200 text-[#1456a0] flex items-center justify-center shadow-sm">
           <Lock className="w-7 h-7 sm:w-8 sm:h-8" />
         </div>
 
@@ -283,7 +283,7 @@ export function SuperAdminAcessoBloqueado({
           <Button
             type="button"
             onClick={handleLogoutOperador}
-            className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold h-11 rounded-2xl text-sm shadow-md transition-colors"
+            className="w-full bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold h-11 rounded-2xl text-sm shadow-md transition-colors"
           >
             <LogOut className="w-4 h-4 mr-2 shrink-0" />
             Sair e Entrar com Conta de Operador

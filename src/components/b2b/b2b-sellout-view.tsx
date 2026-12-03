@@ -30,7 +30,7 @@ export function B2BSelloutView({ metricas, itensMaster }: B2BSelloutViewProps) {
       <div>
         <h3 className="text-lg font-black text-neutral-950 tracking-tight flex items-center gap-2">
           <span>Telemetria de Sell-Out no Ponto de Venda (PDV)</span>
-          <span className="text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold border border-rose-200">
+          <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#06652D] font-bold border border-emerald-200">
             Tempo Real
           </span>
         </h3>
@@ -50,7 +50,7 @@ export function B2BSelloutView({ metricas, itensMaster }: B2BSelloutViewProps) {
               {totalUnidades.toLocaleString("pt-BR")} <span className="text-sm font-normal text-muted-foreground">unidades</span>
             </span>
           </div>
-          <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-primary">
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-primary">
             <ShoppingBag className="w-6 h-6" />
           </div>
         </div>

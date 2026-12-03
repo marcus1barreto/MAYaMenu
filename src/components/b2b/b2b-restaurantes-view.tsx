@@ -57,7 +57,7 @@ export function B2BRestaurantesView({ lotes }: B2BRestaurantesViewProps) {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center font-bold text-xs shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-[#06652D] flex items-center justify-center font-bold text-xs shrink-0">
                       {rest.nomeRestaurante.slice(0, 2).toUpperCase()}
                     </div>
                     <div className="min-w-0">
@@ -94,7 +94,7 @@ export function B2BRestaurantesView({ lotes }: B2BRestaurantesViewProps) {
                   </div>
                   <div className="col-span-2">
                     <span className="text-muted-foreground block font-medium mb-0.5">Voucher</span>
-                    <span className="inline-block font-mono text-xs text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md font-bold break-all">
+                    <span className="inline-block font-mono text-xs text-[#064e24] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md font-bold break-all">
                       {rest.codigoVoucherUtilizado}
                     </span>
                   </div>
@@ -105,7 +105,7 @@ export function B2BRestaurantesView({ lotes }: B2BRestaurantesViewProps) {
                     href={`/r/${rest.slugRestaurante}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="min-h-11 w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100 text-xs font-bold transition-colors"
+                    className="min-h-11 w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-[#064e24] hover:bg-emerald-100 text-xs font-bold transition-colors"
                   >
                     <span>Ver Cardápio Digital</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -133,7 +133,7 @@ export function B2BRestaurantesView({ lotes }: B2BRestaurantesViewProps) {
                   {todosVinculados.map((rest, idx) => (
                     <tr key={idx} className="hover:bg-neutral-50/70 transition-colors">
                       <td className="py-4 px-6 font-bold text-neutral-950 flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center font-bold text-xs shrink-0">
+                        <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 text-[#06652D] flex items-center justify-center font-bold text-xs shrink-0">
                           {rest.nomeRestaurante.slice(0, 2).toUpperCase()}
                         </div>
                         <div>
@@ -144,8 +144,8 @@ export function B2BRestaurantesView({ lotes }: B2BRestaurantesViewProps) {
 
                       <td className="py-4 px-6 text-neutral-700 font-medium">{rest.nomeLote}</td>
 
-                      <td className="py-4 px-6 font-mono text-rose-800 font-bold">
-                        <span className="bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md break-all">
+                      <td className="py-4 px-6 font-mono text-[#064e24] font-bold">
+                        <span className="bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md break-all">
                           {rest.codigoVoucherUtilizado}
                         </span>
                       </td>

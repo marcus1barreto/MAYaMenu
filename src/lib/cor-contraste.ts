@@ -1,7 +1,7 @@
 // src/lib/cor-contraste.ts
 // Utilitário WCAG 2.1 para garantir contraste mínimo >= 4.5:1 em CTAs que usam corPrimaria do lojista.
 
-export const COR_PRIMARIA_PADRAO = "#E11D48";
+export const COR_PRIMARIA_PADRAO = "#087A35";
 
 interface Rgb {
   r: number;
@@ -28,7 +28,7 @@ export function parseHexParaRgb(hex?: string | null): Rgb {
       b: parseInt(bruto.slice(4, 6), 16),
     };
   }
-  return { r: 225, g: 29, b: 72 }; // #E11D48
+  return { r: 8, g: 122, b: 53 }; // #087A35
 }
 
 function rgbParaHex({ r, g, b }: Rgb): string {

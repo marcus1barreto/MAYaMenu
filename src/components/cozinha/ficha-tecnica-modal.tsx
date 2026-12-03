@@ -85,7 +85,7 @@ export function FichaTecnicaConsultaModal({
             </Badge>
             {ficha?.estacao && (
               <Badge variant="outline" className="text-xs font-semibold">
-                <Flame className="w-3.5 h-3.5 mr-1 text-rose-600" />
+                <Flame className="w-3.5 h-3.5 mr-1 text-[#1456a0]" />
                 {ficha.estacao}
               </Badge>
             )}

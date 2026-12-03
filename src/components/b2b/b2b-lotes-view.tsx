@@ -49,7 +49,7 @@ export function B2BLotesView({ lotes }: B2BLotesViewProps) {
               {totalGeral}
             </span>
           </div>
-          <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-primary">
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-primary">
             <Layers className="w-6 h-6" />
           </div>
         </div>
@@ -88,7 +88,7 @@ export function B2BLotesView({ lotes }: B2BLotesViewProps) {
         <div>
           <h3 className="text-lg font-black text-neutral-950 tracking-tight flex items-center gap-2">
             <span>Lotes de Licenças & Campanhas</span>
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold border border-rose-200">
+            <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#06652D] font-bold border border-emerald-200">
               {lotes.length} campanhas
             </span>
           </h3>
@@ -139,7 +139,7 @@ export function B2BLotesView({ lotes }: B2BLotesViewProps) {
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <div className="min-w-0">
-                      <span className="text-xs font-mono uppercase tracking-wider text-rose-800 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md inline-block font-bold break-all">
+                      <span className="text-xs font-mono uppercase tracking-wider text-[#064e24] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md inline-block font-bold break-all">
                         VOUCHER: {lote.codigoCampanha}
                       </span>
                       <h4 className="text-base font-bold text-neutral-950 mt-1.5 leading-snug">{lote.nome}</h4>

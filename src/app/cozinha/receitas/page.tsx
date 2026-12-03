@@ -85,12 +85,14 @@ function ReceitasChefPageContent() {
 
 export default function CozinhaReceitasPage() {
   return (
-    <AuthProvider>
-      <Suspense fallback={null}>
-        <QrAcessoSetorGate setor="cozinha">
-          <ReceitasChefPageContent />
-        </QrAcessoSetorGate>
-      </Suspense>
-    </AuthProvider>
+    <div className="mayamenu-interno">
+      <AuthProvider>
+        <Suspense fallback={null}>
+          <QrAcessoSetorGate setor="cozinha">
+            <ReceitasChefPageContent />
+          </QrAcessoSetorGate>
+        </Suspense>
+      </AuthProvider>
+    </div>
   );
 }

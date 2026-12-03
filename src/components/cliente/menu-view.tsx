@@ -390,7 +390,7 @@ export function MenuView({
     return () => clearInterval(timer);
   }, [cooldownAtivo]);
 
-  const corPrimaria = restaurante.configuracoes?.corPrimaria || "#E11D48";
+  const corPrimaria = restaurante.configuracoes?.corPrimaria || "#087A35";
   const temaPrimario = useMemo(
     () => resolverContrasteCorPrimaria(corPrimaria),
     [corPrimaria]

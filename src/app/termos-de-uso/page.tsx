@@ -22,7 +22,7 @@ export default function TermosDeUsoPage() {
   const dataAtualizacao = "11 de Novembro de 2026";
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-800 antialiased selection:bg-rose-600 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 text-neutral-800 antialiased selection:bg-[#087A35] selection:text-white">
       {/* BARRA SUPERIOR DE NAVEGAÇÃO */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-neutral-200">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -48,7 +48,7 @@ export default function TermosDeUsoPage() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 mb-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-[#06652D] mb-3">
                 <FileText className="w-3.5 h-3.5" />
                 <span>Termos e Condições Gerais de Uso (SaaS B2B)</span>
               </div>
@@ -62,7 +62,7 @@ export default function TermosDeUsoPage() {
 
             {/* BOX INSTITUCIONAL DA OPERADORA */}
             <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs space-y-1.5 shrink-0 sm:max-w-xs shadow-2xs">
-              <div className="font-bold flex items-center gap-1.5 mb-1 text-xs uppercase tracking-wider text-rose-600">
+              <div className="font-bold flex items-center gap-1.5 mb-1 text-xs uppercase tracking-wider text-[#087A35]">
                 <Building className="w-3.5 h-3.5" /> Operadora do Serviço
               </div>
               <p className="font-semibold text-neutral-950">
@@ -86,14 +86,14 @@ export default function TermosDeUsoPage() {
             Sumário do Contrato (ir para cláusula)
           </summary>
           <nav className="mt-3 pt-3 border-t border-neutral-100 flex flex-col space-y-2 text-xs font-medium text-neutral-700">
-            <a href="#art1" className="hover:text-rose-600 py-0.5">1. Identificação e Objeto</a>
-            <a href="#art2" className="hover:text-rose-600 py-0.5">2. Elegibilidade e Cadastro B2B</a>
-            <a href="#art3" className="hover:text-rose-600 py-0.5">3. Modalidades: Plano Gratuito e Plano Pro</a>
-            <a href="#art4" className="hover:text-rose-600 py-0.5">4. Isenção Operacional do Salão</a>
-            <a href="#art5" className="hover:text-rose-600 py-0.5">5. Propriedade Intelectual</a>
-            <a href="#art6" className="hover:text-rose-600 py-0.5">6. Nível de Serviço e Garantias</a>
-            <a href="#art7" className="hover:text-rose-600 py-0.5">7. Cancelamento e Descumprimento</a>
-            <a href="#art8" className="hover:text-rose-600 py-0.5">8. Foro de Eleição e Legislação</a>
+            <a href="#art1" className="hover:text-[#087A35] py-0.5">1. Identificação e Objeto</a>
+            <a href="#art2" className="hover:text-[#087A35] py-0.5">2. Elegibilidade e Cadastro B2B</a>
+            <a href="#art3" className="hover:text-[#087A35] py-0.5">3. Modalidades: Plano Gratuito e Plano Pro</a>
+            <a href="#art4" className="hover:text-[#087A35] py-0.5">4. Isenção Operacional do Salão</a>
+            <a href="#art5" className="hover:text-[#087A35] py-0.5">5. Propriedade Intelectual</a>
+            <a href="#art6" className="hover:text-[#087A35] py-0.5">6. Nível de Serviço e Garantias</a>
+            <a href="#art7" className="hover:text-[#087A35] py-0.5">7. Cancelamento e Descumprimento</a>
+            <a href="#art8" className="hover:text-[#087A35] py-0.5">8. Foro de Eleição e Legislação</a>
           </nav>
         </details>
 
@@ -105,28 +105,28 @@ export default function TermosDeUsoPage() {
                 Sumário do Contrato
               </h3>
               <nav className="flex flex-col space-y-1.5 text-xs font-medium text-neutral-600">
-                <a href="#art1" className="hover:text-rose-600 py-1 transition-colors">
+                <a href="#art1" className="hover:text-[#087A35] py-1 transition-colors">
                   1. Identificação e Objeto
                 </a>
-                <a href="#art2" className="hover:text-rose-600 py-1 transition-colors">
+                <a href="#art2" className="hover:text-[#087A35] py-1 transition-colors">
                   2. Elegibilidade e Cadastro B2B
                 </a>
-                <a href="#art3" className="hover:text-rose-600 py-1 transition-colors">
+                <a href="#art3" className="hover:text-[#087A35] py-1 transition-colors">
                   3. Modalidades: Plano Gratuito e Pro
                 </a>
-                <a href="#art4" className="hover:text-rose-600 py-1 transition-colors">
+                <a href="#art4" className="hover:text-[#087A35] py-1 transition-colors">
                   4. Isenção Operacional do Salão
                 </a>
-                <a href="#art5" className="hover:text-rose-600 py-1 transition-colors">
+                <a href="#art5" className="hover:text-[#087A35] py-1 transition-colors">
                   5. Propriedade Intelectual
                 </a>
-                <a href="#art6" className="hover:text-rose-600 py-1 transition-colors">
+                <a href="#art6" className="hover:text-[#087A35] py-1 transition-colors">
                   6. Nível de Serviço e Garantias
                 </a>
-                <a href="#art7" className="hover:text-rose-600 py-1 transition-colors">
+                <a href="#art7" className="hover:text-[#087A35] py-1 transition-colors">
                   7. Cancelamento e Descumprimento
                 </a>
-                <a href="#art8" className="hover:text-rose-600 py-1 transition-colors">
+                <a href="#art8" className="hover:text-[#087A35] py-1 transition-colors">
                   8. Foro de Eleição e Legislação
                 </a>
               </nav>
@@ -134,7 +134,7 @@ export default function TermosDeUsoPage() {
               <div className="pt-3 border-t border-neutral-200">
                 <Link
                   href="/politica-de-privacidade"
-                  className="text-xs font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1.5"
+                  className="text-xs font-bold text-[#087A35] hover:text-[#06652D] flex items-center gap-1.5"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   <span>Ver Política de Privacidade (LGPD)</span>
@@ -148,7 +148,7 @@ export default function TermosDeUsoPage() {
             {/* 1. IDENTIFICAÇÃO E OBJETO */}
             <section id="art1" className="scroll-mt-24 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
               <h2 className="text-lg font-black text-slate-950 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-[#06652D] text-xs font-bold flex items-center justify-center shrink-0">
                   1
                 </span>
                 Identificação da Operadora e Objeto do SaaS
@@ -167,7 +167,7 @@ export default function TermosDeUsoPage() {
             {/* 2. ELEGIBILIDADE E CADASTRO */}
             <section id="art2" className="scroll-mt-24 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
               <h2 className="text-lg font-black text-slate-950 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-[#06652D] text-xs font-bold flex items-center justify-center shrink-0">
                   2
                 </span>
                 Elegibilidade, Cadastro e Responsabilidade de Acesso (B2B)
@@ -186,7 +186,7 @@ export default function TermosDeUsoPage() {
             {/* 3. REGRAS DO PLANO FREE E PRO */}
             <section id="art3" className="scroll-mt-24 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-4">
               <h2 className="text-lg font-black text-slate-950 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-[#06652D] text-xs font-bold flex items-center justify-center shrink-0">
                   3
                 </span>
                 Modelo de Negócio Freemium: Regras do Plano Free e Plano Pro
@@ -201,9 +201,9 @@ export default function TermosDeUsoPage() {
                 </p>
               </div>
 
-              <div className="p-4 rounded-2xl bg-rose-50/50 border border-rose-200 space-y-2">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5 text-xs uppercase tracking-wider text-rose-700">
-                  <Sparkles className="w-4 h-4 text-rose-600" /> 3.2. Do Plano Pro (Contratação Pré-paga por Período)
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                <div className="font-bold text-slate-900 flex items-center gap-1.5 text-xs uppercase tracking-wider text-[#06652D]">
+                  <Sparkles className="w-4 h-4 text-[#087A35]" /> 3.2. Do Plano Pro (Contratação Pré-paga por Período)
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   A adesão ao Plano Pro é opcional e confere capacidade ampliada de mesas simultâneas (até 20 mesas, com possibilidade de mesas extras a R$ 8,00/mês por mesa), cardápio sem limite de itens, painel KDS de cozinha, módulo do garçom e relatórios de vendas. A contratação é pré-paga por período de 1 ou 6 meses e processada pelo Mercado Pago (Pix ou cartão). Não há cobrança recorrente automática: ao fim da vigência, o titular decide se deseja contratar um novo período. A não renovação não gera multa de fidelidade.
@@ -249,7 +249,7 @@ export default function TermosDeUsoPage() {
             {/* 5. PROPRIEDADE INTELECTUAL */}
             <section id="art5" className="scroll-mt-24 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
               <h2 className="text-lg font-black text-slate-950 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-[#06652D] text-xs font-bold flex items-center justify-center shrink-0">
                   5
                 </span>
                 Propriedade Intelectual e Proteção Autoral
@@ -265,7 +265,7 @@ export default function TermosDeUsoPage() {
             {/* 6. DISPONIBILIDADE */}
             <section id="art6" className="scroll-mt-24 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
               <h2 className="text-lg font-black text-slate-950 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-[#06652D] text-xs font-bold flex items-center justify-center shrink-0">
                   6
                 </span>
                 Disponibilidade do Serviço em Nuvem e Limitação de Danos
@@ -286,7 +286,7 @@ export default function TermosDeUsoPage() {
             {/* 7. CANCELAMENTO */}
             <section id="art7" className="scroll-mt-24 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
               <h2 className="text-lg font-black text-slate-950 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-[#06652D] text-xs font-bold flex items-center justify-center shrink-0">
                   7
                 </span>
                 Cancelamento, Rescisão e Descontinuidade
@@ -302,7 +302,7 @@ export default function TermosDeUsoPage() {
             {/* 8. FORO */}
             <section id="art8" className="scroll-mt-24 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-2xs space-y-3">
               <h2 className="text-lg font-black text-slate-950 flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-[#06652D] text-xs font-bold flex items-center justify-center shrink-0">
                   8
                 </span>
                 Legislação Aplicável e Foro de Eleição
@@ -316,7 +316,7 @@ export default function TermosDeUsoPage() {
             </section>
 
             {/* CANAL DE DÚVIDAS */}
-            <div className="p-6 rounded-3xl bg-rose-50/40 border border-rose-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="p-6 rounded-3xl bg-emerald-50/60 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
                 <h4 className="font-bold text-slate-950 text-sm">Ficou com alguma dúvida jurídica?</h4>
                 <p className="text-xs text-slate-600 mt-0.5">
@@ -325,7 +325,7 @@ export default function TermosDeUsoPage() {
               </div>
               <a
                 href="mailto:suporte@mayamenu.com.br"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-xs transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#087A35] hover:bg-[#06652D] text-white font-bold text-xs shadow-xs transition-colors"
               >
                 <Mail className="w-3.5 h-3.5" />
                 <span>suporte@mayamenu.com.br</span>
@@ -340,10 +340,10 @@ export default function TermosDeUsoPage() {
         <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p>© 2026 MAYARANAS SISTEMAS INOVA SIMPLES (I.S.) - CNPJ 70.099.118/0001-02</p>
           <div className="flex items-center gap-4">
-            <Link href="/politica-de-privacidade" className="hover:text-rose-600 underline underline-offset-2">
+            <Link href="/politica-de-privacidade" className="hover:text-[#087A35] underline underline-offset-2">
               Política de Privacidade (LGPD)
             </Link>
-            <Link href="/" className="hover:text-rose-600">
+            <Link href="/" className="hover:text-[#087A35]">
               Página Inicial
             </Link>
           </div>

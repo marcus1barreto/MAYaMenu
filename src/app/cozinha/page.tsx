@@ -72,7 +72,7 @@ function CozinhaPageContent() {
         <div className="w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm text-center space-y-3">
           <h1 className="text-lg font-black text-neutral-900">KDS indisponível neste plano</h1>
           <p className="text-sm text-neutral-600">O Essencial inclui somente o cardápio digital. Contrate o Pro para reativar a cozinha e a operação do restaurante.</p>
-          <Link href="/admin/gerencial" className="inline-flex items-center justify-center rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white">Voltar ao cardápio</Link>
+          <Link href="/admin/gerencial" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary hover:bg-primary/90 px-4 py-2 text-xs font-bold text-primary-foreground">Voltar ao cardápio</Link>
         </div>
       </div>
     );
@@ -115,10 +115,12 @@ function CozinhaPageContent() {
 
 export default function CozinhaPage() {
   return (
-    <AuthProvider>
-      <QrAcessoSetorGate setor="cozinha">
-        <CozinhaPageContent />
-      </QrAcessoSetorGate>
-    </AuthProvider>
+    <div className="mayamenu-interno">
+      <AuthProvider>
+        <QrAcessoSetorGate setor="cozinha">
+          <CozinhaPageContent />
+        </QrAcessoSetorGate>
+      </AuthProvider>
+    </div>
   );
 }

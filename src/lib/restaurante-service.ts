@@ -81,7 +81,7 @@ function mapearRestaurantePublico(
       typeof data.cardapioAtualizadoEm === "string" ? data.cardapioAtualizadoEm : null,
     licenca: data.licenca as Restaurante["licenca"],
     configuracoes: {
-      corPrimaria: cfg.corPrimaria || "#E11D48",
+      corPrimaria: cfg.corPrimaria || "#087A35",
       tema: cfg.tema || "light",
       logoUrl: cfg.logoUrl,
       capaUrl: cfg.capaUrl || "",

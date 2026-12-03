@@ -309,7 +309,7 @@ function EspecialistaAssistenteConteudo({
     <>
       <DialogHeader className="pr-10">
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm shrink-0">
             {etapa === "ajuda" ? (
               <Bot className="w-5 h-5" />
             ) : etapa === "ticket" ? (
@@ -345,7 +345,7 @@ function EspecialistaAssistenteConteudo({
               variant="secondary"
               className="font-semibold text-xs gap-1"
             >
-              <HelpCircle className="w-3 h-3 text-rose-600" />
+              <HelpCircle className="w-3 h-3 text-primary" />
               Tela: {nomeTela}
             </Badge>
             {restauranteNome ? (
@@ -359,7 +359,7 @@ function EspecialistaAssistenteConteudo({
           {mensagens.length === 0 ? (
             <div className="space-y-2">
               <div className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+                <Sparkles className="w-3.5 h-3.5 text-primary" />
                 <span>Atalhos rápidos para esta tela</span>
               </div>
               <div className="space-y-1.5">
@@ -384,7 +384,7 @@ function EspecialistaAssistenteConteudo({
                   key={msg.id}
                   className={
                     msg.papel === "usuario"
-                      ? "ml-8 rounded-2xl rounded-tr-sm bg-rose-600 text-white px-3.5 py-2.5 text-xs sm:text-sm font-medium"
+                      ? "ml-8 rounded-2xl rounded-tr-sm bg-primary text-primary-foreground px-3.5 py-2.5 text-xs sm:text-sm font-medium"
                       : "mr-4 rounded-2xl rounded-tl-sm border border-border bg-muted/40 px-3.5 py-3 text-xs sm:text-sm text-foreground space-y-2"
                   }
                 >
@@ -418,7 +418,7 @@ function EspecialistaAssistenteConteudo({
 
               {consultandoIa ? (
                 <div className="mr-4 rounded-2xl border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground flex items-center gap-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
                   <span>Consultando a documentação oficial do MAYaMenu...</span>
                 </div>
               ) : null}
@@ -427,7 +427,7 @@ function EspecialistaAssistenteConteudo({
           )}
 
           {erroAjuda ? (
-            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 text-xs font-medium">
+            <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 text-xs font-medium">
               {erroAjuda}
             </div>
           ) : null}
@@ -469,7 +469,7 @@ function EspecialistaAssistenteConteudo({
             <div
               className={`pt-3 border-t border-border rounded-2xl p-3 space-y-2 ${
                 destacarEspecialista
-                  ? "bg-rose-50/70 border border-rose-200"
+                  ? "bg-primary/5 border border-primary/20"
                   : "bg-muted/20"
               }`}
             >
@@ -484,7 +484,7 @@ function EspecialistaAssistenteConteudo({
                 onClick={handleAbrirTicketEspecialista}
                 className={
                   destacarEspecialista
-                    ? "w-full min-h-11 sm:min-h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-2"
+                    ? "w-full min-h-11 sm:min-h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs flex items-center justify-center gap-2"
                     : "w-full min-h-11 sm:min-h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-2"
                 }
               >
@@ -536,7 +536,7 @@ function EspecialistaAssistenteConteudo({
           </div>
 
           {erroTicket && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 text-xs font-medium">
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 text-xs font-medium">
               {erroTicket}
             </div>
           )}
@@ -591,7 +591,7 @@ function EspecialistaAssistenteConteudo({
               onChange={(e) =>
                 setAssunto(e.target.value as HelpAssuntoTicket)
               }
-              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-base sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500"
+              className="w-full h-10 rounded-xl border border-input bg-background px-3 text-base sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="duvida_operacao">
                 Operação (Cardápio, KDS, Equipe, Mesas)
@@ -621,20 +621,20 @@ function EspecialistaAssistenteConteudo({
               onChange={(e) => setMensagem(e.target.value)}
               placeholder="Descreva o que aconteceu ou o que precisa. O histórico da conversa com a IA já segue junto."
               required
-              className="w-full rounded-xl border border-input bg-background p-3 text-base sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-rose-500 resize-y"
+              className="w-full rounded-xl border border-input bg-background p-3 text-base sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-y"
             />
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
             <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-              <Mail className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+              <Mail className="w-3.5 h-3.5 shrink-0 text-primary" />
               Retorno enviado para seu e-mail
             </span>
 
             <Button
               type="submit"
               disabled={enviandoTicket}
-              className="min-h-11 sm:min-h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-2"
+              className="min-h-11 sm:min-h-10 px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs flex items-center gap-2"
             >
               {enviandoTicket ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -672,7 +672,7 @@ function EspecialistaAssistenteConteudo({
           <Button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="min-h-11 sm:min-h-10 px-6 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
+            className="min-h-11 sm:min-h-10 px-6 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs"
           >
             Fechar
           </Button>

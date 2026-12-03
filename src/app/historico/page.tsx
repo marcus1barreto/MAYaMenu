@@ -29,12 +29,12 @@ export default function HistoricoComandasPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-neutral-50 text-neutral-900 flex flex-col p-4 sm:p-8 antialiased selection:bg-rose-500 selection:text-white">
+    <main className="min-h-screen bg-neutral-50 text-neutral-900 flex flex-col p-4 sm:p-8 antialiased selection:bg-[#087A35] selection:text-white">
       <div className="max-w-2xl mx-auto w-full flex-1 flex flex-col space-y-6">
         {/* CABEÇALHO */}
         <header className="flex items-center justify-between pb-4 border-b border-neutral-200/80">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-rose-600 flex items-center justify-center text-white shadow-sm">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#087A35] to-[#06652D] flex items-center justify-center text-white shadow-sm">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
@@ -71,7 +71,7 @@ export default function HistoricoComandasPage() {
               <button
                 type="button"
                 onClick={() => setComandaSelecionada(null)}
-                className="text-xs font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1.5 transition-colors"
+                className="text-xs font-bold text-[#087A35] hover:text-[#06652D] flex items-center gap-1.5 transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Voltar à lista de recibos</span>

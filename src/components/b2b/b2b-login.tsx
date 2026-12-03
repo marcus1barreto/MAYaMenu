@@ -54,11 +54,11 @@ export function B2BLogin({ onAutenticado }: B2BLoginProps) {
     <div className="relative w-full max-w-lg mx-auto p-6 sm:p-10 bg-white border border-neutral-200/80 rounded-3xl shadow-xl text-neutral-900 overflow-hidden">
       {/* CABEÇALHO */}
       <div className="relative text-center space-y-2 mb-8">
-        <div className="inline-flex p-3.5 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 mb-2 shadow-xs">
+        <div className="inline-flex p-3.5 bg-emerald-50 border border-emerald-100 rounded-2xl text-[#087A35] mb-2 shadow-xs">
           <Building2 className="w-7 h-7" />
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <span className="text-xs uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+          <span className="text-xs uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#06652D] border border-emerald-200">
             MAYaMenu Enterprise
           </span>
           <span className="text-xs uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
@@ -93,14 +93,14 @@ export function B2BLogin({ onAutenticado }: B2BLoginProps) {
             onChange={(e) => setChave(e.target.value)}
             placeholder="SPN-XXXXXXXXXXXXXXXXXXXXXXXXXX"
             required
-            className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 focus:bg-white focus:border-rose-500 focus:ring-1 focus:ring-rose-500 rounded-xl h-12 uppercase tracking-wider font-mono text-sm"
+            className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-400 focus:bg-white focus:border-[#087A35] focus:ring-1 focus:ring-[#087A35] rounded-xl h-12 uppercase tracking-wider font-mono text-sm"
           />
         </div>
 
         <Button
           type="submit"
           disabled={processando}
-          className="w-full h-12 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl shadow-xs shadow-rose-600/20 transition-all flex items-center justify-center gap-2 text-sm active:scale-95"
+          className="w-full h-12 bg-[#087A35] hover:bg-[#06652D] text-white font-black rounded-xl shadow-xs shadow-emerald-900/20 transition-all flex items-center justify-center gap-2 text-sm active:scale-95"
         >
           <span>{processando ? "Validando Chave..." : "Entrar no Painel B2B"}</span>
           <ArrowRight className="w-4 h-4" />
@@ -110,7 +110,7 @@ export function B2BLogin({ onAutenticado }: B2BLoginProps) {
           Parcerias comerciais B2B:{" "}
           <a
             href="mailto:comercial@mayamenu.com.br?subject=Parceria%20B2B%20MAYaMenu"
-            className="font-semibold text-rose-600 hover:underline"
+            className="font-semibold text-[#087A35] hover:underline"
           >
             comercial@mayamenu.com.br
           </a>

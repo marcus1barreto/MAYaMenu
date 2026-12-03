@@ -23,7 +23,7 @@ export default function PoliticaPrivacidadePage() {
   const dataAtualizacao = "11 de Novembro de 2026";
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-800 antialiased selection:bg-rose-600 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 text-neutral-800 antialiased selection:bg-[#087A35] selection:text-white">
       {/* BARRA SUPERIOR DE NAVEGAÇÃO */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-neutral-200">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -138,7 +138,7 @@ export default function PoliticaPrivacidadePage() {
               <div className="pt-3 border-t border-neutral-200">
                 <Link
                   href="/termos-de-uso"
-                  className="text-xs font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1.5"
+                  className="text-xs font-bold text-[#087A35] hover:text-[#06652D] flex items-center gap-1.5"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>Ver Termos de Uso (SaaS)</span>
@@ -394,10 +394,10 @@ export default function PoliticaPrivacidadePage() {
         <div className="max-w-5xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p>© 2026 MAYARANAS SISTEMAS INOVA SIMPLES (I.S.) - CNPJ 70.099.118/0001-02</p>
           <div className="flex items-center gap-4">
-            <Link href="/termos-de-uso" className="hover:text-rose-600 underline underline-offset-2">
+            <Link href="/termos-de-uso" className="hover:text-[#087A35] underline underline-offset-2">
               Termos de Uso (SaaS)
             </Link>
-            <Link href="/" className="hover:text-rose-600">
+            <Link href="/" className="hover:text-[#087A35]">
               Página Inicial
             </Link>
           </div>

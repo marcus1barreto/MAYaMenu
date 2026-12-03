@@ -162,7 +162,7 @@ export function SuperadminDiagnostico() {
     <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Activity className="w-4 h-4 text-rose-600 shrink-0" />
+          <Activity className="w-4 h-4 text-[#1456a0] shrink-0" />
           <h3 className="font-bold text-sm sm:text-base text-foreground">
             Diagnóstico &amp; Saneamento por Estabelecimento
           </h3>
@@ -293,7 +293,7 @@ export function SuperadminDiagnosticoView() {
           </Link>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="p-1.5 rounded-xl bg-rose-50 border border-rose-100 text-rose-600 shrink-0">
+              <div className="p-1.5 rounded-xl bg-blue-50 border border-blue-100 text-[#1456a0] shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <h1 className="text-lg sm:text-2xl font-black tracking-tight text-foreground">
@@ -323,7 +323,7 @@ export function SuperadminDiagnosticoView() {
               "min-h-10 sm:min-h-8 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted flex items-center gap-1.5 shadow-xs"
             )}
           >
-            <BookOpen className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+            <BookOpen className="w-3.5 h-3.5 text-[#1456a0] shrink-0" />
             <span>Manual</span>
           </Link>
 
@@ -344,7 +344,7 @@ export function SuperadminDiagnosticoView() {
               size="sm"
               variant="outline"
               onClick={handleLogoutOperador}
-              className="h-9 sm:h-8 px-3 text-xs rounded-xl border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold flex items-center gap-1.5 shadow-xs"
+              className="h-9 sm:h-8 px-3 text-xs rounded-xl border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1456a0] font-bold flex items-center gap-1.5 shadow-xs"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span>Sair</span>

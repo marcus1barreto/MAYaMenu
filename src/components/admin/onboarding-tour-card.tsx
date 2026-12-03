@@ -110,7 +110,7 @@ export function OnboardingTourCard({
       : passo.rota;
 
   return (
-    <div className="mb-5 rounded-3xl border-2 border-amber-500/35 bg-gradient-to-br from-amber-500/[0.08] via-card to-rose-500/[0.05] p-5 shadow-sm space-y-4">
+    <div className="mb-5 rounded-3xl border-2 border-blue-200 bg-gradient-to-br from-blue-500/[0.06] via-card to-sky-500/[0.05] p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-2xl bg-amber-400 text-neutral-950 flex items-center justify-center shrink-0 shadow-sm">
@@ -159,7 +159,7 @@ export function OnboardingTourCard({
           href={hrefChef}
           className={cn(
             buttonVariants({ variant: "default" }),
-            "min-h-11 sm:min-h-10 px-4 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs rounded-xl inline-flex items-center gap-2 shadow-sm"
+            "min-h-11 sm:min-h-10 px-4 bg-[#1456a0] hover:bg-[#0f4582] text-white font-black text-xs rounded-xl inline-flex items-center gap-2 shadow-sm"
           )}
         >
           <BookOpen className="w-4 h-4" />

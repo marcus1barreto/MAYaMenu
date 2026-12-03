@@ -672,7 +672,7 @@ export function SuperAdminView() {
       {/* HEADER DA GERÊNCIA */}
       <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-border pb-5 sm:pb-6">
         <div className="flex items-start gap-3 w-full xl:w-auto min-w-0">
-          <div className="p-2 sm:p-2.5 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 shadow-xs shrink-0 mt-0.5 sm:mt-0">
+          <div className="p-2 sm:p-2.5 bg-blue-50 border border-blue-100 rounded-2xl text-[#1456a0] shadow-xs shrink-0 mt-0.5 sm:mt-0">
             <ShieldCheck className="w-6 h-6 sm:w-7 sm:h-7" />
           </div>
           <div className="min-w-0 flex-1">
@@ -718,14 +718,14 @@ export function SuperAdminView() {
                 target="_blank"
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "min-h-10 sm:min-h-8 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted hover:text-rose-600 inline-flex items-center gap-1.5 shadow-xs transition-colors"
+                  "min-h-10 sm:min-h-8 text-xs rounded-xl border-border bg-card text-foreground hover:bg-muted hover:text-[#1456a0] inline-flex items-center gap-1.5 shadow-xs transition-colors"
                 )}
                 title="Abrir Manual Executivo & Operações"
               >
-                <BookOpen className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                <BookOpen className="w-3.5 h-3.5 text-[#1456a0] shrink-0" />
                 <span>Manual</span>
                 <span className="hidden sm:inline">SuperAdmin</span>
-                <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-rose-100 text-rose-700 border border-rose-200">
+                <span className="px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider bg-blue-100 text-[#1456a0] border border-blue-200">
                   NOVO
                 </span>
               </Link>
@@ -748,7 +748,7 @@ export function SuperAdminView() {
                   size="sm"
                   variant="outline"
                   onClick={handleLogoutOperador}
-                  className="min-h-10 sm:min-h-8 px-3 text-xs rounded-xl border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+                  className="min-h-10 sm:min-h-8 px-3 text-xs rounded-xl border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1456a0] font-bold flex items-center gap-1.5 shadow-xs transition-colors"
                   title="Encerrar sessão SuperAdmin"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" />
@@ -1173,7 +1173,7 @@ export function SuperAdminView() {
                               </AlertDialogCancel>
                               <AlertDialogAction
                                 onClick={() => handleAlterarSuspensaoRestaurante(rest.id, true)}
-                                className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs"
+                                className="bg-[#1456a0] hover:bg-[#0f4582] text-white rounded-xl font-bold text-xs"
                               >
                                 Sim, Suspender
                               </AlertDialogAction>
@@ -1209,14 +1209,14 @@ export function SuperAdminView() {
                 <CardTitle className="text-base font-black flex items-center justify-between text-primary">
                   <div className="flex items-center gap-2">
                     {modoEmissao === "lote" ? (
-                      <Boxes className="w-5 h-5 text-rose-500" />
+                      <Boxes className="w-5 h-5 text-[#2874c7]" />
                     ) : (
                       <KeyRound className="w-5 h-5 text-primary" />
                     )}
                      <span>{modoEmissao === "lote" ? "Fábrica de Licenças" : "Emitir Nova Licença"}</span> {/* Texto claro e direto para usuário */}
                   </div>
                   {modoEmissao === "lote" && (
-                    <Badge className="bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">
+                    <Badge className="bg-blue-50 text-[#1456a0] border border-blue-200 text-xs font-bold">
                       Batch Mode
                     </Badge>
                   )}
@@ -1239,7 +1239,7 @@ export function SuperAdminView() {
                     type="button"
                     onClick={() => setModoEmissao("lote")}
                     className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${modoEmissao === "lote"
-                      ? "bg-rose-600 text-white shadow-xs"
+                      ? "bg-[#1456a0] text-white shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                       }`}
                   >
@@ -1247,8 +1247,8 @@ export function SuperAdminView() {
                     <span>Fábrica em Lote</span>
                     <span
                       className={`px-1.5 py-0.5 rounded text-xs font-black uppercase tracking-wider transition-colors ${modoEmissao === "lote"
-                        ? "bg-white text-rose-600"
-                        : "bg-rose-100 text-rose-700 border border-rose-200"
+                        ? "bg-white text-[#1456a0]"
+                        : "bg-blue-100 text-[#1456a0] border border-blue-200"
                         }`}
                     >
                       NOVO
@@ -1263,8 +1263,8 @@ export function SuperAdminView() {
                 >
                   {/* SELEÇÃO DE QUANTIDADE NO MODO LOTE */}
                   {modoEmissao === "lote" && (
-                    <div className="space-y-1.5 bg-rose-50/60 p-3 rounded-2xl border border-rose-200">
-                      <label className="text-xs font-bold uppercase tracking-wider text-rose-700 flex items-center justify-between">
+                    <div className="space-y-1.5 bg-blue-50/70 p-3 rounded-2xl border border-blue-200">
+                      <label className="text-xs font-bold uppercase tracking-wider text-[#1456a0] flex items-center justify-between">
                         <span>Quantidade no Lote</span>
                         <span className="text-xs text-muted-foreground font-mono">1 a 100</span>
                       </label>
@@ -1275,7 +1275,7 @@ export function SuperAdminView() {
                             type="button"
                             onClick={() => setQuantidadeLote(q)}
                             className={`py-2 sm:py-1.5 rounded-xl text-xs font-black border transition-all ${quantidadeLote === q
-                              ? "bg-rose-600 border-rose-500 text-white shadow-xs"
+                              ? "bg-[#1456a0] border-[#2874c7] text-white shadow-xs"
                               : "bg-card border-border text-muted-foreground hover:text-foreground"
                               }`}
                           >
@@ -1375,12 +1375,12 @@ export function SuperAdminView() {
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex flex-wrap items-center justify-between gap-1">
                       <span>Validade do Link de Ativação</span>
-                      <span className="text-xs text-rose-600 font-bold">Uso único</span>
+                      <span className="text-xs text-[#1456a0] font-bold">Uso único</span>
                     </label>
                     <select
                       value={validadeHoras}
                       onChange={(e) => setValidadeHoras(e.target.value)}
-                      className="w-full bg-card border border-border text-foreground rounded-xl h-10 px-3 text-base sm:text-sm outline-none focus:border-rose-500 shadow-xs transition-colors"
+                      className="w-full bg-card border border-border text-foreground rounded-xl h-10 px-3 text-base sm:text-sm outline-none focus:border-[#2874c7] shadow-xs transition-colors"
                     >
                       <option value="24">Válido por 24 horas</option>
                       <option value="48">Válido por 48 horas (Padrão)</option>
@@ -1447,7 +1447,7 @@ export function SuperAdminView() {
                   <Button
                     type="submit"
                     disabled={criando}
-                    className="w-full bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-2xl h-11 text-sm uppercase tracking-wider shadow-lg shadow-rose-600/30 transition-all flex items-center justify-center gap-2"
+                    className="w-full bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold rounded-2xl h-11 text-sm uppercase tracking-wider shadow-lg shadow-blue-900/25 transition-all flex items-center justify-center gap-2"
                   >
                     {criando ? (
                       <>
@@ -1544,7 +1544,7 @@ export function SuperAdminView() {
                             ? "bg-amber-50 text-amber-800 border border-amber-200"
                             : ativa
                               ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                              : "bg-rose-50 text-rose-800 border border-rose-200"
+                              : "bg-blue-50 text-[#123b68] border border-blue-200"
                             }`}
                         >
                           {lic.status}
@@ -1606,7 +1606,7 @@ export function SuperAdminView() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleCopiarLink(lic.id)}
-                            className="w-full bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border-rose-200 rounded-xl text-[11px] font-black uppercase tracking-wider h-9 transition-all flex items-center justify-center gap-1.5 shadow-xs"
+                            className="w-full bg-blue-50 hover:bg-[#0f4582] text-[#1456a0] hover:text-white border-blue-200 rounded-xl text-[11px] font-black uppercase tracking-wider h-9 transition-all flex items-center justify-center gap-1.5 shadow-xs"
                           >
                             {copiadoLinkId === lic.id ? (
                               <>
@@ -1696,7 +1696,7 @@ export function SuperAdminView() {
                             </AlertDialogTrigger>
                             <AlertDialogContent className="bg-card border border-border text-foreground rounded-3xl max-w-sm shadow-xl">
                               <AlertDialogHeader>
-                                <AlertDialogTitle className="text-rose-600 font-black">Suspender Estabelecimento?</AlertDialogTitle>
+                                <AlertDialogTitle className="text-[#1456a0] font-black">Suspender Estabelecimento?</AlertDialogTitle>
                                 <AlertDialogDescription className="text-muted-foreground text-xs leading-relaxed">
                                   Esta ação cortará imediatamente o acesso do restaurante <strong>{lic.restauranteNome || lic.id}</strong> ao painel administrativo e desativará todos os QR Codes das mesas em operação.
                                 </AlertDialogDescription>
@@ -1707,7 +1707,7 @@ export function SuperAdminView() {
                                 </AlertDialogCancel>
                                 <AlertDialogAction
                                   onClick={() => handleAlterarStatus(lic.id, "suspensa")}
-                                  className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs"
+                                  className="bg-[#1456a0] hover:bg-[#0f4582] text-white rounded-xl font-bold text-xs"
                                 >
                                   Sim, Suspender
                                 </AlertDialogAction>
@@ -1864,7 +1864,7 @@ export function SuperAdminView() {
                         variant="outline"
                         onClick={() => handleRevogarLicenca(lic.id)}
                         aria-label={`Excluir concessão ${lic.id}`}
-                        className="bg-muted hover:bg-rose-50 text-rose-600 hover:text-rose-700 border-border hover:border-rose-200 text-xs min-h-10 sm:min-h-8 px-2.5 rounded-xl font-bold transition-colors"
+                        className="bg-muted hover:bg-blue-50 text-[#1456a0] hover:text-[#0f4582] border-border hover:border-blue-200 text-xs min-h-10 sm:min-h-8 px-2.5 rounded-xl font-bold transition-colors"
                         title="Descartar e excluir concessão permanentemente"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -2268,7 +2268,7 @@ export function SuperAdminView() {
                 type="button"
                 size="sm"
                 onClick={() => handleCopiarLoteClipboard(loteRecemCriado)}
-                className="h-10 sm:h-9 px-3 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
+                className="h-10 sm:h-9 px-3 text-xs font-bold rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white shadow-xs"
               >
                 {copiadoLoteTexto ? (
                   <>
@@ -2386,7 +2386,7 @@ export function SuperAdminView() {
         <DialogContent className="w-[95vw] max-w-md bg-card border-border text-foreground rounded-3xl p-5 sm:p-6 shadow-2xl">
           <DialogHeader className="space-y-2 mb-4">
             <DialogTitle className="text-base sm:text-lg font-black flex items-center gap-2">
-              <Lock className="w-5 h-5 text-rose-500 shrink-0" />
+              <Lock className="w-5 h-5 text-[#2874c7] shrink-0" />
               <span>Identificação de Operador SuperAdmin</span>
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -2442,7 +2442,7 @@ export function SuperAdminView() {
               <Button
                 type="submit"
                 disabled={autenticando}
-                className="bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs sm:text-sm h-10 px-5"
+                className="bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold rounded-xl text-xs sm:text-sm h-10 px-5"
               >
                 {autenticando ? "Autenticando..." : "Entrar como Operador"}
               </Button>

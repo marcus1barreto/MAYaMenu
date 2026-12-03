@@ -391,7 +391,7 @@ export function MesaDetalheModal({
                   <Badge
                     variant="outline"
                     className={`text-xs uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full ${mesa.status === "conta_pedida"
-                        ? "bg-rose-50 text-rose-800 border-rose-300"
+                        ? "bg-red-50 text-red-800 border-red-300"
                         : mesa.status === "paga_ocupada"
                           ? "bg-emerald-50 text-emerald-800 border-emerald-300"
                           : mesa.status === "ocupada"
@@ -696,7 +696,7 @@ export function MesaDetalheModal({
                                   {it.quantidade}x {it.nome}
                                 </span>
                                 {it.modificadores && it.modificadores.length > 0 && (
-                                  <div className="text-xs text-rose-700 font-medium">
+                                  <div className="text-xs text-[#1456a0] font-medium">
                                     {it.modificadores.map((m) => `${m.grupo}: ${m.opcao}`).join(", ")}
                                   </div>
                                 )}

@@ -22,7 +22,7 @@ export function BotaoFalarEspecialista({
         onClick={() => setAberto(true)}
         className="h-11 px-5 rounded-xl border-neutral-300 bg-white hover:bg-neutral-100 text-neutral-900 font-bold text-sm flex items-center gap-2"
       >
-        <HelpCircle className="w-4 h-4 text-rose-600" />
+        <HelpCircle className="w-4 h-4 text-primary" />
         <span>{rotulo}</span>
       </Button>
 

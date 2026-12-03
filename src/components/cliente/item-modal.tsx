@@ -16,7 +16,7 @@ interface ItemModalProps {
   corPrimaria?: string;
 }
 
-export function ItemModal({ item, isOpen, onClose, corPrimaria = "#E11D48" }: ItemModalProps) {
+export function ItemModal({ item, isOpen, onClose, corPrimaria = "#087A35" }: ItemModalProps) {
   const { adicionarItem } = useCart();
   const [quantidade, setQuantidade] = useState(1);
   const [observacoes, setObservacoes] = useState("");

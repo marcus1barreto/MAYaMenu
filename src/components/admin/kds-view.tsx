@@ -421,17 +421,17 @@ export function KdsView({
   const listaExibicao = ordenarLista(listaFiltrada);
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900 p-4 sm:p-6 flex flex-col relative selection:bg-rose-500 selection:text-white">
+    <div className="min-h-screen bg-neutral-50 text-neutral-900 p-4 sm:p-6 flex flex-col relative selection:bg-[#1456a0] selection:text-white">
       {/* BARRA SUPERIOR DO KDS - CLEAN LIGHT LUXURY */}
       <header className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5 rounded-3xl bg-white border border-neutral-200/80 shadow-xs mb-6">
         <div className="flex items-center gap-3.5">
-          <div className="p-3 bg-rose-600 rounded-2xl shadow-md shadow-rose-600/20 flex items-center justify-center">
+          <div className="p-3 bg-[#1456a0] rounded-2xl shadow-md shadow-blue-900/20 flex items-center justify-center">
             <ChefHat className="w-6 h-6 text-white" />
           </div>
           <div>
             <h1 className="text-lg sm:text-2xl font-black tracking-tight flex flex-wrap items-center gap-2 text-neutral-900">
               <span>KDS da Cozinha</span>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold border border-rose-200">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1456a0] font-bold border border-blue-200">
                 AO VIVO
               </span>
               {modoFilaKds === "agrupamento" ? (
@@ -796,10 +796,10 @@ export function KdsView({
                             {it.modificadores.map((mod, mIdx) => (
                               <div
                                 key={mIdx}
-                                className="inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold uppercase tracking-wider mr-1.5 mb-1"
+                                className="inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#123b68] text-xs font-bold uppercase tracking-wider mr-1.5 mb-1"
                               >
                                 <span>{mod.grupo}:</span>
-                                <span className="underline decoration-rose-600">{mod.opcao}</span>
+                                <span className="underline decoration-[#1456a0]">{mod.opcao}</span>
                               </div>
                             ))}
                           </div>
