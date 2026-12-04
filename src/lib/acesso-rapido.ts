@@ -101,6 +101,10 @@ export interface DadosEmailCartaoAcesso {
   dataEmissaoFormatada: string;
   validadeDias?: number;
   urlBase?: string;
+  anexoCartaoPng?: {
+    nome: string;
+    conteudoBase64: string;
+  };
 }
 
 export function montarConteudoEmailCartaoAcesso(dados: DadosEmailCartaoAcesso): {
@@ -186,7 +190,7 @@ export function montarConteudoEmailCartaoAcesso(dados: DadosEmailCartaoAcesso): 
           </div>
 
           <p style="font-size: 13px; color: #334155; margin: 0 0 12px;">
-            Ao abrir o link (ou escanear o QR Code do cartão), basta confirmar <strong>apenas o seu código exclusivo</strong> — sem precisar digitar e-mail ou senha. Em seguida, você já pode importar seu cardápio com IA (foto ou PDF) e colocar no ar em poucos minutos.
+            O seu <strong>cartão personalizado em PNG</strong> segue em anexo neste e-mail, pronto para salvar no celular ou imprimir. Ao abrir o link acima (ou escanear o QR Code do cartão), basta informar <strong>apenas o seu código exclusivo</strong> — sem precisar digitar e-mail ou senha. Em seguida, você já pode importar seu cardápio com IA (foto ou PDF) e colocar no ar em poucos minutos.
           </p>
 
           <p style="font-size: 12px; color: #64748b; margin: 16px 0 0; border-top: 1px solid #e2e8f0; padding-top: 14px;">
@@ -219,6 +223,17 @@ export async function enviarEmailCartaoAcesso(
       assunto,
       textoSimples,
       html,
+      ...(dados.anexoCartaoPng
+        ? {
+            anexos: [
+              {
+                nome: dados.anexoCartaoPng.nome,
+                tipoConteudo: "image/png",
+                conteudoBase64: dados.anexoCartaoPng.conteudoBase64,
+              },
+            ],
+          }
+        : {}),
     },
     deps
   );

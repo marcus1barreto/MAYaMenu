@@ -46,6 +46,7 @@ function carregarModuloTs(relPath) {
 
 async function run() {
   const acesso = carregarModuloTs("src/lib/acesso-rapido.ts");
+  const cartaoImagem = carregarModuloTs("src/lib/cartao-imagem.ts");
   let passed = 0;
   let failed = 0;
 
@@ -141,6 +142,86 @@ async function run() {
     assert.strictEqual(comConfig.status, "enviado");
     assert.strictEqual(comConfig.operationId, "op-123");
     assert.ok(chamadoUrl.includes("/emails:send?api-version="));
+  });
+
+  await runTest("Cartão personalizado PNG: quebra de nome longo, SVG seguro, PNG 900x1200 e 1800x2400 + anexo ACS", async () => {
+    const linhas = cartaoImagem.quebrarTextoEmLinhas(
+      "Restaurante e Pizzaria Artesanal da Família Brasileira Tradicional",
+      21,
+      2
+    );
+    assert.strictEqual(linhas.length, 2);
+    assert.ok(linhas[1].endsWith("…"));
+
+    const svg = await cartaoImagem.gerarSvgCartaoPersonalizado({
+      nomeEstabelecimento: "Cantina <script>alert(1)</script> da Praça",
+      identidadeEstabelecimento: "MY-00001284",
+      codigoExclusivo: "MAYA-7K3P-9X2M",
+      urlAcesso: "https://mayamenu.com.br/acesso?codigo=MAYA-7K3P-9X2M",
+      dataEmissaoFormatada: "03/12/2026",
+    });
+    assert.ok(!svg.includes("<script>"));
+    assert.ok(svg.includes("MY-00001284"));
+    assert.ok(svg.includes("MAYA-7K3P-9X2M"));
+
+    const pngPadrao = await cartaoImagem.gerarPngCartaoPersonalizado({
+      nomeEstabelecimento: "Cantina da Praça",
+      identidadeEstabelecimento: "MY-00001284",
+      codigoExclusivo: "MAYA-7K3P-9X2M",
+      urlAcesso: "https://mayamenu.com.br/acesso?codigo=MAYA-7K3P-9X2M",
+      dataEmissaoFormatada: "03/12/2026",
+    });
+    assert.strictEqual(pngPadrao.width, 900);
+    assert.strictEqual(pngPadrao.height, 1200);
+    assert.strictEqual(pngPadrao.buffer.slice(0, 4).toString("hex"), "89504e47");
+
+    const pngImpressao = await cartaoImagem.gerarPngCartaoPersonalizado({
+      nomeEstabelecimento: "Cantina da Praça",
+      identidadeEstabelecimento: "MY-00001284",
+      codigoExclusivo: "MAYA-7K3P-9X2M",
+      urlAcesso: "https://mayamenu.com.br/acesso?codigo=MAYA-7K3P-9X2M",
+      dataEmissaoFormatada: "03/12/2026",
+      altaResolucao: true,
+    });
+    assert.strictEqual(pngImpressao.width, 1800);
+    assert.strictEqual(pngImpressao.height, 2400);
+    assert.ok(pngImpressao.filename.includes("-impressao.png"));
+
+    let corpoEnviado = null;
+    await acesso.enviarEmailCartaoAcesso(
+      {
+        nomeEstabelecimento: "Cantina da Praça",
+        emailDestino: "cliente@exemplo.com",
+        identidadeEstabelecimento: "MY-00001284",
+        codigoExclusivo: "MAYA-7K3P-9X2M",
+        dataEmissaoFormatada: "03/12/2026",
+        anexoCartaoPng: {
+          nome: pngPadrao.filename,
+          conteudoBase64: pngPadrao.buffer.toString("base64"),
+        },
+      },
+      {
+        config: {
+          endpoint: "https://acs-teste.communication.azure.com",
+          accessKey: Buffer.from("chave-secreta-teste-32-bytes-ok!").toString("base64"),
+          senderAddress: "DoNotReply@mayamenu.com.br",
+        },
+        fetchFn: async (_url, opts) => {
+          corpoEnviado = JSON.parse(opts.body);
+          return {
+            ok: true,
+            status: 202,
+            headers: { get: () => "op-png" },
+            json: async () => ({ id: "op-png" }),
+          };
+        },
+      }
+    );
+
+    assert.ok(Array.isArray(corpoEnviado.attachments));
+    assert.strictEqual(corpoEnviado.attachments.length, 1);
+    assert.strictEqual(corpoEnviado.attachments[0].contentType, "image/png");
+    assert.strictEqual(corpoEnviado.attachments[0].name, pngPadrao.filename);
   });
 
   console.log(`\nRelatório Acesso Rápido: ${passed} Passaram | ${failed} Falharam`);

@@ -16,12 +16,19 @@ export interface AcsEmailConfig {
   senderAddress: string; // Ex.: DoNotReply@mayamenu.com.br ou domínio Azure gerenciado
 }
 
+export interface AcsEmailAnexo {
+  nome: string;
+  tipoConteudo: string;
+  conteudoBase64: string;
+}
+
 export interface AcsEmailPayload {
   para: Array<{ address: string; displayName?: string }>;
   responderPara?: { address: string; displayName?: string };
   assunto: string;
   textoSimples: string;
   html: string;
+  anexos?: AcsEmailAnexo[];
 }
 
 export interface ResultadoEnvioEmailAcs {
@@ -195,6 +202,14 @@ export async function enviarEmailViaAcs(
           : {}),
       },
     ];
+  }
+
+  if (Array.isArray(payload.anexos) && payload.anexos.length > 0) {
+    bodyObj.attachments = payload.anexos.map((anexo) => ({
+      name: anexo.nome,
+      contentType: anexo.tipoConteudo,
+      contentInBase64: anexo.conteudoBase64,
+    }));
   }
 
   const bodyJson = JSON.stringify(bodyObj);

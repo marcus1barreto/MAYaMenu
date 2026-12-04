@@ -15,6 +15,7 @@ import {
   URL_BASE_PADRAO,
   VALIDADE_CARTAO_DIAS,
 } from "@/lib/acesso-rapido";
+import { gerarPngCartaoPersonalizado } from "@/lib/cartao-imagem";
 
 const JANELA_IP_MS = 30 * 60 * 1000; // 30 minutos
 const MAX_PRECADASTROS_IP = 5;
@@ -195,9 +196,30 @@ export async function POST(request: Request) {
     );
   }
 
-  // Resolve URL pública segura para o link do cartão no e-mail
+  // Resolve URL pública segura para o link e QR Code do cartão no e-mail
   const urlBase =
     (process.env.NEXT_PUBLIC_APP_URL || URL_BASE_PADRAO).trim() || URL_BASE_PADRAO;
+  const urlAcessoDireto = `${urlBase.replace(/\/+$/, "")}/acesso?codigo=${encodeURIComponent(codigoExclusivo)}`;
+
+  // Gera PNG personalizado do cartão (fallback seguro: e-mail ainda é enviado caso falhe)
+  let anexoCartaoPng: { nome: string; conteudoBase64: string } | undefined;
+  try {
+    const png = await gerarPngCartaoPersonalizado({
+      nomeEstabelecimento,
+      identidadeEstabelecimento,
+      codigoExclusivo,
+      urlAcesso: urlAcessoDireto,
+      dataEmissaoFormatada,
+      validadeLabel: `${VALIDADE_CARTAO_DIAS} dias`,
+      planoNome: `Plano Pro • ${VALIDADE_CARTAO_DIAS} dias`,
+    });
+    anexoCartaoPng = {
+      nome: png.filename,
+      conteudoBase64: png.buffer.toString("base64"),
+    };
+  } catch (err) {
+    console.warn("[pre-cadastro] Falha ao gerar PNG do cartão (seguindo com e-mail HTML):", err);
+  }
 
   const resultadoEmail = await enviarEmailCartaoAcesso({
     nomeEstabelecimento,
@@ -207,6 +229,7 @@ export async function POST(request: Request) {
     dataEmissaoFormatada,
     validadeDias: VALIDADE_CARTAO_DIAS,
     urlBase,
+    anexoCartaoPng,
   });
 
   try {
