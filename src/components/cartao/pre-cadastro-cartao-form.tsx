@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
   BadgeCheck,
-  CheckCircle2,
   KeyRound,
   Loader2,
   Mail,
@@ -16,17 +16,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { BotaoFalarEspecialista } from "@/components/suporte/botao-falar-especialista";
 
-interface PreCadastroSucesso {
-  identidadeEstabelecimento: string;
-  emailMascarado: string;
-  dataEmissao: string;
-  validadeDias: number;
-  emailStatus: "enviado" | "pendente_configuracao" | "erro_envio";
-  rotaAcesso: string;
-  mensagem: string;
-}
-
 export function PreCadastroCartaoForm() {
+  const router = useRouter();
   const [nomeEstabelecimento, setNomeEstabelecimento] = useState("");
   const [email, setEmail] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
@@ -34,7 +25,6 @@ export function PreCadastroCartaoForm() {
   const [website, setWebsite] = useState(""); // Honeypot invisível
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [resultado, setResultado] = useState<PreCadastroSucesso | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,11 +32,12 @@ export function PreCadastroCartaoForm() {
     setEnviando(true);
 
     try {
+      const nomeLimpo = nomeEstabelecimento.trim();
       const res = await fetch("/api/acesso/pre-cadastro", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          nomeEstabelecimento: nomeEstabelecimento.trim(),
+          nomeEstabelecimento: nomeLimpo,
           email: email.trim(),
           whatsapp: whatsapp.trim() || undefined,
           aceitouTermos,
@@ -62,84 +53,31 @@ export function PreCadastroCartaoForm() {
         );
       }
 
-      setResultado(data as PreCadastroSucesso);
+      // Passa somente dados seguros de exibição na URL (nunca o código exclusivo)
+      const params = new URLSearchParams({
+        estabelecimento: nomeLimpo.slice(0, 80),
+        email: String(data.emailMascarado || ""),
+        id: String(data.identidadeEstabelecimento || ""),
+        status: String(data.emailStatus || "enviado"),
+      });
+
+      router.push(`/cartao-de-acesso/enviado?${params.toString()}`);
     } catch (err) {
       setErro(
         err instanceof Error
           ? err.message
           : "Falha de conexão. Verifique sua internet ou peça ajuda abaixo."
       );
-    } finally {
       setEnviando(false);
     }
   };
-
-  if (resultado) {
-    const emailEnviado = resultado.emailStatus === "enviado";
-    return (
-      <div className="rounded-3xl border border-emerald-200 bg-white p-5 shadow-md sm:p-7">
-        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-[#087A35]">
-              <CheckCircle2 className="h-6 w-6" />
-            </div>
-            <div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-[#06652D]">
-                <BadgeCheck className="h-3.5 w-3.5" />
-                Cartão emitido • {resultado.identidadeEstabelecimento}
-              </span>
-              <h2 className="mt-1.5 text-lg font-black text-slate-950 sm:text-xl">
-                {emailEnviado
-                  ? "Enviamos seu cartão de acesso por e-mail!"
-                  : "Concessão registrada — acione a ajuda para receber o código"}
-              </h2>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                {resultado.mensagem}{" "}
-                <strong className="text-slate-900">{resultado.emailMascarado}</strong>{" "}
-                (validade de{" "}
-                <span className="font-bold tabular-nums">{resultado.validadeDias} dias</span>{" "}
-                em avaliação Pro gratuita, sem cobrança automática).
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-5 flex flex-col gap-3 border-t border-emerald-100 pt-5 sm:flex-row sm:flex-wrap sm:items-center">
-          <Link
-            href={resultado.rotaAcesso || "/acesso"}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#087A35] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#06652D]"
-          >
-            <KeyRound className="h-4 w-4" />
-            <span>Já recebi — entrar apenas com o código</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-
-          <BotaoFalarEspecialista
-            origem="cartao_de_acesso_pos_envio"
-            rotulo="Não recebeu o e-mail? Ajuda com IA"
-          />
-
-          <button
-            type="button"
-            onClick={() => {
-              setResultado(null);
-              setErro(null);
-            }}
-            className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-xs font-bold text-slate-600 hover:bg-emerald-50 hover:text-[#06652D]"
-          >
-            Solicitar para outro e-mail
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div
       id="solicitar-cartao"
       className="rounded-3xl border border-emerald-900/15 bg-white p-5 shadow-md sm:p-7"
     >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-[#06652D]">
             <BadgeCheck className="h-3.5 w-3.5 text-[#087A35]" />
@@ -161,7 +99,7 @@ export function PreCadastroCartaoForm() {
           className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-4 text-xs font-bold text-[#06652D] transition hover:bg-emerald-100"
         >
           <KeyRound className="h-4 w-4 text-[#087A35]" />
-          <span>Já tenho meu código</span>
+          <span>Já tenho cartão ou voucher físico</span>
         </Link>
       </div>
 
@@ -196,6 +134,7 @@ export function PreCadastroCartaoForm() {
               placeholder="Ex.: Cantina da Praça"
               value={nomeEstabelecimento}
               onChange={(e) => setNomeEstabelecimento(e.target.value)}
+              disabled={enviando}
               className="min-h-11 rounded-xl border-emerald-900/20 bg-white text-base sm:text-sm"
             />
           </div>
@@ -216,6 +155,7 @@ export function PreCadastroCartaoForm() {
               placeholder="contato@seurestaurante.com.br"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              disabled={enviando}
               className="min-h-11 rounded-xl border-emerald-900/20 bg-white text-base sm:text-sm"
             />
           </div>
@@ -235,6 +175,7 @@ export function PreCadastroCartaoForm() {
               placeholder="(11) 99999-9999"
               value={whatsapp}
               onChange={(e) => setWhatsapp(e.target.value)}
+              disabled={enviando}
               className="min-h-11 rounded-xl border-emerald-900/20 bg-white text-base sm:text-sm"
             />
           </div>
@@ -246,6 +187,7 @@ export function PreCadastroCartaoForm() {
             required
             checked={aceitouTermos}
             onChange={(e) => setAceitouTermos(e.target.checked)}
+            disabled={enviando}
             className="mt-0.5 h-4 w-4 shrink-0 accent-[#087A35]"
           />
           <span>

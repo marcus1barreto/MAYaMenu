@@ -14,7 +14,6 @@ import {
   ArrowRight,
   ShieldCheck,
   BookOpen,
-  Tag,
 } from "lucide-react";
 import { CartaoConcessaoModal } from "./cartao-concessao-modal";
 import { validarVoucherPatrocinio } from "@/lib/b2b-service";
@@ -74,30 +73,6 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
       }
     }
   }, []);
-
-  const handleValidarVoucherAoSair = async () => {
-    const cod = voucherPatrocinio.trim().toUpperCase();
-    if (!cod) {
-      setPatrocinioValidado(null);
-      return;
-    }
-
-    try {
-      const res = await validarVoucherPatrocinio(cod);
-      if (res.valido && res.patrocinador && res.lote) {
-        setPatrocinioValidado({
-          patrocinadorNome: res.patrocinador.nomeFantasia,
-          campanhaNome: res.lote.nome,
-        });
-        setErro(null);
-      } else {
-        setPatrocinioValidado(null);
-        if (res.mensagem) setErro(res.mensagem);
-      }
-    } catch {
-      // Ignora erro momentâneo
-    }
-  };
 
   // Estado para transição do Cartão de Concessão Digital
   const [concessaoEmitida, setConcessaoEmitida] = useState<{
@@ -445,24 +420,16 @@ export function AdminLoginForm({ onLogado }: { onLogado?: () => void }) {
               />
             </div>
 
-            {/* Voucher de Patrocínio Opcional */}
-            <div className="space-y-1">
-              <label htmlFor="cadastro-voucher" className="text-xs font-bold uppercase tracking-wider text-neutral-700 flex items-center justify-between">
-                <span className="flex items-center gap-1">
-                  <Tag className="w-3.5 h-3.5 text-neutral-500" />
-                  Voucher de Patrocínio / Parceria
-                </span>
-                <span className="text-xs text-muted-foreground font-normal normal-case">Opcional</span>
-              </label>
-              <Input
-                id="cadastro-voucher"
-                type="text"
-                value={voucherPatrocinio}
-                onChange={(e) => setVoucherPatrocinio(e.target.value.toUpperCase())}
-                onBlur={handleValidarVoucherAoSair}
-                placeholder="Ex: PARCEIRO2026"
-                className="bg-neutral-50 border-neutral-200 text-neutral-900 placeholder:text-neutral-500 rounded-xl min-h-11 sm:min-h-10 text-base sm:text-sm font-mono uppercase focus:bg-white focus:border-primary focus:ring-1 focus:ring-primary"
-              />
+            {/* Atalho discreto para quem já possui cartão ou voucher físico (brinde) */}
+            <div className="rounded-xl border border-blue-100 bg-blue-50/50 px-3.5 py-2.5 text-xs text-slate-700">
+              Já possui um cartão por e-mail ou voucher físico (brinde)?{" "}
+              <Link
+                href="/acesso"
+                className="font-bold text-[#1456a0] underline underline-offset-2 hover:text-[#0f4582]"
+              >
+                Entrar direto pelo código em /acesso
+              </Link>
+              .
             </div>
 
             {/* Checkbox de Aceite LGPD Obrigatório */}
