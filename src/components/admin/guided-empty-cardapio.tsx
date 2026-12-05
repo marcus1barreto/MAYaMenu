@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Sparkles, ArrowRight, ArrowLeft, Check, Upload, PartyPopper, Loader2 } from "lucide-react";
+import { Sparkles, ArrowRight, ArrowLeft, Check, Camera, Upload, PartyPopper, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAYA_MEDIA_LIBRARY } from "@/lib/maya-media-library";
@@ -374,17 +374,37 @@ export function GuidedEmptyCardapio({
             </div>
           </div>
 
-          {/* OU FAZER UPLOAD DE FOTO PRÓPRIA */}
-          <div className="pt-1">
-            <label className="flex items-center justify-center w-full py-3 px-4 border-2 border-dashed border-neutral-300 hover:border-[#2874c7] rounded-xl cursor-pointer bg-neutral-50/70 hover:bg-blue-50/40 transition-all text-center gap-2 shadow-xs">
-              <Upload className="w-4 h-4 text-[#1456a0]" />
-              <span className="text-xs font-bold text-neutral-700">
-                {uploadPreview ? "Trocar foto do dispositivo" : "Ou envie uma foto do seu dispositivo / câmera"}
+          {/* OU TIRAR FOTO / ENVIAR DA GALERIA */}
+          <div className="pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label className="flex items-center justify-center w-full min-h-11 py-2.5 px-4 border-2 border-dashed border-[#1456a0]/45 hover:border-[#1456a0] rounded-xl cursor-pointer bg-[#1456a0]/5 hover:bg-[#1456a0]/10 transition-all text-center gap-2 shadow-xs">
+              <Camera className="w-4 h-4 text-[#1456a0] shrink-0" />
+              <span className="text-xs font-bold text-[#123b68]">
+                {uploadPreview ? "Tirar outra foto" : "Tirar foto com a câmera"}
               </span>
               <input
                 type="file"
                 accept="image/*"
-                onChange={handleFotoFile}
+                capture="environment"
+                onChange={(e) => {
+                  handleFotoFile(e);
+                  e.target.value = "";
+                }}
+                className="hidden"
+              />
+            </label>
+
+            <label className="flex items-center justify-center w-full min-h-11 py-2.5 px-4 border-2 border-dashed border-neutral-300 hover:border-[#2874c7] rounded-xl cursor-pointer bg-neutral-50/70 hover:bg-blue-50/40 transition-all text-center gap-2 shadow-xs">
+              <Upload className="w-4 h-4 text-[#1456a0] shrink-0" />
+              <span className="text-xs font-bold text-neutral-700">
+                {uploadPreview ? "Trocar pela galeria" : "Escolher da galeria"}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  handleFotoFile(e);
+                  e.target.value = "";
+                }}
                 className="hidden"
               />
             </label>

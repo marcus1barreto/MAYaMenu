@@ -948,6 +948,7 @@ export function AdminDashboard({
     setArquivoFoto(file);
     const objectUrl = URL.createObjectURL(file);
     setPreviewFoto(objectUrl);
+    e.target.value = "";
   };
 
   const handleRemoverFoto = () => {
@@ -2778,26 +2779,54 @@ export function AdminDashboard({
                       </div>
                     </div>
                   ) : (
-                    /* DROPZONE / SELETOR DE ARQUIVO */
-                    <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-border hover:border-primary rounded-2xl cursor-pointer bg-muted/20 hover:bg-muted/40 transition-all p-3 text-center">
-                      <div className="flex flex-col items-center justify-center">
-                        <div className="p-2 bg-primary/10 rounded-xl text-primary mb-1.5">
-                          <Upload className="w-4 h-4" />
-                        </div>
-                        <p className="text-xs font-bold text-foreground">
-                          Clique para enviar ou tirar foto real do prato
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Otimizada automaticamente até 800×800 px (WebP/JPEG leve) no Firebase Storage
-                        </p>
+                    /* AÇÕES SEPARADAS: CÂMERA TRASEIRA (capture="environment") VS. GALERIA */
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <label className="flex items-center gap-3 w-full min-h-14 border-2 border-dashed border-[#1456a0]/40 hover:border-[#1456a0] rounded-2xl cursor-pointer bg-[#1456a0]/5 hover:bg-[#1456a0]/10 transition-all p-3">
+                          <div className="p-2.5 bg-[#1456a0] rounded-xl text-white shrink-0 shadow-xs">
+                            <Camera className="w-4 h-4" />
+                          </div>
+                          <div className="text-left min-w-0">
+                            <p className="text-xs font-bold text-[#123b68] leading-tight">
+                              Tirar foto do prato
+                            </p>
+                            <p className="text-[11px] text-slate-600 leading-tight mt-0.5">
+                              Abre a câmera traseira
+                            </p>
+                          </div>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            onChange={handleFotoSelecionada}
+                            className="hidden"
+                          />
+                        </label>
+
+                        <label className="flex items-center gap-3 w-full min-h-14 border-2 border-dashed border-border hover:border-[#2874c7] rounded-2xl cursor-pointer bg-muted/20 hover:bg-muted/40 transition-all p-3">
+                          <div className="p-2.5 bg-[#1456a0]/10 rounded-xl text-[#1456a0] shrink-0">
+                            <Upload className="w-4 h-4" />
+                          </div>
+                          <div className="text-left min-w-0">
+                            <p className="text-xs font-bold text-foreground leading-tight">
+                              Escolher da galeria
+                            </p>
+                            <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">
+                              Fotos salvas no aparelho
+                            </p>
+                          </div>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleFotoSelecionada}
+                            className="hidden"
+                          />
+                        </label>
                       </div>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFotoSelecionada}
-                        className="hidden"
-                      />
-                    </label>
+                      <p className="text-[11px] text-muted-foreground text-center">
+                        Otimizada automaticamente até 800×800 px (WebP/JPEG leve) no Firebase Storage
+                      </p>
+                    </div>
                   )}
 
                   {/* BIBLIOTECA BASE MAYAMENU (OPÇÕES LEVES COMPARTILHADAS POR REFERÊNCIA) */}

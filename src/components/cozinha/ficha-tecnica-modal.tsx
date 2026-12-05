@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
+  Camera,
   Check,
   ChefHat,
   Clock,
@@ -290,6 +291,7 @@ export function FichaTecnicaEditorModal({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const inputFotoRef = useRef<HTMLInputElement | null>(null);
+  const inputCameraFotoRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open || !menuItem) return;
@@ -332,6 +334,7 @@ export function FichaTecnicaEditorModal({
     } finally {
       setEnviandoFoto(false);
       if (inputFotoRef.current) inputFotoRef.current.value = "";
+      if (inputCameraFotoRef.current) inputCameraFotoRef.current.value = "";
     }
   };
 
@@ -605,7 +608,16 @@ export function FichaTecnicaEditorModal({
                 <ImagePlus className="w-4 h-4 text-emerald-700" />
                 <span>Foto de Montagem (Opcional)</span>
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={inputCameraFotoRef}
+                  id="ficha-camera-foto"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleUploadFotoMontagem}
+                  className="hidden"
+                />
                 <input
                   ref={inputFotoRef}
                   id="ficha-upload-foto"
@@ -617,10 +629,9 @@ export function FichaTecnicaEditorModal({
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
                   disabled={enviandoFoto || salvando}
-                  onClick={() => inputFotoRef.current?.click()}
-                  className="min-h-11 sm:min-h-9 px-3 text-xs font-bold rounded-xl"
+                  onClick={() => inputCameraFotoRef.current?.click()}
+                  className="min-h-11 sm:min-h-9 px-3 text-xs font-bold rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white"
                 >
                   {enviandoFoto ? (
                     <>
@@ -629,10 +640,21 @@ export function FichaTecnicaEditorModal({
                     </>
                   ) : (
                     <>
-                      <ImagePlus className="w-3.5 h-3.5 mr-1.5" />
-                      Enviar foto de montagem
+                      <Camera className="w-3.5 h-3.5 mr-1.5" />
+                      Tirar foto
                     </>
                   )}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={enviandoFoto || salvando}
+                  onClick={() => inputFotoRef.current?.click()}
+                  className="min-h-11 sm:min-h-9 px-3 text-xs font-bold rounded-xl"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 mr-1.5" />
+                  Da galeria
                 </Button>
                 {fotoReferenciaUrl.trim() && (
                   <Button
