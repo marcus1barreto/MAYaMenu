@@ -352,7 +352,7 @@ export async function POST(request: Request) {
         identidadeEstabelecimento,
         nomeEstabelecimento,
         slug: slugFinal,
-        destino: "/admin/gerencial?secao=cardapio&onboarding=rapido",
+        destino: "/admin",
       },
       {
         headers: {

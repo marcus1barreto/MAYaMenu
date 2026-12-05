@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthProvider, useAuth } from "@/context/auth-context";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
 import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 import { AdminDashboard, type ModoPainelAdmin } from "@/components/admin/admin-dashboard";
+import { NaveMaeCentral } from "@/components/admin/nave-mae-central";
 import { EstabelecimentoSuspensoView } from "@/components/admin/estabelecimento-suspenso-view";
 import { TemaUsuarioProvider } from "@/context/tema-context";
 import { getStatusPlanoComercial } from "@/lib/licenca-limites";
@@ -16,8 +17,10 @@ import {
   sincronizarCookieSessao,
 } from "@/lib/superadmin-auth";
 
+type ModoShellAdmin = ModoPainelAdmin | "central";
+
 interface AdminRouteShellProps {
-  modo: ModoPainelAdmin;
+  modo: ModoShellAdmin;
   redirectRoot?: boolean;
 }
 
@@ -27,6 +30,9 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
   const searchParams = useSearchParams();
   const redirectTarget = searchParams.get("redirect");
   const secaoParam = searchParams.get("secao");
+  const [sessaoDeslocada, setSessaoDeslocada] = useState(false);
+  const [sessaoTopoLocalId, setSessaoTopoLocalId] = useState<string | null>(null);
+  const registrandoTopoRef = useRef<string | null>(null);
   const ehContaSuperAdmin = Boolean(
     user && !user.isAnonymous && (role === "superadmin" || isEmailSuperAdmin(user.email))
   );
@@ -60,7 +66,7 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
         if (modo !== "gerencial" || redirectRoot) router.replace("/admin/gerencial");
         return;
       }
-      if (redirectRoot && restaurante) {
+      if ((redirectRoot || modo === "central") && restaurante) {
         const searchAtual =
           typeof window !== "undefined" ? window.location.search : "";
         router.replace(`/admin/operacao${searchAtual}`);
@@ -68,15 +74,20 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
       return;
     }
 
-    // Essencial e acesso expirado só podem entrar no gerencial/cardápio,
-    // mesmo quando alguém tenta abrir /admin/setup ou /admin/operacao diretamente.
+    // Essencial e acesso expirado podem entrar na Central (Nave-Mãe) e no gerencial/cardápio,
+    // mas não em /admin/operacao.
     const planoSemOperacao = Boolean(
       restaurante &&
       !ehContaSuperAdmin &&
       ["essencial", "trial_expired"].includes(getStatusPlanoComercial(restaurante))
     );
     const destinoEhGerencial = typeof redirectTarget === "string" && redirectTarget.startsWith("/admin/gerencial");
-    if (planoSemOperacao && (modo !== "gerencial" || redirectRoot || (redirectTarget && !destinoEhGerencial))) {
+    if (
+      planoSemOperacao &&
+      ((modo !== "gerencial" && modo !== "central" && modo !== "setup") ||
+        redirectRoot ||
+        (redirectTarget && !destinoEhGerencial))
+    ) {
       router.replace(destinoEhGerencial ? redirectTarget : "/admin/gerencial");
       return;
     }
@@ -113,6 +124,99 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
       router.replace(`/admin/operacao${searchAtual}`);
     }
   }, [carregando, user, redirectTarget, alvoPrivilegiado, ehContaSuperAdmin, restaurante, redirectRoot, router, modo]);
+
+  // Exclusividade da Nave-Mãe: garante no máximo 1 sessão principal (proprietário) ativa por estabelecimento
+  useEffect(() => {
+    if (carregando || !user || user.isAnonymous || !restaurante?.id) return;
+    if (user.uid.startsWith("qr_setor_") || user.uid.startsWith("pin_")) return;
+    if (restaurante.ownerId && restaurante.ownerId !== user.uid) return;
+
+    const chaveStorage = `mayamenu_sessao_topo_${restaurante.id}`;
+    const jaSalva =
+      typeof window !== "undefined" ? window.sessionStorage.getItem(chaveStorage) : null;
+
+    if (jaSalva && sessaoTopoLocalId === jaSalva) {
+      return;
+    }
+
+    if (registrandoTopoRef.current === restaurante.id) return;
+    registrandoTopoRef.current = restaurante.id;
+
+    let cancelado = false;
+    (async () => {
+      try {
+        const idToken = await user.getIdToken();
+        const res = await fetch("/api/admin/sessao-topo", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify(jaSalva ? { sessaoId: jaSalva } : {}),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!cancelado && res.ok && typeof data?.sessaoTopoId === "string") {
+          if (typeof window !== "undefined") {
+            window.sessionStorage.setItem(chaveStorage, data.sessaoTopoId);
+          }
+          setSessaoTopoLocalId(data.sessaoTopoId);
+          setSessaoDeslocada(false);
+        }
+      } catch {
+        // Não bloqueia o uso em caso de oscilação momentânea de rede
+      } finally {
+        if (!cancelado) {
+          registrandoTopoRef.current = null;
+        }
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [carregando, user, restaurante?.id, restaurante?.ownerId, sessaoTopoLocalId]);
+
+  useEffect(() => {
+    if (!user || !restaurante?.id || !sessaoTopoLocalId) return;
+    if (user.uid.startsWith("qr_setor_") || user.uid.startsWith("pin_")) return;
+    const ativaNoBanco = restaurante.sessaoTopoAtiva?.id;
+    if (ativaNoBanco && ativaNoBanco !== sessaoTopoLocalId) {
+      if (typeof window !== "undefined") {
+        window.sessionStorage.removeItem(`mayamenu_sessao_topo_${restaurante.id}`);
+      }
+      setSessaoTopoLocalId(null);
+      setSessaoDeslocada(true);
+      void logout();
+    }
+  }, [user, restaurante?.id, restaurante?.sessaoTopoAtiva?.id, sessaoTopoLocalId, logout]);
+
+  if (sessaoDeslocada) {
+    return (
+      <div className="min-h-screen bg-[#f6f8fc] flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-md space-y-4 text-center">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-[#1456a0]/10 text-[#1456a0] flex items-center justify-center font-black text-xl">
+            !
+          </div>
+          <h1 className="text-lg font-black text-[#0f2942]">
+            Sessão encerrada neste aparelho
+          </h1>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Uma nova sessão principal (Nave-Mãe) foi aberta em outro dispositivo. Por segurança, apenas uma sessão principal pode permanecer ativa por vez.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSessaoDeslocada(false);
+              router.replace("/acesso");
+            }}
+            className="w-full min-h-12 rounded-2xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-sm transition-colors"
+          >
+            Entrar novamente com Código do Cartão
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (carregando) {
     return (
@@ -294,6 +398,15 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
   // Guard de Suspensão de Estabelecimento em Tempo Real
   if (restaurante.suspenso || restaurante.configuracoes?.suspenso) {
     return <EstabelecimentoSuspensoView restaurante={restaurante} />;
+  }
+
+  // Central de Módulos da Nave-Mãe (exclusiva do proprietário)
+  if (modo === "central") {
+    return (
+      <TemaUsuarioProvider scope="admin" fallbackTemaRestaurante={restaurante.configuracoes?.tema}>
+        <NaveMaeCentral />
+      </TemaUsuarioProvider>
+    );
   }
 
   return (

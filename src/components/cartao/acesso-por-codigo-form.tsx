@@ -81,7 +81,7 @@ export function AcessoPorCodigoForm() {
       router.replace(
         typeof data.destino === "string" && data.destino.startsWith("/")
           ? data.destino
-          : "/admin/gerencial?secao=cardapio&onboarding=rapido"
+          : "/admin"
       );
     } catch (err) {
       setStatusMensagem(null);

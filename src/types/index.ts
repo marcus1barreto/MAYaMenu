@@ -38,11 +38,16 @@ export interface TenantModulos {
 export interface Restaurante {
   id: string;
   ownerId: string; // ID do Firebase Auth do lojista
+  identidadeEstabelecimento?: string; // Ex: "MY-90326447"
   slug: string; // Ex: "burger-do-marcus"
   nome: string;
   uf?: string; // UF padronizada (ex: "SP", "RJ", "MG") — semente silenciosa
   municipio?: string; // Município padronizado (ex: "São Paulo") — semente silenciosa
   modulos?: Partial<TenantModulos>;
+  sessaoTopoAtiva?: {
+    id: string;
+    iniciadaEm: string;
+  } | null;
   plano?: PlanoTipo; // 'free' legado | 'essencial' | 'pro' | 'enterprise'
   planoAdminOverride?: PlanoTipo; // alteração administrativa explícita, sem reescrever o contrato original
   trialInicioEm?: string;

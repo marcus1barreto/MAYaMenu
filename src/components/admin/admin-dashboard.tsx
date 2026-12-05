@@ -75,6 +75,7 @@ import {
   Lock,
   Sparkles,
   BarChart3,
+  ArrowLeft,
   ArrowUpRight,
   ArrowUp,
   ArrowDown,
@@ -1178,8 +1179,18 @@ export function AdminDashboard({
 
       {/* BARRA SUPERIOR DO PAINEL SEPARADA POR CONTEXTO DE ROTA */}
       <header className="px-4 sm:px-6 py-3 bg-card border-b border-border flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#1456a0] flex items-center justify-center font-black text-white shadow-md">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          {user && !user.uid.startsWith("qr_setor_") && !user.uid.startsWith("pin_") && (
+            <Link
+              href="/admin"
+              className="min-h-11 sm:min-h-10 px-3 rounded-xl border border-[#1456a0]/25 bg-[#1456a0]/8 hover:bg-[#1456a0] text-[#123b68] hover:text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors shrink-0"
+              title="Voltar para a Central de Módulos"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span>Central</span>
+            </Link>
+          )}
+          <div className="w-9 h-9 rounded-xl bg-[#1456a0] flex items-center justify-center font-black text-white shadow-md shrink-0">
             M
           </div>
           <div>
