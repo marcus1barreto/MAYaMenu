@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { signInWithCustomToken } from "firebase/auth";
+import {
+  signInWithCustomToken,
+  signInWithEmailAndPassword,
+} from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import {
   AlertCircle,
@@ -53,7 +56,15 @@ export function AcessoPorCodigoForm() {
       });
 
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.sucesso || !data?.customToken) {
+      const temToken = typeof data?.customToken === "string" && data.customToken.length > 0;
+      const temCredencialSessao =
+        data?.authMode === "credentials" &&
+        typeof data?.sessionEmail === "string" &&
+        typeof data?.sessionPassword === "string" &&
+        data.sessionEmail.length > 0 &&
+        data.sessionPassword.length > 0;
+
+      if (!res.ok || !data?.sucesso || (!temToken && !temCredencialSessao)) {
         throw new Error(
           data?.error ||
             "Não foi possível validar seu código. Confira os caracteres ou peça ajuda abaixo."
@@ -61,7 +72,11 @@ export function AcessoPorCodigoForm() {
       }
 
       setStatusMensagem("Autenticando sua sessão e preparando o cardápio...");
-      await signInWithCustomToken(auth, data.customToken);
+      if (temToken) {
+        await signInWithCustomToken(auth, data.customToken);
+      } else {
+        await signInWithEmailAndPassword(auth, data.sessionEmail, data.sessionPassword);
+      }
 
       router.replace(
         typeof data.destino === "string" && data.destino.startsWith("/")
@@ -163,7 +178,7 @@ export function AcessoPorCodigoForm() {
         <div className="flex flex-col items-center gap-2.5 pt-1">
           <BotaoFalarEspecialista
             origem="acesso_por_codigo"
-            rotulo="Problemas com o código? Ajuda por E-mail com IA"
+            rotulo="Problemas com o código? Ajuda com IA"
           />
           <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-slate-600">
             <Link

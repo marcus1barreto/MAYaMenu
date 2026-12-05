@@ -184,6 +184,8 @@ export async function POST(request: Request) {
       try {
         await adminAuth.createUser({
           uid: uidGerado,
+          email: `acesso-${uidGerado}@sessao.mayamenu.local`,
+          emailVerified: true,
           displayName: nomeEstabelecimento.slice(0, 100),
         });
         ownerUid = uidGerado;
@@ -305,20 +307,59 @@ export async function POST(request: Request) {
       });
     }
 
-    const customToken = await adminAuth.createCustomToken(ownerUid, {
-      role: "owner",
-      restauranteId: ownerUid,
-    });
+    let customToken: string | null = null;
+    let sessionEmail: string | null = null;
+    let sessionPassword: string | null = null;
 
-    return NextResponse.json({
-      sucesso: true,
-      customToken,
-      restauranteId: ownerUid,
-      identidadeEstabelecimento,
-      nomeEstabelecimento,
-      slug: slugFinal,
-      destino: "/admin/gerencial?secao=cardapio&onboarding=rapido",
-    });
+    try {
+      customToken = await adminAuth.createCustomToken(ownerUid, {
+        role: "owner",
+        restauranteId: ownerUid,
+      });
+    } catch (tokenErr) {
+      // Em ambientes Cloud Run / Firebase App Hosting sem permissão iam.serviceAccounts.signBlob,
+      // createCustomToken falha. Rotacionamos uma senha criptográfica descartável para autenticar
+      // o mesmo UID com claims owner sem exigir e-mail nem senha do usuário.
+      console.warn(
+        "[validar-codigo] createCustomToken indisponível, usando credencial de sessão descartável:",
+        tokenErr instanceof Error ? tokenErr.message : tokenErr
+      );
+
+      const userRecord = await adminAuth.getUser(ownerUid);
+      const emailSessao =
+        userRecord.email || `acesso-${ownerUid}@sessao.mayamenu.local`;
+      const senhaSessao = `Mm!${crypto.randomBytes(24).toString("base64url")}`;
+
+      await adminAuth.updateUser(ownerUid, {
+        email: emailSessao,
+        emailVerified: true,
+        password: senhaSessao,
+      });
+
+      sessionEmail = emailSessao;
+      sessionPassword = senhaSessao;
+    }
+
+    return NextResponse.json(
+      {
+        sucesso: true,
+        authMode: customToken ? "custom_token" : "credentials",
+        ...(customToken ? { customToken } : {}),
+        ...(sessionEmail && sessionPassword
+          ? { sessionEmail, sessionPassword }
+          : {}),
+        restauranteId: ownerUid,
+        identidadeEstabelecimento,
+        nomeEstabelecimento,
+        slug: slugFinal,
+        destino: "/admin/gerencial?secao=cardapio&onboarding=rapido",
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
+    );
   } catch (err) {
     console.error("[validar-codigo] Falha ao ativar/emitir sessão:", err);
     return NextResponse.json(

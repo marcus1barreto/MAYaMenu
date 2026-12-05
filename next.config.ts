@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingIncludes: {
     "/api/help/ask": ["./docs/help/**/*"],
+    "/api/acesso/pre-cadastro": ["./src/assets/fonts/**/*"],
+    "/api/acesso/cartao-imagem": ["./src/assets/fonts/**/*"],
   },
   images: {
     remotePatterns: [
