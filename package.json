@@ -18,6 +18,7 @@
     "test:storage": "npx firebase emulators:exec --project mayamenu-bd --only storage \"node tests/storage-rules.test.js\""
   },
   "dependencies": {
+    "@azure/communication-email": "^1.1.0",
     "@base-ui/react": "^1.9.0",
     "@types/qrcode": "^1.5.6",
     "canvas-confetti": "^1.9.4",

@@ -4,7 +4,19 @@
 // Regra de ouro: zero dependências de Mesa, Garçom ou Comanda.
 
 import crypto from "node:crypto";
+import { EmailClient, type EmailMessage } from "@azure/communication-email";
 import { descreverRotaAtual, type HelpAssuntoTicket, type HelpHistoricoMensagem } from "./help-suggestions";
+
+function limparValorEnv(raw?: string | null): string {
+  const s = String(raw || "").trim();
+  if (
+    (s.startsWith('"') && s.endsWith('"')) ||
+    (s.startsWith("'") && s.endsWith("'"))
+  ) {
+    return s.slice(1, -1).trim();
+  }
+  return s;
+}
 
 export const ACS_EMAIL_API_VERSION = "2023-03-31";
 export const EMAIL_SUPORTE_PADRAO = "suporte@mayamenu.com.br";
@@ -44,16 +56,17 @@ export interface ResultadoEnvioEmailAcs {
 export function parsearAcsConnectionString(
   connectionString?: string | null
 ): { endpoint: string; accessKey: string } | null {
-  if (!connectionString || typeof connectionString !== "string") return null;
+  const limpa = limparValorEnv(connectionString);
+  if (!limpa) return null;
 
   let endpoint = "";
   let accessKey = "";
 
-  for (const parte of connectionString.split(";")) {
+  for (const parte of limpa.split(";")) {
     const idx = parte.indexOf("=");
     if (idx === -1) continue;
     const chave = parte.slice(0, idx).trim().toLowerCase();
-    const valor = parte.slice(idx + 1).trim();
+    const valor = limparValorEnv(parte.slice(idx + 1));
     if (chave === "endpoint") endpoint = valor.replace(/\/+$/, "");
     else if (chave === "accesskey") accessKey = valor;
   }
@@ -72,7 +85,7 @@ export function parsearAcsConnectionString(
 export function obterConfigAcsEmail(
   env: Record<string, string | undefined> = process.env
 ): AcsEmailConfig | null {
-  const senderAddress = (env.AZURE_COMMUNICATION_SENDER_ADDRESS || "").trim();
+  const senderAddress = limparValorEnv(env.AZURE_COMMUNICATION_SENDER_ADDRESS);
   if (!senderAddress || !senderAddress.includes("@")) {
     return null;
   }
@@ -88,10 +101,8 @@ export function obterConfigAcsEmail(
     };
   }
 
-  const endpoint = (env.AZURE_COMMUNICATION_ENDPOINT || "")
-    .trim()
-    .replace(/\/+$/, "");
-  const accessKey = (env.AZURE_COMMUNICATION_ACCESS_KEY || "").trim();
+  const endpoint = limparValorEnv(env.AZURE_COMMUNICATION_ENDPOINT).replace(/\/+$/, "");
+  const accessKey = limparValorEnv(env.AZURE_COMMUNICATION_ACCESS_KEY);
 
   if (!endpoint || !accessKey || !/^https:\/\/[^/\s]+/i.test(endpoint)) {
     return null;
@@ -175,6 +186,73 @@ export async function enviarEmailViaAcs(
   const config = deps?.config !== undefined ? deps.config : obterConfigAcsEmail();
   if (!config) {
     return { status: "pendente_configuracao" };
+  }
+
+  // Em produção (quando nenhum fetchFn mockado é injetado), usa o SDK oficial da Microsoft
+  // (@azure/communication-email), garantindo assinatura HMAC-SHA256 oficial e compatibilidade total.
+  if (!deps?.fetchFn) {
+    try {
+      const connStr = `endpoint=${config.endpoint}/;accesskey=${config.accessKey}`;
+      const client = new EmailClient(connStr);
+      const message: EmailMessage = {
+        senderAddress: config.senderAddress,
+        content: {
+          subject: payload.assunto,
+          plainText: payload.textoSimples,
+          html: payload.html,
+        },
+        recipients: {
+          to: payload.para.map((r) => ({
+            address: r.address,
+            ...(r.displayName ? { displayName: r.displayName } : {}),
+          })),
+        },
+        ...(payload.responderPara
+          ? {
+              replyTo: [
+                {
+                  address: payload.responderPara.address,
+                  ...(payload.responderPara.displayName
+                    ? { displayName: payload.responderPara.displayName }
+                    : {}),
+                },
+              ],
+            }
+          : {}),
+        ...(Array.isArray(payload.anexos) && payload.anexos.length > 0
+          ? {
+              attachments: payload.anexos.map((anexo) => ({
+                name: anexo.nome,
+                contentType: anexo.tipoConteudo,
+                contentInBase64: anexo.conteudoBase64,
+              })),
+            }
+          : {}),
+      };
+
+      const poller = await client.beginSend(message);
+      const state = poller.getOperationState();
+      const opId = state.result?.id || undefined;
+      return {
+        status: "enviado",
+        operationId: opId,
+      };
+    } catch (err: unknown) {
+      const e = err as { statusCode?: number; code?: string; message?: string };
+      const detalhe = [
+        e?.statusCode ? `HTTP ${e.statusCode}` : null,
+        e?.code ? String(e.code) : null,
+        e?.message ? String(e.message) : null,
+      ]
+        .filter(Boolean)
+        .join(" — ")
+        .slice(0, 220);
+      console.error("[acs-email] Falha no envio via EmailClient:", detalhe || err);
+      return {
+        status: "erro_envio",
+        erro: detalhe ? `ACS SDK ${detalhe}` : "Falha no envio via ACS Email SDK",
+      };
+    }
   }
 
   const url = `${config.endpoint}/emails:send?api-version=${ACS_EMAIL_API_VERSION}`;
