@@ -99,22 +99,35 @@ export function NaveMaeCentral() {
     setTokensQr(carregados);
   }, [restaurante?.id, restaurante?.acessosSetores]);
 
-  const handleGerarQrSetor = async (setor: SetorQrAcesso, titulo: string, dica: string) => {
+  const handleGerarQrSetor = async (
+    setor: SetorQrAcesso,
+    titulo: string,
+    dica: string,
+    forcarRotacao = false
+  ) => {
     if (!restaurante?.id) return;
     setGerandoQrSetor(setor);
     try {
+      const jaAtivoNoBanco = Boolean(restaurante.acessosSetores?.[setor]?.ativo);
+      const acao: "emitir" | "rotacionar" =
+        forcarRotacao || jaAtivoNoBanco ? "rotacionar" : "emitir";
+
       const fn = httpsCallable<
-        { restauranteId: string; setor: SetorQrAcesso; acao: "gerar" },
-        { token: string; versao: number }
+        { restauranteId: string; setor: SetorQrAcesso; acao: "emitir" | "rotacionar" },
+        { token?: string; versao?: number }
       >(functions, "gerenciarQrAcessoSetor");
 
       const res = await fn({
         restauranteId: restaurante.id,
         setor,
-        acao: "gerar",
+        acao,
       });
 
-      const { token, versao } = res.data;
+      const token = res.data?.token;
+      if (!token) {
+        throw new Error("O servidor não retornou o token do QR Code.");
+      }
+      const versao = typeof res.data?.versao === "number" ? res.data.versao : 1;
       salvarTokenQrSetorCache(restaurante.id, setor, token, versao);
       setTokensQr((prev) => ({ ...prev, [setor]: token }));
 
@@ -125,7 +138,12 @@ export function NaveMaeCentral() {
         token
       );
       setQrAmpliado({ titulo, setor, url, dica });
-      notificarToast(`QR Code de ${titulo} pronto para leitura.`, "sucesso");
+      notificarToast(
+        acao === "rotacionar"
+          ? `Novo QR Code de ${titulo} gerado (o anterior foi substituído).`
+          : `QR Code de ${titulo} pronto para leitura.`,
+        "sucesso"
+      );
     } catch (err) {
       notificarToast(
         traduzirErroUsuario(
@@ -512,7 +530,8 @@ export function NaveMaeCentral() {
                     handleGerarQrSetor(
                       qrAmpliado.setor,
                       qrAmpliado.titulo,
-                      qrAmpliado.dica
+                      qrAmpliado.dica,
+                      true
                     )
                   }
                   className="min-h-11 flex-1 rounded-2xl text-xs font-bold gap-1.5"
