@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -23,9 +23,10 @@ interface CrachaScannerModalProps {
 export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScannerModalProps) {
   const [iniciando, setIniciando] = useState(false);
   const [erroCamera, setErroCamera] = useState<string | null>(null);
-  const [crachaSucesso, setCrachaSucesso] = useState<CrachaPayload | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const parandoRef = useRef(false);
+  const jaLidoRef = useRef(false);
   const onCloseRef = useRef(onClose);
   const onCrachaLidoRef = useRef(onCrachaLido);
   const leitorId = "cracha-qr-reader-container";
@@ -35,27 +36,104 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
     onCrachaLidoRef.current = onCrachaLido;
   }, [onClose, onCrachaLido]);
 
+  const pararScannerComSeguranca = useCallback(async () => {
+    if (parandoRef.current) return;
+    parandoRef.current = true;
+    try {
+      const inst = scannerRef.current;
+      scannerRef.current = null;
+      if (inst) {
+        try {
+          if (inst.isScanning) {
+            await inst.stop();
+          }
+        } catch {
+          // Ignora erro se já estava parado
+        }
+        try {
+          inst.clear();
+        } catch {
+          // Ignora erro se o nó DOM já foi desmontado
+        }
+      }
+
+      // Garante liberação imediata das tracks da câmera traseira no Android Chrome
+      if (typeof document !== "undefined") {
+        const container = document.getElementById(leitorId);
+        const videos = container?.querySelectorAll("video") || [];
+        videos.forEach((video) => {
+          const stream = video.srcObject as MediaStream | null;
+          if (stream) {
+            stream.getTracks().forEach((track) => {
+              try {
+                track.stop();
+              } catch {
+                // Ignora
+              }
+            });
+            video.srcObject = null;
+          }
+        });
+      }
+    } finally {
+      parandoRef.current = false;
+    }
+  }, []);
+
   useEffect(() => {
     if (!isOpen) {
-      if (scannerRef.current) {
-        scannerRef.current
-          .stop()
-          .then(() => {
-            scannerRef.current?.clear();
-            scannerRef.current = null;
-          })
-          .catch(() => {});
-      }
-      setCrachaSucesso(null);
+      jaLidoRef.current = false;
+      void pararScannerComSeguranca();
       setErroCamera(null);
       return;
     }
 
+    jaLidoRef.current = false;
     setIniciando(true);
     setErroCamera(null);
-    setCrachaSucesso(null);
+
+    let cancelado = false;
+
+    const processarLeitura = async (decodedText: string) => {
+      if (jaLidoRef.current || cancelado) return;
+
+      let payload: CrachaPayload | null = null;
+      try {
+        const textoLimpo = decodedText.trim();
+        if (textoLimpo.startsWith("{")) {
+          const parsed = JSON.parse(textoLimpo) as Partial<CrachaPayload>;
+          if (parsed && typeof parsed.crachaToken === "string" && parsed.crachaToken.length >= 8) {
+            payload = {
+              tipo: parsed.tipo,
+              restauranteId: parsed.restauranteId,
+              crachaToken: parsed.crachaToken,
+              membroId: parsed.membroId,
+              nome: parsed.nome,
+            };
+          }
+        } else if (textoLimpo.length >= 16) {
+          payload = { crachaToken: textoLimpo };
+        }
+      } catch {
+        setErroCamera("Formato de QR Code inválido.");
+        return;
+      }
+
+      if (!payload) {
+        setErroCamera("QR Code lido não é um crachá de colaborador válido.");
+        return;
+      }
+
+      jaLidoRef.current = true;
+      // Para e libera 100% a câmera ANTES de desmontar o modal para evitar crash do renderer no Android Chrome
+      await pararScannerComSeguranca();
+      if (cancelado) return;
+      onCloseRef.current();
+      onCrachaLidoRef.current(payload);
+    };
 
     const timer = setTimeout(async () => {
+      if (cancelado) return;
       try {
         const html5Qr = new Html5Qrcode(leitorId, {
           formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
@@ -63,96 +141,61 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
         });
         scannerRef.current = html5Qr;
 
-        await html5Qr.start(
-          { facingMode: "environment" }, // câmera traseira por padrão para escanear crachá
-          {
-            fps: 10,
-            qrbox: { width: 250, height: 250 },
-            aspectRatio: 1.0,
-          },
-          (decodedText) => {
-            try {
-              let parsed: any = null;
-              if (decodedText.startsWith("{")) {
-                parsed = JSON.parse(decodedText);
-              }
-              if (parsed && parsed.crachaToken) {
-                setCrachaSucesso(parsed);
-                if (scannerRef.current) {
-                  scannerRef.current.stop().catch(() => {});
-                }
-                onCrachaLidoRef.current(parsed);
-                onCloseRef.current();
-              } else if (decodedText.length >= 16) {
-                // Token puro
-                const payload: CrachaPayload = { crachaToken: decodedText };
-                setCrachaSucesso(payload);
-                if (scannerRef.current) {
-                  scannerRef.current.stop().catch(() => {});
-                }
-                onCrachaLidoRef.current(payload);
-                onCloseRef.current();
-              } else {
-                setErroCamera("QR Code lido não é um crachá de colaborador válido.");
-              }
-            } catch {
-              setErroCamera("Formato de QR Code inválido.");
-            }
-          },
-          () => {}
-        );
-        setIniciando(false);
-      } catch (err: unknown) {
-        // Tenta fallback com câmera frontal (ex: notebooks ou tablets sem câmera traseira)
+        const configLeitor = {
+          fps: 8,
+          qrbox: { width: 220, height: 220 },
+          aspectRatio: 1.0,
+        };
+
         try {
-          if (scannerRef.current) {
-            await scannerRef.current.start(
-              { facingMode: "user" },
-              { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
-              (decodedText) => {
-                try {
-                  const parsed = decodedText.startsWith("{") ? JSON.parse(decodedText) : null;
-                  const payload = parsed?.crachaToken ? parsed : { crachaToken: decodedText };
-                  setCrachaSucesso(payload);
-                  scannerRef.current?.stop().catch(() => {});
-                  onCrachaLidoRef.current(payload);
-                  onCloseRef.current();
-                } catch {
-                  setErroCamera("Formato inválido.");
-                }
-              },
-              () => {}
-            );
-            setIniciando(false);
-            return;
-          }
+          await html5Qr.start(
+            { facingMode: "environment" },
+            configLeitor,
+            (decodedText) => {
+              void processarLeitura(decodedText);
+            },
+            () => {}
+          );
         } catch {
-          const msg =
-            err instanceof Error && err.message.toLowerCase().includes("permission")
-              ? "Permissão da câmera negada. Libere o acesso à câmera no navegador e tente novamente."
-              : "Não foi possível acessar a câmera deste dispositivo.";
-          setErroCamera(msg);
+          if (cancelado || !scannerRef.current) return;
+          await html5Qr.start(
+            { facingMode: "user" },
+            configLeitor,
+            (decodedText) => {
+              void processarLeitura(decodedText);
+            },
+            () => {}
+          );
+        }
+
+        if (!cancelado) {
           setIniciando(false);
         }
+      } catch (err: unknown) {
+        if (cancelado) return;
+        const msg =
+          err instanceof Error && err.message.toLowerCase().includes("permission")
+            ? "Permissão da câmera negada. Libere o acesso à câmera no navegador e tente novamente."
+            : "Não foi possível acessar a câmera deste dispositivo.";
+        setErroCamera(msg);
+        setIniciando(false);
       }
     }, 300);
 
     return () => {
+      cancelado = true;
       clearTimeout(timer);
-      if (scannerRef.current) {
-        scannerRef.current
-          .stop()
-          .then(() => {
-            scannerRef.current?.clear();
-            scannerRef.current = null;
-          })
-          .catch(() => {});
-      }
+      void pararScannerComSeguranca();
     };
-  }, [isOpen, tentativa]);
+  }, [isOpen, tentativa, pararScannerComSeguranca]);
+
+  const handleFechar = async () => {
+    await pararScannerComSeguranca();
+    onClose();
+  };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && void handleFechar()}>
       <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto p-6 bg-card text-foreground rounded-3xl border border-border shadow-2xl">
         <DialogHeader className="flex flex-row items-center justify-between pb-3 pr-10 border-b border-border">
           <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
@@ -198,7 +241,7 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
           <Button
             type="button"
             variant="outline"
-            onClick={onClose}
+            onClick={() => void handleFechar()}
             className="w-full h-11 rounded-xl text-xs font-bold"
           >
             Cancelar
@@ -208,4 +251,3 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
     </Dialog>
   );
 }
-
