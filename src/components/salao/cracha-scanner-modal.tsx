@@ -64,7 +64,7 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
         scannerRef.current = html5Qr;
 
         await html5Qr.start(
-          { facingMode: "user" }, // câmera frontal por padrão para crachá de funcionário
+          { facingMode: "environment" }, // câmera traseira por padrão para escanear crachá
           {
             fps: 10,
             qrbox: { width: 250, height: 250 },
@@ -103,11 +103,11 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
         );
         setIniciando(false);
       } catch (err: unknown) {
-        // Tenta fallback com câmera ambiente traseira
+        // Tenta fallback com câmera frontal (ex: notebooks ou tablets sem câmera traseira)
         try {
           if (scannerRef.current) {
             await scannerRef.current.start(
-              { facingMode: "environment" },
+              { facingMode: "user" },
               { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1.0 },
               (decodedText) => {
                 try {
