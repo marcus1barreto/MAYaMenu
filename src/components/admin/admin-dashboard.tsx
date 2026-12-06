@@ -77,6 +77,7 @@ import {
   BarChart3,
   ArrowLeft,
   ArrowUpRight,
+  MoreHorizontal,
   ArrowUp,
   ArrowDown,
   Pin,
@@ -155,6 +156,7 @@ export function AdminDashboard({
   const [carregandoCardapio, setCarregandoCardapio] = useState(true);
   const [tourForcadoAberto, setTourForcadoAberto] = useState(false);
   const [modalEspecialistaAberto, setModalEspecialistaAberto] = useState(false);
+  const [maisAcoesCardapioAberto, setMaisAcoesCardapioAberto] = useState(false);
   const [fichasPorItem, setFichasPorItem] = useState<Record<string, FichaTecnicaItem>>({});
   const [itemEditandoFicha, setItemEditandoFicha] = useState<MenuItem | null>(null);
   const [modoOperacao, setModoOperacao] = useState<"com_garcom" | "hibrido" | "balcao">(
@@ -1193,24 +1195,24 @@ export function AdminDashboard({
           <div className="w-9 h-9 rounded-xl bg-[#1456a0] flex items-center justify-center font-black text-white shadow-md shrink-0">
             M
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-lg font-black tracking-tight leading-tight">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h1 className="text-base sm:text-lg font-black tracking-tight leading-tight truncate">
                 {restaurante?.nome || "Painel MAYaMenu"}
               </h1>
               {restaurante?.patrocinio?.ativo ? (
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1 shrink-0 shadow-2xs">
+                <span className="hidden sm:inline-flex text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 items-center gap-1 shrink-0 shadow-2xs">
                   <Sparkles className="w-2.5 h-2.5 text-amber-600" />
                   Patrocinado por {restaurante.patrocinio.patrocinadorNome}
                 </span>
               ) : (statusPlanoComercial === "pro" || statusPlanoComercial === "trial") ? (
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1 shrink-0 shadow-2xs">
-                  <Sparkles className="w-2.5 h-2.5 text-emerald-600" />
+                <span className="hidden sm:inline-flex text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-[#123b68] border border-blue-200 items-center gap-1 shrink-0 shadow-2xs">
+                  <Sparkles className="w-2.5 h-2.5 text-[#1456a0]" />
                    {statusPlanoComercial === "trial" ? "Avaliação Pro • 30 dias" : "Plano Pro ativo"}
                 </span>
               ) : (
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <div className="hidden sm:flex items-center gap-1.5">
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-[#123b68] border border-blue-200">
                     {statusPlanoComercial === "essencial" ? "Plano Essencial" : statusPlanoComercial === "trial_expired" ? "Acesso expirado" : "Plano legado"}
                   </span>
                   {modo !== "operacao" && (
@@ -1226,18 +1228,27 @@ export function AdminDashboard({
                 </div>
               )}
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground truncate">
               {modo === "operacao"
-                ? "Operação ao Vivo • Salão & Balcão"
+                ? "Operação • Salão & Balcão"
                 : modo === "gerencial"
-                  ? "Gerencial • Cardápio & Resultados"
-                  : "Setup • Mesas, Equipe & Configurações"}
+                  ? "Cardápio & Resultados"
+                  : "Setup • Mesas, Equipe & Loja"}
             </p>
           </div>
         </div>
 
-        {/* SELETOR PRINCIPAL DE ROTAS: áreas operacionais somente para avaliação Pro/Pro */}
-        <nav aria-label="Alternar área do painel" className={`order-3 lg:order-none w-full lg:w-auto grid items-center gap-1 p-1 bg-muted/70 border border-border rounded-2xl shadow-2xs ${planoComOperacao ? "grid-cols-3 lg:flex" : "grid-cols-1"}`}>
+        {/* SELETOR PRINCIPAL DE ROTAS: no mobile a Nave-Mãe usa o botão ← Central (evita 3 barras empilhadas) */}
+        <nav
+          aria-label="Alternar área do painel"
+          className={`order-3 lg:order-none w-full lg:w-auto items-center gap-1 p-1 bg-muted/70 border border-border rounded-2xl shadow-2xs ${
+            user && !user.uid.startsWith("qr_setor_") && !user.uid.startsWith("pin_")
+              ? "hidden lg:flex"
+              : planoComOperacao
+                ? "grid grid-cols-3 lg:flex"
+                : "grid grid-cols-1"
+          }`}
+        >
           {planoComOperacao && (
             <Link href="/admin/operacao" className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${modo === "operacao" ? "bg-card text-foreground shadow-xs border border-border/80" : "text-muted-foreground hover:text-foreground"}`}>
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" /><span>Operação</span>
@@ -1245,11 +1256,11 @@ export function AdminDashboard({
             </Link>
           )}
           <Link href="/admin/gerencial" className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${modo === "gerencial" ? "bg-card text-foreground shadow-xs border border-border/80" : "text-muted-foreground hover:text-foreground"}`}>
-            <BarChart3 className="w-3.5 h-3.5 text-amber-500 shrink-0" /><span>Cardápio &amp; Gerencial</span>
+            <BarChart3 className="w-3.5 h-3.5 text-[#1456a0] shrink-0" /><span>Cardápio</span>
           </Link>
           {planoComOperacao && (
             <Link href="/admin/setup" className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1.5 ${modo === "setup" ? "bg-card text-foreground shadow-xs border border-border/80" : "text-muted-foreground hover:text-foreground"}`}>
-              <SlidersHorizontal className="w-3.5 h-3.5 text-primary shrink-0" /><span>Setup</span>
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#1456a0] shrink-0" /><span>Setup</span>
             </Link>
           )}
         </nav>
@@ -1274,7 +1285,7 @@ export function AdminDashboard({
               <Link
                 href={restaurante?.id ? `/cozinha?r=${encodeURIComponent(restaurante.id)}` : "/cozinha"}
                 target="_blank"
-                className="bg-card border border-border hover:bg-muted text-amber-900 font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 transition-colors"
+                className="hidden md:inline-flex bg-card border border-border hover:bg-muted text-amber-900 font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl items-center gap-1.5 transition-colors"
               >
                 <ChefHat className="w-4 h-4 text-amber-800" />
                 <span>KDS Cozinha</span>
@@ -1285,15 +1296,14 @@ export function AdminDashboard({
               <Link
                 href={moduloGarcomAtivo ? (restaurante?.id ? `/garcom?r=${encodeURIComponent(restaurante.id)}` : "/garcom") : "/precos"}
                 target="_blank"
-                className="relative group bg-card border border-border hover:bg-muted text-emerald-800 font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 shadow-2xs hover:border-emerald-300 transition-all"
+                className="hidden md:inline-flex relative group bg-card border border-border hover:bg-muted text-[#123b68] font-bold text-xs min-h-11 sm:min-h-10 px-3.5 rounded-xl items-center gap-1.5 shadow-2xs hover:border-blue-300 transition-all"
                 title={!moduloGarcomAtivo ? "Disponível no plano Pro" : "Abrir o Terminal de Pedidos e Atendimento do Garçom em nova aba"}
               >
-                <UtensilsCrossed className="w-4 h-4 text-emerald-700" />
-                 <span>Aplicativo do Garçom</span> {/* maiusculado e em pt-BR claro */}
-                 {/* substituições planeja`das: exp. KdsView, GarcomView, terminologia KDS, garçom e turnos a seguir */}
+                <UtensilsCrossed className="w-4 h-4 text-[#1456a0]" />
+                 <span>App Garçom</span>
                   {!moduloGarcomAtivo && (
                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-xs font-bold uppercase text-amber-900">
-                     Apenas PRO
+                     PRO
                    </span>
                   )}
                 <ExternalLink className="w-3 h-3 opacity-60" />
@@ -1456,42 +1466,37 @@ export function AdminDashboard({
         </div>
       )}
 
-      {/* SUB-NAVEGAÇÃO ESPECÍFICA DE GERENCIAL OU SETUP (OPERAÇÃO VAI DIRETO AO SALÃO) */}
+      {/* SUB-NAVEGAÇÃO 100% VISÍVEL NO MOBILE (SEM CORTE HORIZONTAL) */}
       {modo !== "operacao" && (
-        <div className="border-b border-border px-4 sm:px-6 bg-card/60">
-          <div className="flex items-center justify-between gap-2 max-w-5xl mx-auto overflow-x-auto py-1.5">
+        <div className="border-b border-border px-4 sm:px-6 bg-card/70">
+          <div className="max-w-5xl mx-auto py-2">
             {modo === "gerencial" ? (
-              <div className="flex items-center gap-1.5">
+              <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setAbaAtiva("cardapio")}
-                  className={`py-2 px-3.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${
+                  className={`min-h-11 sm:min-h-9 py-2 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
                     abaAtiva === "cardapio"
-                      ? "bg-primary/10 text-primary border border-primary/25 shadow-2xs"
+                      ? "bg-[#1456a0]/10 text-[#123b68] border border-[#1456a0]/30 shadow-2xs"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                   }`}
                 >
-                  <UtensilsCrossed className="w-4 h-4" />
-                  <span>Cardápio &amp; Itens ({itensCardapio.length})</span>
+                  <UtensilsCrossed className="w-4 h-4 text-[#1456a0] shrink-0" />
+                  <span>Cardápio ({itensCardapio.length})</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => { if (moduloAnalyticsAtivo) setAbaAtiva("analytics"); }}
                   disabled={!moduloAnalyticsAtivo}
-                  className={`py-2 px-3.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 relative group whitespace-nowrap ${
+                  className={`min-h-11 sm:min-h-9 py-2 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 relative group ${
                     abaAtiva === "analytics"
-                      ? "bg-primary/10 text-primary border border-primary/25 shadow-2xs"
+                      ? "bg-[#1456a0]/10 text-[#123b68] border border-[#1456a0]/30 shadow-2xs"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                   }`}
                 >
-                  <BarChart3 className="w-4 h-4 text-amber-500" />
-                  <span className="flex items-center gap-1.5">
-                    MAYa Inteligência
-                    <Badge className="bg-amber-500/15 text-amber-600 border border-amber-500/30 text-xs font-black uppercase px-1.5 py-0">
-                      PRO 🚀
-                    </Badge>
-                  </span>
+                  <BarChart3 className="w-4 h-4 text-[#1456a0] shrink-0" />
+                  <span>Inteligência</span>
                   {!moduloAnalyticsAtivo && (
                     <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity absolute left-1/2 -translate-x-1/2 top-full mt-1 z-50 whitespace-nowrap rounded-lg bg-neutral-900 px-2.5 py-1 text-xs font-bold text-white shadow-lg">
                       Disponível na versão Pro
@@ -1500,36 +1505,31 @@ export function AdminDashboard({
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="grid grid-cols-2 sm:inline-flex items-center gap-1.5 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setAbaAtiva("mesas_setup")}
-                  className={`py-2 px-3.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${
+                  className={`min-h-11 sm:min-h-9 py-2 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
                     abaAtiva === "mesas_setup"
-                      ? "bg-primary/10 text-primary border border-primary/25 shadow-2xs"
+                      ? "bg-[#1456a0]/10 text-[#123b68] border border-[#1456a0]/30 shadow-2xs"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                   }`}
                 >
-                  <QrCode className="w-4 h-4" />
-                  <span>Mesas, Praças &amp; QR Codes</span>
+                  <QrCode className="w-4 h-4 text-[#1456a0] shrink-0" />
+                  <span>Mesas &amp; QRs</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setAbaAtiva("equipe")}
-                  className={`py-2 px-3.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${
+                  className={`min-h-11 sm:min-h-9 py-2 px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 ${
                     abaAtiva === "equipe"
-                      ? "bg-primary/10 text-primary border border-primary/25 shadow-2xs"
+                      ? "bg-[#1456a0]/10 text-[#123b68] border border-[#1456a0]/30 shadow-2xs"
                       : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
                   }`}
                 >
-                  <Users className="w-4 h-4" />
-                  <span>Equipe, PINs &amp; QRs de Setor</span>
-                  {moduloAtivo("core.chef") && (
-                    <Badge className="bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-xs font-black uppercase px-1.5 py-0">
-                      Chef Free
-                    </Badge>
-                  )}
+                  <Users className="w-4 h-4 text-[#1456a0] shrink-0" />
+                  <span>Equipe &amp; PINs</span>
                 </button>
               </div>
             )}
@@ -1671,61 +1671,82 @@ export function AdminDashboard({
               </div>
             ) : (
               <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base sm:text-lg font-black text-neutral-950">Gestão & Ordenação de Pratos</h2>
-                    <p className="text-xs text-neutral-500">
-                      Organize a ordem dos seus pratos de forma tátil, ajuste preços ou pause esgotados.
-                    </p>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base sm:text-lg font-black text-[#0f2942]">
+                        Pratos do Cardápio
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-500">
+                        Adicione, edite preços, ordene ou pause itens esgotados.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                      <Button
+                        type="button"
+                        onClick={handleAbrirNovoPrato}
+                        className="flex-1 sm:flex-none bg-[#1456a0] hover:bg-[#0f4582] text-white font-black text-xs sm:text-sm min-h-11 sm:min-h-10 px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-sm shadow-blue-900/20"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>Novo Prato</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setModalImportarIAAberto(true)}
+                        className="flex-1 sm:flex-none min-h-11 sm:min-h-10 px-3.5 rounded-xl border-[#1456a0]/30 text-[#123b68] hover:bg-blue-50 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Sparkles className="w-4 h-4 text-[#1456a0]" />
+                        <span>Importar IA</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setMaisAcoesCardapioAberto((v) => !v)}
+                        aria-expanded={maisAcoesCardapioAberto}
+                        className="min-h-11 sm:min-h-10 px-3 rounded-xl text-xs font-bold flex items-center gap-1 text-slate-600"
+                        title="Outras ferramentas do cardápio"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                        <span className="hidden sm:inline">Mais</span>
+                      </Button>
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={
-                        restaurante?.id
-                          ? `/cozinha/receitas?r=${encodeURIComponent(restaurante.id)}`
-                          : "/cozinha/receitas"
-                      }
-                      target="_blank"
-                      className={cn(
-                        buttonVariants({ variant: "outline" }),
-                        "min-h-10 sm:min-h-9 px-3.5 rounded-xl text-xs font-bold border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 inline-flex items-center gap-1.5"
-                      )}
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>Livro do Chef</span>
-                      <ExternalLink className="w-3 h-3 opacity-60" />
-                    </Link>
+                  {maisAcoesCardapioAberto && (
+                    <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 animate-in fade-in">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setMaisAcoesCardapioAberto(false);
+                          setModalImportarCardapioAberto(true);
+                        }}
+                        className="min-h-10 px-3.5 rounded-xl bg-white text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <FileUp className="w-3.5 h-3.5 text-[#1456a0]" />
+                        <span>Importar JSON</span>
+                      </Button>
 
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setModalImportarIAAberto(true)}
-                      className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-[#1456a0]" />
-                      <span>Importar IA (Foto/PDF)</span>
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setModalImportarCardapioAberto(true)}
-                      className="h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <FileUp className="w-3.5 h-3.5 text-[#1456a0]" />
-                      <span>Importar JSON</span>
-                    </Button>
-
-                    <Button
-                      type="button"
-                      onClick={handleAbrirNovoPrato}
-                      className="bg-[#1456a0] hover:bg-[#0f4582] text-white font-black text-xs h-9 px-4 rounded-xl flex items-center gap-1.5 shadow-md shadow-blue-900/20"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>+ Adicionar Novo Item</span>
-                    </Button>
-                  </div>
+                      <Link
+                        href={
+                          restaurante?.id
+                            ? `/cozinha/receitas?r=${encodeURIComponent(restaurante.id)}`
+                            : "/cozinha/receitas"
+                        }
+                        className={cn(
+                          buttonVariants({ variant: "outline" }),
+                          "min-h-10 px-3.5 rounded-xl text-xs font-bold bg-white text-[#123b68] inline-flex items-center gap-1.5"
+                        )}
+                      >
+                        <BookOpen className="w-3.5 h-3.5 text-[#1456a0]" />
+                        <span>Livro do Chef (Fichas Técnicas)</span>
+                      </Link>
+                    </div>
+                  )}
                 </div>
 
                 {/* AGRUPAMENTO POR CATEGORIAS COM ORDENAÇÃO TÁTIL (Patrocinadas em 1º lugar) */}
@@ -2713,6 +2734,32 @@ export function AdminDashboard({
                       className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl font-sans tabular-nums text-base sm:text-sm min-h-11 sm:min-h-10"
                     />
                   </div>
+                </div>
+
+                {/* Chips táteis de tempo de preparo (1 toque, sem precisar digitar no celular) */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-muted-foreground mr-1">
+                    Atalho rápido:
+                  </span>
+                  {[5, 10, 15, 20, 30].map((min) => {
+                    const ativo = Number(itemEmEdicao.tempoPreparoEstimado) === min;
+                    return (
+                      <button
+                        key={min}
+                        type="button"
+                        onClick={() =>
+                          setItemEmEdicao({ ...itemEmEdicao, tempoPreparoEstimado: min })
+                        }
+                        className={`min-h-9 px-3 rounded-xl text-xs font-bold tabular-nums border transition-colors ${
+                          ativo
+                            ? "bg-[#1456a0] text-white border-[#1456a0]"
+                            : "bg-white text-slate-700 border-slate-200 hover:border-[#1456a0]/45"
+                        }`}
+                      >
+                        {min} min
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <p className="text-[11px] text-muted-foreground flex items-start gap-1.5 bg-muted/40 p-2.5 rounded-xl border border-border">
