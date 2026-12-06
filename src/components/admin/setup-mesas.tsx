@@ -297,6 +297,58 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
         </div>
       </div>
 
+      {/* SELEÇÃO RÁPIDA DE QUANTIDADE DE MESAS ATIVAS (CARDS DE 1 TOQUE) */}
+      <div className="p-4 rounded-2xl bg-card border border-border space-y-3 shadow-xs">
+        <div>
+          <h3 className="text-sm font-black text-[#0f2942]">
+            Quantas mesas você atende no salão?
+          </h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Escolha em 1 toque para ativar apenas o número real de mesas do seu salão (as demais ficam pausadas).
+          </p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {Array.from(
+            new Set([6, 10, 15, maxMesas].filter((n) => n > 0 && n <= maxMesas))
+          )
+            .sort((a, b) => a - b)
+            .map((qtd) => {
+              const ativo = totalAtivas === qtd;
+              return (
+                <button
+                  key={qtd}
+                  type="button"
+                  onClick={async () => {
+                    const ativar = listaNumeros.filter((n) => n <= qtd);
+                    const pausar = listaNumeros.filter((n) => n > qtd);
+                    try {
+                      if (ativar.length > 0) {
+                        await alternarStatusLoteMesas(restauranteId, ativar, true);
+                      }
+                      if (pausar.length > 0) {
+                        await alternarStatusLoteMesas(restauranteId, pausar, false);
+                      }
+                      notificarToast(
+                        `Salão ajustado para ${qtd} ${qtd === 1 ? "mesa ativa" : "mesas ativas"}.`,
+                        "sucesso"
+                      );
+                    } catch {
+                      notificarToast("Não foi possível ajustar as mesas agora.", "erro");
+                    }
+                  }}
+                  className={`min-h-12 px-3 py-2.5 rounded-2xl border-2 text-sm font-black tabular-nums transition-all ${
+                    ativo
+                      ? "bg-[#1456a0] text-white border-[#1456a0] shadow-xs"
+                      : "bg-white text-[#0f2942] border-slate-200 hover:border-[#1456a0]/45"
+                  }`}
+                >
+                  {qtd === maxMesas ? `Todas (${qtd})` : `${qtd} mesas`}
+                </button>
+              );
+            })}
+        </div>
+      </div>
+
       {/* AÇÕES EM MASSA */}
       <div className="p-4 rounded-2xl bg-card border border-border flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div>

@@ -491,25 +491,62 @@ export function GestaoEquipe({ restauranteId, nomeRestaurante = "MAYaMenu" }: Ge
               </div>
 
               <div>
-                <label htmlFor="equipe-role-novo" className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
+                <span className="text-xs font-semibold uppercase text-muted-foreground mb-1.5 block">
                   Função / Cargo *
-                </label>
-                <select
-                  id="equipe-role-novo"
-                  value={roleNovo}
-                  onChange={(e) => setRoleNovo(e.target.value as "garcom" | "cozinha")}
-                  className="w-full min-h-11 sm:min-h-10 px-3 rounded-xl border border-input bg-background text-base sm:text-sm font-semibold focus:outline-hidden focus:ring-2 focus:ring-ring"
-                  disabled={processando}
-                >
-                  <option value="cozinha">Módulo Chef / Cozinha (Liberado no Free)</option>
-                  <option value="garcom">
-                    {moduloAtivo("mod.garcom_salao")
-                      ? "Garçom (Salão, Mesas & Comandas)"
-                      : "Garçom (Salão) — Disponível na versão Pro"}
-                  </option>
-                </select>
+                </span>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={() => setRoleNovo("cozinha")}
+                    className={`min-h-14 p-3 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 ${
+                      roleNovo === "cozinha"
+                        ? "border-[#1456a0] bg-[#1456a0]/8 text-[#0f2942] shadow-2xs"
+                        : "border-slate-200 bg-white hover:border-[#1456a0]/40 text-slate-700"
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        roleNovo === "cozinha"
+                          ? "bg-[#1456a0] text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      <ChefHat className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black leading-tight">Cozinha</p>
+                      <p className="text-xs text-slate-500 leading-tight mt-0.5">KDS e preparo</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={() => setRoleNovo("garcom")}
+                    className={`min-h-14 p-3 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 ${
+                      roleNovo === "garcom"
+                        ? "border-[#1456a0] bg-[#1456a0]/8 text-[#0f2942] shadow-2xs"
+                        : "border-slate-200 bg-white hover:border-[#1456a0]/40 text-slate-700"
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        roleNovo === "garcom"
+                          ? "bg-[#1456a0] text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      <UtensilsCrossed className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black leading-tight">Garçom</p>
+                      <p className="text-xs text-slate-500 leading-tight mt-0.5">Salão e mesas</p>
+                    </div>
+                  </button>
+                </div>
                 {roleNovo === "garcom" && !moduloAtivo("mod.garcom_salao") && (
-                  <span className="mt-1 inline-block rounded-lg bg-amber-50 border border-amber-300 px-2 py-0.5 text-xs font-bold text-amber-900">
+                  <span className="mt-1.5 inline-block rounded-lg bg-amber-50 border border-amber-300 px-2 py-0.5 text-xs font-bold text-amber-900">
                     Disponível na versão Pro
                   </span>
                 )}

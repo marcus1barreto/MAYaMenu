@@ -7,6 +7,7 @@ import { AdminLoginForm } from "@/components/admin/admin-login-form";
 import { QrAcessoSetorGate } from "@/components/auth/qr-acesso-setor-gate";
 import { AdminDashboard, type ModoPainelAdmin } from "@/components/admin/admin-dashboard";
 import { NaveMaeCentral } from "@/components/admin/nave-mae-central";
+import { SetupCentral } from "@/components/admin/setup-central";
 import { EstabelecimentoSuspensoView } from "@/components/admin/estabelecimento-suspenso-view";
 import { TemaUsuarioProvider } from "@/context/tema-context";
 import { getStatusPlanoComercial } from "@/lib/licenca-limites";
@@ -405,6 +406,15 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
     return (
       <TemaUsuarioProvider scope="admin" fallbackTemaRestaurante={restaurante.configuracoes?.tema}>
         <NaveMaeCentral />
+      </TemaUsuarioProvider>
+    );
+  }
+
+  // Sub-Central de Setup 2×2 (Mesas, Equipe, Pagamentos/Pix e Loja — exclusiva do proprietário)
+  if (modo === "setup") {
+    return (
+      <TemaUsuarioProvider scope="admin" fallbackTemaRestaurante={restaurante.configuracoes?.tema}>
+        <SetupCentral secaoInicial={secaoParam || undefined} />
       </TemaUsuarioProvider>
     );
   }

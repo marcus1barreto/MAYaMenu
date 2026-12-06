@@ -1,0 +1,736 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChefHat,
+  CreditCard,
+  Download,
+  Loader2,
+  Printer,
+  QrCode,
+  SlidersHorizontal,
+  Store,
+  Users,
+} from "lucide-react";
+import { useAuth } from "@/context/auth-context";
+import { getLimitesLicenca } from "@/lib/licenca-limites";
+import { notificarToast } from "@/lib/feedback-ui";
+import { simularImpressaoTermicaPDF } from "@/lib/thermal-pdf-simulator";
+import { SetupMesas } from "./setup-mesas";
+import { GestaoEquipe } from "./gestao-equipe";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { TipoChavePix } from "@/types";
+
+export type SecaoSetup = "mesas" | "equipe" | "pagamentos" | "loja";
+
+interface SetupCentralProps {
+  secaoInicial?: string;
+}
+
+function normalizarSecaoSetup(raw?: string): SecaoSetup | null {
+  if (raw === "mesas" || raw === "mesas_setup") return "mesas";
+  if (raw === "equipe") return "equipe";
+  if (raw === "pagamentos" || raw === "pix") return "pagamentos";
+  if (raw === "loja" || raw === "config") return "loja";
+  return null;
+}
+
+const TIPOS_CHAVE_PIX: Array<{ id: TipoChavePix; rotulo: string; placeholder: string }> = [
+  { id: "cpf", rotulo: "CPF", placeholder: "000.000.000-00" },
+  { id: "cnpj", rotulo: "CNPJ", placeholder: "00.000.000/0001-00" },
+  { id: "telefone", rotulo: "Celular", placeholder: "+5585999999999" },
+  { id: "email", rotulo: "E-mail", placeholder: "financeiro@restaurante.com.br" },
+  { id: "aleatoria", rotulo: "Aleatória", placeholder: "Chave EVP do banco" },
+];
+
+export function SetupCentral({ secaoInicial }: SetupCentralProps) {
+  const { user, restaurante, atualizarRestaurante } = useAuth();
+  const router = useRouter();
+
+  const [secao, setSecao] = useState<SecaoSetup | null>(() =>
+    normalizarSecaoSetup(secaoInicial)
+  );
+
+  // Sincroniza quando a URL mudar (?secao=...)
+  useEffect(() => {
+    setSecao(normalizarSecaoSetup(secaoInicial));
+  }, [secaoInicial]);
+
+  // Estado de Pagamentos & Pix
+  const [pixAtivo, setPixAtivo] = useState(
+    Boolean(restaurante?.configuracoes?.pixConfig?.ativo)
+  );
+  const [pixTipoChave, setPixTipoChave] = useState<TipoChavePix>(
+    restaurante?.configuracoes?.pixConfig?.tipoChave || "cnpj"
+  );
+  const [pixChave, setPixChave] = useState(
+    restaurante?.configuracoes?.pixConfig?.chave || ""
+  );
+  const [pixBeneficiario, setPixBeneficiario] = useState(
+    restaurante?.configuracoes?.pixConfig?.beneficiario || restaurante?.nome || ""
+  );
+  const [pixCidade, setPixCidade] = useState(
+    restaurante?.configuracoes?.pixConfig?.cidade || restaurante?.municipio || ""
+  );
+  const [taxaServico, setTaxaServico] = useState<number>(
+    restaurante?.configuracoes?.taxaServico !== undefined
+      ? restaurante.configuracoes.taxaServico
+      : 10
+  );
+  const [permitirPagamentoAntecipado, setPermitirPagamentoAntecipado] = useState(
+    Boolean(restaurante?.configuracoes?.permitirPagamentoAntecipado)
+  );
+
+  // Estado de Loja & Operação
+  const [modoOperacao, setModoOperacao] = useState<"hibrido" | "com_garcom" | "balcao">(
+    restaurante?.configuracoes?.modoOperacao || "hibrido"
+  );
+  const [modoFilaKds, setModoFilaKds] = useState<"sequencial" | "agrupamento">(
+    restaurante?.configuracoes?.modoFilaKds || "sequencial"
+  );
+  const [salvando, setSalvando] = useState(false);
+  const [baixandoCartao, setBaixandoCartao] = useState(false);
+
+  // Atualiza campos quando o restaurante carrega/atualiza
+  useEffect(() => {
+    if (!restaurante) return;
+    const cfg = restaurante.configuracoes;
+    setPixAtivo(Boolean(cfg?.pixConfig?.ativo));
+    setPixTipoChave(cfg?.pixConfig?.tipoChave || "cnpj");
+    setPixChave(cfg?.pixConfig?.chave || "");
+    setPixBeneficiario(cfg?.pixConfig?.beneficiario || restaurante.nome || "");
+    setPixCidade(cfg?.pixConfig?.cidade || restaurante.municipio || "");
+    setTaxaServico(cfg?.taxaServico !== undefined ? cfg.taxaServico : 10);
+    setPermitirPagamentoAntecipado(Boolean(cfg?.permitirPagamentoAntecipado));
+    setModoOperacao(cfg?.modoOperacao || "hibrido");
+    setModoFilaKds(cfg?.modoFilaKds || "sequencial");
+  }, [restaurante]);
+
+  const abrirSecao = (alvo: SecaoSetup | null) => {
+    setSecao(alvo);
+    if (alvo) {
+      router.replace(`/admin/setup?secao=${alvo}`);
+    } else {
+      router.replace("/admin/setup");
+    }
+  };
+
+  const salvarConfiguracoes = async (mensagemSucesso: string) => {
+    if (!restaurante) return;
+    setSalvando(true);
+    try {
+      await atualizarRestaurante({
+        configuracoes: {
+          tema: restaurante.configuracoes?.tema || "light",
+          corPrimaria: restaurante.configuracoes?.corPrimaria || "#087A35",
+          capaUrl: restaurante.configuracoes?.capaUrl || "",
+          modoOperacao,
+          modoFilaKds,
+          taxaServico: Math.max(0, Math.min(30, Number(taxaServico) || 0)),
+          permitirPagamentoAntecipado,
+          pixConfig: {
+            ativo: pixAtivo,
+            tipoChave: pixTipoChave,
+            chave: pixChave.trim(),
+            beneficiario: pixBeneficiario.trim(),
+            cidade: pixCidade.trim(),
+          },
+        },
+      });
+      notificarToast(mensagemSucesso, "sucesso");
+    } catch (err) {
+      notificarToast(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar agora. Tente novamente.",
+        "erro"
+      );
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const handleBaixarCartaoPng = async (altaResolucao = false) => {
+    if (!user) return;
+    setBaixandoCartao(true);
+    try {
+      const idToken = await user.getIdToken();
+      const url = altaResolucao
+        ? "/api/acesso/cartao-imagem?altaResolucao=1"
+        : "/api/acesso/cartao-imagem";
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || "Cartão indisponível para download.");
+      }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = altaResolucao
+        ? "cartao-acesso-mayamenu-impressao.png"
+        : "cartao-acesso-mayamenu.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+      notificarToast("Cartão de Acesso PNG baixado.", "sucesso");
+    } catch (err) {
+      notificarToast(
+        err instanceof Error ? err.message : "Não foi possível baixar o cartão agora.",
+        "aviso"
+      );
+    } finally {
+      setBaixandoCartao(false);
+    }
+  };
+
+  const { maxMesas } = getLimitesLicenca(restaurante);
+  const tituloSecaoAtual =
+    secao === "mesas"
+      ? "Mesas & QRs"
+      : secao === "equipe"
+        ? "Equipe & PINs"
+        : secao === "pagamentos"
+          ? "Pagamentos & Pix"
+          : secao === "loja"
+            ? "Loja & Operação"
+            : "Setup do Estabelecimento";
+
+  const cardsSetup: Array<{
+    id: SecaoSetup;
+    titulo: string;
+    subtitulo: string;
+    icone: React.ReactNode;
+  }> = [
+    {
+      id: "mesas",
+      titulo: "Mesas & QRs",
+      subtitulo: "Quantidade de mesas, praças e QRs",
+      icone: <QrCode className="w-5 h-5" />,
+    },
+    {
+      id: "equipe",
+      titulo: "Equipe & PINs",
+      subtitulo: "Colaboradores, PINs e crachás",
+      icone: <Users className="w-5 h-5" />,
+    },
+    {
+      id: "pagamentos",
+      titulo: "Pagamentos & Pix",
+      subtitulo: "Chave Pix, taxa e cobrança",
+      icone: <CreditCard className="w-5 h-5" />,
+    },
+    {
+      id: "loja",
+      titulo: "Loja & Operação",
+      subtitulo: "Salão/balcão, KDS, Cartão e 80mm",
+      icone: <Store className="w-5 h-5" />,
+    },
+  ];
+
+  const tipoPixMeta =
+    TIPOS_CHAVE_PIX.find((t) => t.id === pixTipoChave) || TIPOS_CHAVE_PIX[0];
+
+  return (
+    <div className="min-h-screen bg-[#f6f8fc] text-slate-900 flex flex-col">
+      {/* CABEÇALHO LIMPO COM RETORNO FIXO */}
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {secao ? (
+              <button
+                type="button"
+                onClick={() => abrirSecao(null)}
+                className="min-h-11 px-3.5 rounded-2xl border border-[#1456a0]/25 bg-[#1456a0]/8 hover:bg-[#1456a0] text-[#123b68] hover:text-white font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span>Setup</span>
+              </button>
+            ) : (
+              <Link
+                href="/admin"
+                className="min-h-11 px-3.5 rounded-2xl border border-[#1456a0]/25 bg-[#1456a0]/8 hover:bg-[#1456a0] text-[#123b68] hover:text-white font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span>Central</span>
+              </Link>
+            )}
+
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-black tracking-tight text-[#0f2942] truncate leading-tight">
+                {tituloSecaoAtual}
+              </h1>
+              <p className="text-xs text-slate-500 truncate mt-0.5">
+                {restaurante?.nome || "MAYaMenu"}
+              </p>
+            </div>
+          </div>
+
+          {secao && (
+            <Link
+              href="/admin"
+              className="min-h-10 px-3 rounded-xl text-xs font-bold text-slate-500 hover:text-[#1456a0] hover:bg-slate-100 inline-flex items-center shrink-0"
+            >
+              Central
+            </Link>
+          )}
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {/* SUB-CENTRAL 2×2 DE SETUP */}
+        {!secao && (
+          <div className="space-y-5">
+            <div>
+              <p className="text-sm sm:text-base font-bold text-[#0f2942]">
+                O que você deseja ajustar?
+              </p>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Cada área abre em tela própria, sem telas longas nem confusão.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-5">
+              {cardsSetup.map((card) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => abrirSecao(card.id)}
+                  className="group rounded-3xl bg-white border border-slate-200/90 hover:border-[#1456a0]/45 shadow-xs hover:shadow-md transition-all p-4 sm:p-6 text-left flex flex-col justify-between gap-4 min-h-40"
+                >
+                  <div className="flex items-start justify-between gap-2 w-full">
+                    <div className="w-11 h-11 rounded-2xl bg-[#1456a0]/10 text-[#1456a0] group-hover:bg-[#1456a0] group-hover:text-white transition-colors flex items-center justify-center shrink-0">
+                      {card.icone}
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-[#1456a0] mt-1 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black text-[#0f2942] leading-snug">
+                      {card.titulo}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-500 leading-snug mt-1">
+                      {card.subtitulo}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* SEÇÃO 1: MESAS & QRS */}
+        {secao === "mesas" && restaurante?.id && (
+          <SetupMesas restauranteId={restaurante.id} maxMesas={maxMesas} />
+        )}
+
+        {/* SEÇÃO 2: EQUIPE & PINS */}
+        {secao === "equipe" && restaurante?.id && (
+          <GestaoEquipe
+            restauranteId={restaurante.id}
+            nomeRestaurante={restaurante.nome || "MAYaMenu"}
+          />
+        )}
+
+        {/* SEÇÃO 3: PAGAMENTOS & PIX (CARDS TÁTEIS, ZERO <select>) */}
+        {secao === "pagamentos" && (
+          <div className="space-y-5">
+            {/* Taxa de Serviço */}
+            <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="text-base font-black text-[#0f2942]">
+                  Taxa de serviço opcional (%)
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  Sugerida no fechamento da conta (0% para não cobrar taxa).
+                </p>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {[0, 5, 10, 12].map((pct) => {
+                  const ativo = taxaServico === pct;
+                  return (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => setTaxaServico(pct)}
+                      className={`min-h-12 rounded-2xl border-2 text-sm font-black tabular-nums transition-all ${
+                        ativo
+                          ? "bg-[#1456a0] text-white border-[#1456a0]"
+                          : "bg-white text-[#0f2942] border-slate-200 hover:border-[#1456a0]/45"
+                      }`}
+                    >
+                      {pct}%
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Cobrança / Pagamento Antecipado */}
+            <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="text-base font-black text-[#0f2942]">
+                  Quando o cliente paga?
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  Escolha o formato padrão do seu estabelecimento.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPermitirPagamentoAntecipado(false)}
+                  className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                    !permitirPagamentoAntecipado
+                      ? "border-[#1456a0] bg-[#1456a0]/8"
+                      : "border-slate-200 bg-white hover:border-[#1456a0]/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-black text-[#0f2942]">
+                      Pagar na mesa ou caixa
+                    </span>
+                    {!permitirPagamentoAntecipado && (
+                      <Check className="w-4 h-4 text-[#1456a0]" />
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Cliente consome normalmente e acerta a conta no final.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPermitirPagamentoAntecipado(true)}
+                  className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                    permitirPagamentoAntecipado
+                      ? "border-[#1456a0] bg-[#1456a0]/8"
+                      : "border-slate-200 bg-white hover:border-[#1456a0]/40"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-black text-[#0f2942]">
+                      Permitir Pix antecipado
+                    </span>
+                    {permitirPagamentoAntecipado && (
+                      <Check className="w-4 h-4 text-[#1456a0]" />
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Libera QR Pix para o cliente pagar antes ou durante o pedido.
+                  </p>
+                </button>
+              </div>
+            </section>
+
+            {/* Chave Pix */}
+            <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-black text-[#0f2942]">
+                    Recebimento via Pix (QR Code)
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    O dinheiro cai direto na sua conta — zero taxa do MAYaMenu.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant={pixAtivo ? "default" : "outline"}
+                  onClick={() => setPixAtivo((v) => !v)}
+                  className={`min-h-10 px-4 rounded-xl text-xs font-bold shrink-0 ${
+                    pixAtivo ? "bg-[#1456a0] hover:bg-[#0f4582] text-white" : ""
+                  }`}
+                >
+                  {pixAtivo ? "Pix Ativo" : "Ativar Pix"}
+                </Button>
+              </div>
+
+              {pixAtivo && (
+                <div className="space-y-4 pt-2 border-t border-slate-100">
+                  <div>
+                    <span className="text-xs font-bold uppercase text-slate-500 block mb-2">
+                      Tipo de chave Pix
+                    </span>
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                      {TIPOS_CHAVE_PIX.map((tipo) => {
+                        const ativo = pixTipoChave === tipo.id;
+                        return (
+                          <button
+                            key={tipo.id}
+                            type="button"
+                            onClick={() => setPixTipoChave(tipo.id)}
+                            className={`min-h-11 px-2.5 rounded-xl border-2 text-xs font-bold transition-all ${
+                              ativo
+                                ? "bg-[#1456a0] text-white border-[#1456a0]"
+                                : "bg-white text-[#0f2942] border-slate-200 hover:border-[#1456a0]/45"
+                            }`}
+                          >
+                            {tipo.rotulo}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <label className="text-xs font-bold uppercase text-slate-600">
+                        Chave Pix ({tipoPixMeta.rotulo})
+                      </label>
+                      <Input
+                        value={pixChave}
+                        onChange={(e) => setPixChave(e.target.value)}
+                        placeholder={tipoPixMeta.placeholder}
+                        className="min-h-11 rounded-xl text-base sm:text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold uppercase text-slate-600">
+                        Nome do recebedor
+                      </label>
+                      <Input
+                        value={pixBeneficiario}
+                        onChange={(e) => setPixBeneficiario(e.target.value)}
+                        placeholder="Nome do restaurante ou titular"
+                        className="min-h-11 rounded-xl text-base sm:text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold uppercase text-slate-600">
+                        Cidade
+                      </label>
+                      <Input
+                        value={pixCidade}
+                        onChange={(e) => setPixCidade(e.target.value)}
+                        placeholder="Ex: Fortaleza"
+                        className="min-h-11 rounded-xl text-base sm:text-sm"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <Button
+              type="button"
+              disabled={salvando}
+              onClick={() => void salvarConfiguracoes("Pagamentos e Pix salvos com sucesso.")}
+              className="w-full min-h-12 rounded-2xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-black text-sm shadow-sm"
+            >
+              {salvando ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Salvando...
+                </>
+              ) : (
+                "Salvar Pagamentos & Pix"
+              )}
+            </Button>
+          </div>
+        )}
+
+        {/* SEÇÃO 4: LOJA & OPERAÇÃO (CARDS TÁTEIS + CARTÃO PNG + 80MM) */}
+        {secao === "loja" && (
+          <div className="space-y-5">
+            {/* Modo de Operação */}
+            <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="text-base font-black text-[#0f2942]">
+                  Como seu atendimento funciona?
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  Define como os pedidos entram no salão e na cozinha.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  {
+                    id: "hibrido" as const,
+                    titulo: "Híbrido",
+                    desc: "Cliente pede pelo QR e o garçom também lança.",
+                  },
+                  {
+                    id: "com_garcom" as const,
+                    titulo: "Só Garçom",
+                    desc: "Cliente vê o cardápio e o garçom lança os pedidos.",
+                  },
+                  {
+                    id: "balcao" as const,
+                    titulo: "Só Balcão",
+                    desc: "Retirada rápida no balcão sem controle de mesas.",
+                  },
+                ].map((opt) => {
+                  const ativo = modoOperacao === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setModoOperacao(opt.id)}
+                      className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                        ativo
+                          ? "border-[#1456a0] bg-[#1456a0]/8"
+                          : "border-slate-200 bg-white hover:border-[#1456a0]/40"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-black text-[#0f2942]">
+                          {opt.titulo}
+                        </span>
+                        {ativo && <Check className="w-4 h-4 text-[#1456a0]" />}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1 leading-snug">
+                        {opt.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Fila da Cozinha (KDS) */}
+            <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+              <div className="flex items-center gap-2">
+                <ChefHat className="w-5 h-5 text-[#1456a0]" />
+                <div>
+                  <h2 className="text-base font-black text-[#0f2942]">
+                    Organização da Cozinha (KDS)
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500">
+                    Escolha como os pedidos aparecem na tela da cozinha.
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  {
+                    id: "sequencial" as const,
+                    titulo: "Por ordem de chegada",
+                    desc: "Cada comanda aparece na ordem exata em que foi pedida.",
+                  },
+                  {
+                    id: "agrupamento" as const,
+                    titulo: "Agrupada por prato",
+                    desc: "Reúne pratos iguais para acelerar o preparo em horários de pico.",
+                  },
+                ].map((opt) => {
+                  const ativo = modoFilaKds === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setModoFilaKds(opt.id)}
+                      className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                        ativo
+                          ? "border-[#1456a0] bg-[#1456a0]/8"
+                          : "border-slate-200 bg-white hover:border-[#1456a0]/40"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-black text-[#0f2942]">
+                          {opt.titulo}
+                        </span>
+                        {ativo && <Check className="w-4 h-4 text-[#1456a0]" />}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1 leading-snug">
+                        {opt.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <Button
+              type="button"
+              disabled={salvando}
+              onClick={() =>
+                void salvarConfiguracoes("Configurações da loja salvas com sucesso.")
+              }
+              className="w-full min-h-12 rounded-2xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-black text-sm shadow-sm"
+            >
+              {salvando ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Salvando...
+                </>
+              ) : (
+                "Salvar Configurações da Loja"
+              )}
+            </Button>
+
+            {/* Utilidades rápidas: Cartão PNG, Teste 80mm e Manual */}
+            <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-3">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-[#1456a0]" />
+                <h2 className="text-sm font-black text-[#0f2942]">
+                  Utilidades do Estabelecimento
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={baixandoCartao}
+                  onClick={() => void handleBaixarCartaoPng(false)}
+                  className="min-h-12 rounded-2xl text-xs font-bold justify-start gap-2 px-4"
+                >
+                  {baixandoCartao ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#1456a0]" />
+                  ) : (
+                    <Download className="w-4 h-4 text-[#1456a0]" />
+                  )}
+                  <span>Baixar Cartão PNG</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    simularImpressaoTermicaPDF(
+                      `Teste de Impressão - ${restaurante?.nome || "MAYaMenu"}`,
+                      [
+                        "========================================",
+                        `       ${(restaurante?.nome || "MAYAMENU").toUpperCase()}`,
+                        "         TESTE DE IMPRESSAO 80MM",
+                        "========================================",
+                        `Data/Hora: ${new Date().toLocaleString("pt-BR")}`,
+                        "Mesa: 01 (Simulacao)",
+                        "----------------------------------------",
+                        "1x   Porcao Teste               R$ 30,00",
+                        "----------------------------------------",
+                        "TOTAL:                          R$ 30,00",
+                        "========================================",
+                      ]
+                    )
+                  }
+                  className="min-h-12 rounded-2xl text-xs font-bold justify-start gap-2 px-4"
+                >
+                  <Printer className="w-4 h-4 text-[#1456a0]" />
+                  <span>Testar Impressora 80mm</span>
+                </Button>
+
+                <Link
+                  href="/manual"
+                  className="min-h-12 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold inline-flex items-center gap-2 px-4 transition-colors"
+                >
+                  <BookOpen className="w-4 h-4 text-[#1456a0]" />
+                  <span>Manual Completo</span>
+                </Link>
+              </div>
+            </section>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
