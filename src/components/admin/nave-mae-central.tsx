@@ -2,13 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { collection, getDocs, limit, query } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowRight,
   BarChart3,
   BookOpen,
+  CheckCircle2,
   ChefHat,
+  Circle,
   HelpCircle,
   LayoutGrid,
   Loader2,
@@ -21,9 +24,10 @@ import {
   SlidersHorizontal,
   UtensilsCrossed,
   Users,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { functions } from "@/lib/firebase";
+import { db, functions } from "@/lib/firebase";
 import { getStatusPlanoComercial } from "@/lib/licenca-limites";
 import { resolverTenantModulos } from "@/lib/taxonomia-canonica";
 import {
@@ -62,22 +66,121 @@ interface QrAmpliadoState {
   dica: string;
 }
 
+interface AvisoSemEquipeState {
+  setor: SetorQrAcesso;
+  titulo: string;
+  dica: string;
+}
+
+interface EstadoProntidao {
+  carregado: boolean;
+  temCardapio: boolean;
+  temMesas: boolean;
+  temEquipeCozinha: boolean;
+  temEquipeGarcom: boolean;
+  temVendas: boolean;
+}
+
+function calcularDiasRestantesTrial(trialFimEm?: string): number | null {
+  if (!trialFimEm) return null;
+  const fimMs = Date.parse(trialFimEm);
+  if (!Number.isFinite(fimMs)) return null;
+  const diffDias = Math.ceil((fimMs - Date.now()) / (24 * 60 * 60 * 1000));
+  return Math.max(0, diffDias);
+}
+
 export function NaveMaeCentral() {
   const { user, restaurante, logout } = useAuth();
 
   const [tokensQr, setTokensQr] = useState<Partial<Record<SetorQrAcesso, string>>>({});
   const [gerandoQrSetor, setGerandoQrSetor] = useState<SetorQrAcesso | null>(null);
   const [qrAmpliado, setQrAmpliado] = useState<QrAmpliadoState | null>(null);
+  const [avisoSemEquipe, setAvisoSemEquipe] = useState<AvisoSemEquipeState | null>(null);
   const [modalModulosAberto, setModalModulosAberto] = useState(false);
   const [salvandoModulo, setSalvandoModulo] = useState<string | null>(null);
   const [modalAjudaAberto, setModalAjudaAberto] = useState(false);
+  const [guiaOculto, setGuiaOculto] = useState(false);
+  const [prontidao, setProntidao] = useState<EstadoProntidao>({
+    carregado: false,
+    temCardapio: false,
+    temMesas: false,
+    temEquipeCozinha: false,
+    temEquipeGarcom: false,
+    temVendas: false,
+  });
 
   const statusPlano = getStatusPlanoComercial(restaurante);
   const planoComOperacao = statusPlano === "pro" || statusPlano === "trial";
+  const diasRestantesTrial = useMemo(
+    () => (statusPlano === "trial" ? calcularDiasRestantesTrial(restaurante?.trialFimEm) : null),
+    [statusPlano, restaurante?.trialFimEm]
+  );
   const modulos = useMemo(
     () => resolverTenantModulos(restaurante?.modulos),
     [restaurante?.modulos]
   );
+
+  // Recupera preferência de ocultar o micro-guia inicial
+  useEffect(() => {
+    if (!restaurante?.id || typeof window === "undefined") return;
+    const oculto = window.localStorage.getItem(`mayamenu_guia_central_oculto_${restaurante.id}`);
+    setGuiaOculto(oculto === "1");
+  }, [restaurante?.id]);
+
+  // Leitura leve (limit 1) para prontidão do Minuto Zero: cardápio, mesas, equipe e vendas
+  useEffect(() => {
+    if (!restaurante?.id) return;
+    let cancelado = false;
+
+    const restId = restaurante.id;
+    const modoBalcao = restaurante.configuracoes?.modoOperacao === "balcao";
+
+    (async () => {
+      try {
+        const [cardapioSnap, mesasSnap, equipeSnap, vendasSnap] = await Promise.all([
+          getDocs(query(collection(db, "restaurantes", restId, "cardapio"), limit(1))),
+          getDocs(query(collection(db, "restaurantes", restId, "mesas"), limit(1))),
+          getDocs(collection(db, "restaurantes", restId, "equipe")),
+          getDocs(query(collection(db, "restaurantes", restId, "historico_comandas"), limit(1))).catch(
+            () => null
+          ),
+        ]);
+
+        if (cancelado) return;
+
+        let temEquipeCozinha = false;
+        let temEquipeGarcom = false;
+        equipeSnap.forEach((docSnap) => {
+          const d = docSnap.data() as {
+            role?: string;
+            ativo?: boolean;
+            oculto?: boolean;
+            vinculoQrSetor?: boolean;
+          };
+          if (d.ativo === false || d.oculto === true || d.vinculoQrSetor === true) return;
+          if (d.role === "cozinha") temEquipeCozinha = true;
+          if (d.role === "garcom") temEquipeGarcom = true;
+        });
+
+        setProntidao({
+          carregado: true,
+          temCardapio: !cardapioSnap.empty,
+          temMesas: modoBalcao || !mesasSnap.empty,
+          temEquipeCozinha,
+          temEquipeGarcom,
+          temVendas: Boolean(vendasSnap && !vendasSnap.empty),
+        });
+      } catch {
+        if (!cancelado) {
+          setProntidao((prev) => ({ ...prev, carregado: true }));
+        }
+      }
+    })();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [restaurante?.id, restaurante?.configuracoes?.modoOperacao]);
 
   // Carrega tokens de QR de setor já emitidos neste navegador (sem expor segredos no banco)
   useEffect(() => {
@@ -99,7 +202,7 @@ export function NaveMaeCentral() {
     setTokensQr(carregados);
   }, [restaurante?.id, restaurante?.acessosSetores]);
 
-  const handleGerarQrSetor = async (
+  const executarGerarQrSetor = async (
     setor: SetorQrAcesso,
     titulo: string,
     dica: string,
@@ -157,6 +260,23 @@ export function NaveMaeCentral() {
     }
   };
 
+  const handleSolicitarQrSetor = (
+    setor: SetorQrAcesso,
+    titulo: string,
+    dica: string
+  ) => {
+    // Trava gentil: avisa antes de gerar QR de Cozinha/Garçom se ainda não houver colaborador cadastrado
+    if (
+      prontidao.carregado &&
+      ((setor === "cozinha" && !prontidao.temEquipeCozinha) ||
+        (setor === "garcom" && !prontidao.temEquipeGarcom))
+    ) {
+      setAvisoSemEquipe({ setor, titulo, dica });
+      return;
+    }
+    void executarGerarQrSetor(setor, titulo, dica, false);
+  };
+
   const handleAlternarModulo = async (chave: keyof TenantModulos, novoValor: boolean) => {
     if (!user) return;
     setSalvandoModulo(chave);
@@ -187,6 +307,13 @@ export function NaveMaeCentral() {
       );
     } finally {
       setSalvandoModulo(null);
+    }
+  };
+
+  const handleOcultarGuia = () => {
+    setGuiaOculto(true);
+    if (restaurante?.id && typeof window !== "undefined") {
+      window.localStorage.setItem(`mayamenu_guia_central_oculto_${restaurante.id}`, "1");
     }
   };
 
@@ -256,8 +383,8 @@ export function NaveMaeCentral() {
       });
     }
 
-    // Módulo complementar: Inteligência (quando Pro/Trial)
-    if (planoComOperacao) {
+    // Módulo complementar: Inteligência (aparece automaticamente após a 1ª venda fechada)
+    if (planoComOperacao && prontidao.temVendas) {
       lista.push({
         id: "inteligencia",
         titulo: "Inteligência",
@@ -278,16 +405,28 @@ export function NaveMaeCentral() {
     });
 
     return lista;
-  }, [planoComOperacao, modulos.pedidosMesaKds, modulos.laboratorioChef, restaurante?.id]);
+  }, [
+    planoComOperacao,
+    modulos.pedidosMesaKds,
+    modulos.laboratorioChef,
+    prontidao.temVendas,
+    restaurante?.id,
+  ]);
 
   const rotuloPlano =
     statusPlano === "trial"
-      ? "Avaliação Pro • 30 dias"
+      ? diasRestantesTrial !== null
+        ? `Avaliação Pro • ${diasRestantesTrial} ${diasRestantesTrial === 1 ? "dia restante" : "dias restantes"}`
+        : "Avaliação Pro • 30 dias"
       : statusPlano === "pro"
         ? "Plano Pro ativo"
         : statusPlano === "essencial"
           ? "Plano Essencial"
           : "Acesso expirado";
+
+  const temAlgumaEquipe = prontidao.temEquipeCozinha || prontidao.temEquipeGarcom;
+  const exibirMicroGuia =
+    prontidao.carregado && !guiaOculto && (!prontidao.temCardapio || !prontidao.temMesas);
 
   return (
     <div className="min-h-screen bg-[#f6f8fc] text-slate-900 flex flex-col">
@@ -341,137 +480,242 @@ export function NaveMaeCentral() {
         </div>
       </header>
 
-      {/* GRADE DE MÓDULOS ATIVOS (2x2 NO MOBILE, 3 COLUNAS NO DESKTOP) */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <div>
-            <p className="text-sm sm:text-base font-bold text-[#0f2942]">
-              Escolha o módulo para trabalhar
-            </p>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Toque no card para abrir ou use o QR Code para conectar a equipe.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
-          {cardsAtivos.map((card) => {
-            const tokenQr = card.setorQr ? tokensQr[card.setorQr] : undefined;
-            const urlQr =
-              card.setorQr && tokenQr && restaurante?.id
-                ? montarUrlQrAcessoSetor(origemAtual, card.setorQr, restaurante.id, tokenQr)
-                : null;
-            const gerandoEste = card.setorQr !== undefined && gerandoQrSetor === card.setorQr;
-
-            return (
-              <div
-                key={card.id}
-                className="group rounded-3xl bg-white border border-slate-200/90 hover:border-[#1456a0]/45 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden"
+      {/* CONTEÚDO PRINCIPAL */}
+      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {/* MICRO-GUIA SERENO DO MINUTO ZERO (SOME SOZINHO QUANDO CONCLUIR) */}
+        {exibirMicroGuia && (
+          <section
+            aria-label="Primeiros passos"
+            className="rounded-3xl bg-white border border-[#1456a0]/20 p-4 sm:p-5 shadow-xs space-y-3"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm sm:text-base font-black text-[#0f2942]">
+                  Comece por aqui em 3 passos simples
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                  Este guia desaparece automaticamente assim que seu básico estiver pronto.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleOcultarGuia}
+                className="min-h-9 px-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1 shrink-0"
+                title="Ocultar guia inicial"
               >
-                {/* ZONA SUPERIOR: TOQUE DIRETO (LINK / PRESS) */}
-                <Link
-                  href={card.href}
-                  className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1456a0] rounded-t-3xl"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="w-11 h-11 rounded-2xl bg-[#1456a0]/10 text-[#1456a0] group-hover:bg-[#1456a0] group-hover:text-white transition-colors flex items-center justify-center shrink-0">
-                      {card.icone}
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1456a0] pt-1">
-                      <span className="hidden sm:inline">Abrir</span>
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
-                    </span>
-                  </div>
+                <span className="hidden sm:inline">Ocultar</span>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-                  <div>
-                    <h2 className="text-base sm:text-lg font-black text-[#0f2942] leading-snug">
-                      {card.titulo}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 leading-snug mt-1">
-                      {card.subtitulo}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <Link
+                href="/admin/gerencial?secao=cardapio"
+                className={`min-h-14 rounded-2xl border p-3.5 flex items-center justify-between gap-2.5 transition-colors ${
+                  prontidao.temCardapio
+                    ? "bg-blue-50/50 border-[#1456a0]/25 text-[#123b68]"
+                    : "bg-[#1456a0]/5 border-[#1456a0]/35 hover:bg-[#1456a0]/10 text-[#0f2942]"
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {prontidao.temCardapio ? (
+                    <CheckCircle2 className="w-5 h-5 text-[#1456a0] shrink-0" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-[#1456a0] shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold leading-tight">1. Monte o cardápio</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {prontidao.temCardapio ? "Pratos cadastrados" : "Foto/PDF com IA ou manual"}
                     </p>
                   </div>
-                </Link>
+                </div>
+                <ArrowRight className="w-4 h-4 text-[#1456a0] shrink-0" />
+              </Link>
 
-                {/* ZONA INFERIOR: QR CODE DO SETOR (PARA MÓDULOS OPERACIONAIS) OU RODAPÉ DO PILAR */}
-                {card.setorQr ? (
-                  <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4">
-                    {urlQr ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setQrAmpliado({
-                            titulo: card.titulo,
-                            setor: card.setorQr!,
-                            url: urlQr,
-                            dica: card.dicaQr || "",
-                          })
-                        }
-                        className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 hover:border-[#1456a0]/40 p-2.5 flex flex-col items-center justify-center gap-1.5 transition-colors"
-                        title={`Ampliar QR Code de ${card.titulo}`}
-                      >
-                        <div className="p-2 rounded-xl bg-white border border-slate-100 shadow-2xs">
-                          <QRCodeSVG
-                            value={urlQr}
-                            size={88}
-                            level="M"
-                            fgColor="#0f2942"
-                            bgColor="#ffffff"
-                          />
-                        </div>
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1456a0]">
-                          <Maximize2 className="w-3.5 h-3.5" />
-                          <span>Ampliar QR</span>
-                        </span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={gerandoEste}
-                        onClick={() =>
-                          handleGerarQrSetor(
-                            card.setorQr!,
-                            card.titulo,
-                            card.dicaQr || ""
-                          )
-                        }
-                        className="w-full min-h-12 rounded-2xl border border-dashed border-[#1456a0]/35 bg-[#1456a0]/5 hover:bg-[#1456a0]/10 text-[#123b68] px-3 py-2.5 flex items-center justify-center gap-2 text-xs font-bold transition-colors disabled:opacity-60"
-                      >
-                        {gerandoEste ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin text-[#1456a0]" />
-                            <span>Gerando QR...</span>
-                          </>
-                        ) : (
-                          <>
-                            <QrCode className="w-4 h-4 text-[#1456a0] shrink-0" />
-                            <span>Gerar QR do setor</span>
-                          </>
-                        )}
-                      </button>
-                    )}
+              <Link
+                href="/admin/setup"
+                className={`min-h-14 rounded-2xl border p-3.5 flex items-center justify-between gap-2.5 transition-colors ${
+                  prontidao.temMesas
+                    ? "bg-blue-50/50 border-[#1456a0]/25 text-[#123b68]"
+                    : "bg-slate-50/70 border-slate-200 hover:border-[#1456a0]/40 text-[#0f2942]"
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {prontidao.temMesas ? (
+                    <CheckCircle2 className="w-5 h-5 text-[#1456a0] shrink-0" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-slate-400 shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold leading-tight">2. Defina suas mesas</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {prontidao.temMesas ? "Salão pronto" : "Mesas ou modo balcão"}
+                    </p>
                   </div>
-                ) : (
-                  <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-1">
-                    <Link
-                      href={card.href}
-                      className="w-full min-h-11 rounded-2xl bg-[#1456a0]/8 hover:bg-[#1456a0] text-[#123b68] hover:text-white px-3.5 py-2 flex items-center justify-between text-xs sm:text-sm font-bold transition-colors"
-                    >
-                      <span>{card.pilarFixo ? "Acessar pilar" : "Abrir módulo"}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </Link>
+
+              <Link
+                href="/admin/setup?secao=equipe"
+                className={`min-h-14 rounded-2xl border p-3.5 flex items-center justify-between gap-2.5 transition-colors ${
+                  temAlgumaEquipe
+                    ? "bg-blue-50/50 border-[#1456a0]/25 text-[#123b68]"
+                    : "bg-slate-50/70 border-slate-200 hover:border-[#1456a0]/40 text-[#0f2942]"
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {temAlgumaEquipe ? (
+                    <CheckCircle2 className="w-5 h-5 text-[#1456a0] shrink-0" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-slate-400 shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold leading-tight">3. Cadastre a equipe</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {temAlgumaEquipe ? "Equipe pronta" : "Opcional • PINs e crachás"}
+                    </p>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+              </Link>
+            </div>
+          </section>
+        )}
+
+        {/* GRADE DE MÓDULOS ATIVOS (2x2 NO MOBILE, 3 COLUNAS NO DESKTOP) */}
+        <section aria-label="Módulos ativos">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-sm sm:text-base font-bold text-[#0f2942]">
+                Escolha o módulo para trabalhar
+              </p>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Toque no card para abrir ou use o QR Code para conectar a equipe.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+            {cardsAtivos.map((card) => {
+              const tokenQr = card.setorQr ? tokensQr[card.setorQr] : undefined;
+              const urlQr =
+                card.setorQr && tokenQr && restaurante?.id
+                  ? montarUrlQrAcessoSetor(origemAtual, card.setorQr, restaurante.id, tokenQr)
+                  : null;
+              const gerandoEste = card.setorQr !== undefined && gerandoQrSetor === card.setorQr;
+
+              return (
+                <div
+                  key={card.id}
+                  className="group rounded-3xl bg-white border border-slate-200/90 hover:border-[#1456a0]/45 shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden"
+                >
+                  {/* ZONA SUPERIOR: TOQUE DIRETO (LINK / PRESS) */}
+                  <Link
+                    href={card.href}
+                    className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1456a0] rounded-t-3xl"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="w-11 h-11 rounded-2xl bg-[#1456a0]/10 text-[#1456a0] group-hover:bg-[#1456a0] group-hover:text-white transition-colors flex items-center justify-center shrink-0">
+                        {card.icone}
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1456a0] pt-1">
+                        <span className="hidden sm:inline">Abrir</span>
+                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+
+                    <div>
+                      <h2 className="text-base sm:text-lg font-black text-[#0f2942] leading-snug">
+                        {card.titulo}
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-500 leading-snug mt-1">
+                        {card.subtitulo}
+                      </p>
+                    </div>
+                  </Link>
+
+                  {/* ZONA INFERIOR: QR CODE DO SETOR (PARA MÓDULOS OPERACIONAIS) OU RODAPÉ DO PILAR */}
+                  {card.setorQr ? (
+                    <div className="px-3.5 pb-3.5 sm:px-4 sm:pb-4">
+                      {urlQr ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQrAmpliado({
+                              titulo: card.titulo,
+                              setor: card.setorQr!,
+                              url: urlQr,
+                              dica: card.dicaQr || "",
+                            })
+                          }
+                          className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 hover:bg-blue-50/50 hover:border-[#1456a0]/40 p-2.5 flex flex-col items-center justify-center gap-1.5 transition-colors"
+                          title={`Ampliar QR Code de ${card.titulo}`}
+                        >
+                          <div className="p-2 rounded-xl bg-white border border-slate-100 shadow-2xs">
+                            <QRCodeSVG
+                              value={urlQr}
+                              size={88}
+                              level="M"
+                              fgColor="#0f2942"
+                              bgColor="#ffffff"
+                            />
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1456a0]">
+                            <Maximize2 className="w-3.5 h-3.5" />
+                            <span>Ampliar QR</span>
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={gerandoEste}
+                          onClick={() =>
+                            handleSolicitarQrSetor(
+                              card.setorQr!,
+                              card.titulo,
+                              card.dicaQr || ""
+                            )
+                          }
+                          className="w-full min-h-12 rounded-2xl border border-dashed border-[#1456a0]/35 bg-[#1456a0]/5 hover:bg-[#1456a0]/10 text-[#123b68] px-3 py-2.5 flex items-center justify-center gap-2 text-xs font-bold transition-colors disabled:opacity-60"
+                        >
+                          {gerandoEste ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin text-[#1456a0]" />
+                              <span>Gerando QR...</span>
+                            </>
+                          ) : (
+                            <>
+                              <QrCode className="w-4 h-4 text-[#1456a0] shrink-0" />
+                              <span>Gerar QR do setor</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="px-4 pb-4 sm:px-5 sm:pb-5 pt-1">
+                      <Link
+                        href={card.href}
+                        className="w-full min-h-11 rounded-2xl bg-[#1456a0]/8 hover:bg-[#1456a0] text-[#123b68] hover:text-white px-3.5 py-2 flex items-center justify-between text-xs sm:text-sm font-bold transition-colors"
+                      >
+                        <span>{card.pilarFixo ? "Acessar pilar" : "Abrir módulo"}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </main>
 
       {/* RODAPÉ LIMPO */}
       <footer className="mt-auto border-t border-slate-200/80 bg-white/80">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#1456a0] shrink-0" />
             <span className="font-semibold text-slate-700">
               Sessão principal ativa
@@ -480,6 +724,9 @@ export function NaveMaeCentral() {
               <span className="font-mono text-slate-500">
                 • {restaurante.identidadeEstabelecimento}
               </span>
+            )}
+            {statusPlano === "trial" && (
+              <span className="text-slate-500">• Sem cobrança automática</span>
             )}
           </div>
 
@@ -496,6 +743,49 @@ export function NaveMaeCentral() {
           </div>
         </div>
       </footer>
+
+      {/* MODAL: TRAVA GENTIL — CADASTRE EQUIPE ANTES DO QR DE COZINHA / GARÇOM */}
+      <Dialog
+        open={Boolean(avisoSemEquipe)}
+        onOpenChange={(o) => !o && setAvisoSemEquipe(null)}
+      >
+        <DialogContent className="max-w-md rounded-3xl p-6">
+          <DialogHeader className="space-y-1.5">
+            <DialogTitle className="text-lg font-black text-[#0f2942]">
+              Cadastre a equipe de {avisoSemEquipe?.titulo} primeiro
+            </DialogTitle>
+            <DialogDescription className="text-sm text-slate-600 leading-relaxed">
+              Quando alguém escanear o QR de <strong>{avisoSemEquipe?.titulo}</strong>, o sistema pedirá para selecionar o nome cadastrado e digitar o PIN pessoal. Ainda não há nenhum colaborador ativo nesse setor.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-2.5 pt-2">
+            <Link
+              href="/admin/setup?secao=equipe"
+              onClick={() => setAvisoSemEquipe(null)}
+              className="w-full min-h-12 rounded-2xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>Cadastrar equipe agora</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const alvo = avisoSemEquipe;
+                setAvisoSemEquipe(null);
+                if (alvo) {
+                  void executarGerarQrSetor(alvo.setor, alvo.titulo, alvo.dica, false);
+                }
+              }}
+              className="w-full min-h-11 rounded-2xl text-xs font-bold text-slate-600"
+            >
+              Gerar QR mesmo assim
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL: QR CODE AMPLIADO EM ALTO CONTRASTE */}
       <Dialog open={Boolean(qrAmpliado)} onOpenChange={(o) => !o && setQrAmpliado(null)}>
@@ -527,7 +817,7 @@ export function NaveMaeCentral() {
                   variant="outline"
                   disabled={gerandoQrSetor === qrAmpliado.setor}
                   onClick={() =>
-                    handleGerarQrSetor(
+                    void executarGerarQrSetor(
                       qrAmpliado.setor,
                       qrAmpliado.titulo,
                       qrAmpliado.dica,
@@ -642,6 +932,25 @@ export function NaveMaeCentral() {
                 )}
               </Button>
             </div>
+
+            {/* Inteligência: automática após 1ª venda */}
+            {planoComOperacao && !prontidao.temVendas && (
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold text-[#0f2942]">Inteligência</p>
+                  <p className="text-xs text-slate-500">
+                    Aparece na Central após a 1ª venda fechada
+                  </p>
+                </div>
+                <Link
+                  href="/admin/gerencial?secao=analytics"
+                  onClick={() => setModalModulosAberto(false)}
+                  className="min-h-10 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-[#123b68] text-xs font-bold inline-flex items-center shrink-0"
+                >
+                  Abrir
+                </Link>
+              </div>
+            )}
           </div>
         </DialogContent>
       </Dialog>
