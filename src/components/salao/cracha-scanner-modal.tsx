@@ -101,16 +101,31 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
       try {
         const textoLimpo = decodedText.trim();
         if (textoLimpo.startsWith("{")) {
-          const parsed = JSON.parse(textoLimpo) as Partial<CrachaPayload>;
-          if (parsed && typeof parsed.crachaToken === "string" && parsed.crachaToken.length >= 8) {
+          const parsed = JSON.parse(textoLimpo) as Partial<CrachaPayload> & {
+            token?: string;
+            uid?: string;
+          };
+          const tokenExtraido =
+            typeof parsed.crachaToken === "string" && parsed.crachaToken.trim().length >= 8
+              ? parsed.crachaToken.trim()
+              : typeof parsed.token === "string" && parsed.token.trim().length >= 8
+                ? parsed.token.trim()
+                : "";
+
+          if (tokenExtraido) {
             payload = {
               tipo: parsed.tipo,
               restauranteId: parsed.restauranteId,
-              crachaToken: parsed.crachaToken,
-              membroId: parsed.membroId,
+              crachaToken: tokenExtraido,
+              membroId: parsed.membroId || parsed.uid,
               nome: parsed.nome,
             };
           }
+        } else if (textoLimpo.startsWith("http://") || textoLimpo.startsWith("https://")) {
+          setErroCamera(
+            "Este é um link/QR de setor (leia pela câmera normal do celular). Aqui, aponte para o Crachá individual do colaborador."
+          );
+          return;
         } else if (textoLimpo.length >= 16) {
           payload = { crachaToken: textoLimpo };
         }
@@ -199,7 +214,7 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
       <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto p-6 bg-card text-foreground rounded-3xl border border-border shadow-2xl">
         <DialogHeader className="flex flex-row items-center justify-between pb-3 pr-10 border-b border-border">
           <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
-            <QrCode className="w-5 h-5 text-primary" />
+            <QrCode className="w-5 h-5 text-[#1456a0]" />
             <span>Aponte o Crachá na Câmera</span>
           </DialogTitle>
         </DialogHeader>
@@ -214,7 +229,7 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
 
             {iniciando && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-neutral-950/85 backdrop-blur-xs gap-3">
-                <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                <Loader2 className="w-8 h-8 text-[#2874c7] animate-spin" />
                 <span className="text-xs font-semibold text-neutral-200">Iniciando câmera...</span>
               </div>
             )}
@@ -230,7 +245,7 @@ export function CrachaScannerModal({ isOpen, onClose, onCrachaLido }: CrachaScan
                     setIniciando(true);
                     setTentativa((t) => t + 1);
                   }}
-                  className="h-11 px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold"
+                  className="h-11 px-5 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white text-xs font-bold"
                 >
                   Tentar Novamente
                 </Button>
