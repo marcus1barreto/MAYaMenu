@@ -84,6 +84,7 @@ export interface Restaurante {
   };
   configuracoes: {
     permitirPagamentoAntecipado?: boolean;
+    quantidadeMesasSalao?: number; // Quantidade real de mesas usadas no salão (1..maxMesas)
     corPrimaria: string; // Injetada no Tailwind
     tema:
       | 'light'

@@ -47,7 +47,7 @@ import { useSafeAuth } from "@/context/auth-context";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import type { ComandaCliente, MenuItem, PedidoRodada, PedidoComRef, StatusPedido } from "@/types";
-import { getLimitesLicenca } from "@/lib/licenca-limites";
+import { getQuantidadeMesasOperacionais } from "@/lib/licenca-limites";
 import { millisOu } from "@/lib/datas";
 import { construirMapaMesasSalao } from "@/lib/salao-operacao";
 import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
@@ -222,7 +222,7 @@ export function GarcomView({
   const auth = useSafeAuth();
   const restaurante = auth?.restaurante;
   const user = auth?.user;
-  const { maxMesas } = getLimitesLicenca(restaurante);
+  const { quantidadeSalao: maxMesas } = getQuantidadeMesasOperacionais(restaurante);
 
   // Trava de Autoatendimento (Modo Balcão): apenas sinaliza; o retorno visual ocorre após todos os hooks
   const modoOperacao = restaurante?.configuracoes?.modoOperacao || "hibrido";

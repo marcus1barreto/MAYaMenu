@@ -37,6 +37,8 @@ import {
 interface SetupMesasProps {
   restauranteId: string;
   maxMesas: number;
+  quantidadeSalao?: number;
+  onAlterarQuantidadeSalao?: (novaQtd: number) => Promise<void>;
 }
 
 interface MembroGarcom {
@@ -45,7 +47,12 @@ interface MembroGarcom {
   fotoUrl?: string;
 }
 
-export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
+export function SetupMesas({
+  restauranteId,
+  maxMesas,
+  quantidadeSalao,
+  onAlterarQuantidadeSalao,
+}: SetupMesasProps) {
   const [configs, setConfigs] = useState<Record<number, ConfigMesa>>({});
   const [garcons, setGarcons] = useState<MembroGarcom[]>([]);
   const [salvandoNum, setSalvandoNum] = useState<number | null>(null);
@@ -256,12 +263,52 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
     }
   };
 
-  // Estatísticas do Salão
-  const listaNumeros = Array.from({ length: maxMesas }, (_, i) => i + 1);
+  // Estatísticas do Salão (respeita a quantidade real configurada de 1 até maxMesas)
+  const totalSalao = Math.max(
+    1,
+    Math.min(maxMesas, quantidadeSalao ?? Math.min(maxMesas, 20))
+  );
+  const listaNumeros = Array.from({ length: totalSalao }, (_, i) => i + 1);
   const totalAtivas = listaNumeros.filter((n) => configs[n]?.ativa !== false).length;
-  const totalInativas = maxMesas - totalAtivas;
+  const totalInativas = totalSalao - totalAtivas;
   const totalReservadas = listaNumeros.filter((n) => configs[n]?.statusEstrutural === "reservada").length;
   const totalComGarcomFixo = listaNumeros.filter((n) => configs[n]?.modoAtendimento === "garcom_fixo").length;
+
+  const aplicarQuantidadeSalao = async (novaQtd: number) => {
+    const valor = Math.max(1, Math.min(maxMesas, Math.floor(novaQtd)));
+    setAplicandoQtd(true);
+    try {
+      if (onAlterarQuantidadeSalao) {
+        await onAlterarQuantidadeSalao(valor);
+      } else {
+        // Fallback para uso legado sem callback: ajusta apenas o lote dentro do limite seguro
+        const ativar = Array.from({ length: valor }, (_, i) => i + 1);
+        const pausar = listaNumeros.filter((n) => n > valor);
+        if (ativar.length > 0 && ativar.length <= 400) {
+          await alternarStatusLoteMesas(restauranteId, ativar, true);
+        }
+        if (pausar.length > 0 && pausar.length <= 400) {
+          await alternarStatusLoteMesas(restauranteId, pausar, false);
+        }
+      }
+      // Garante que mesas 1..valor previamente pausadas voltem a ficar ativas (sem estourar batch)
+      const pausadasNoIntervalo = Array.from({ length: valor }, (_, i) => i + 1).filter(
+        (n) => configs[n]?.ativa === false && configs[n]?.statusEstrutural !== "inativa"
+      );
+      if (pausadasNoIntervalo.length > 0 && pausadasNoIntervalo.length <= 400) {
+        await alternarStatusLoteMesas(restauranteId, pausadasNoIntervalo, true);
+      }
+      setQtdMesasInput(String(valor));
+      notificarToast(
+        `Salão configurado para ${valor} ${valor === 1 ? "mesa" : "mesas"}.`,
+        "sucesso"
+      );
+    } catch {
+      notificarToast("Não foi possível ajustar a quantidade de mesas agora.", "erro");
+    } finally {
+      setAplicandoQtd(false);
+    }
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -313,45 +360,24 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {Array.from(
-            new Set([6, 10, 15, maxMesas].filter((n) => n > 0 && n <= maxMesas))
+            new Set([6, 10, 15, Math.min(maxMesas, 20)].filter((n) => n > 0 && n <= maxMesas))
           )
             .sort((a, b) => a - b)
             .map((qtd) => {
-              const ativo = totalAtivas === qtd;
+              const ativo = totalSalao === qtd;
               return (
                 <button
                   key={qtd}
                   type="button"
                   disabled={aplicandoQtd}
-                  onClick={async () => {
-                    setAplicandoQtd(true);
-                    const ativar = listaNumeros.filter((n) => n <= qtd);
-                    const pausar = listaNumeros.filter((n) => n > qtd);
-                    try {
-                      if (ativar.length > 0) {
-                        await alternarStatusLoteMesas(restauranteId, ativar, true);
-                      }
-                      if (pausar.length > 0) {
-                        await alternarStatusLoteMesas(restauranteId, pausar, false);
-                      }
-                      setQtdMesasInput(String(qtd));
-                      notificarToast(
-                        `Salão ajustado para ${qtd} ${qtd === 1 ? "mesa ativa" : "mesas ativas"}.`,
-                        "sucesso"
-                      );
-                    } catch {
-                      notificarToast("Não foi possível ajustar as mesas agora.", "erro");
-                    } finally {
-                      setAplicandoQtd(false);
-                    }
-                  }}
+                  onClick={() => void aplicarQuantidadeSalao(qtd)}
                   className={`min-h-12 px-3 py-2.5 rounded-2xl border-2 text-sm font-black tabular-nums transition-all disabled:opacity-60 ${
                     ativo
                       ? "bg-[#1456a0] text-white border-[#1456a0] shadow-xs"
                       : "bg-white text-[#0f2942] border-slate-200 hover:border-[#1456a0]/45"
                   }`}
                 >
-                  {qtd === maxMesas ? `Todas (${qtd})` : `${qtd} mesas`}
+                  {qtd} mesas
                 </button>
               );
             })}
@@ -365,25 +391,7 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
               notificarToast(`Digite um número entre 1 e ${maxMesas} mesas.`, "aviso");
               return;
             }
-            setAplicandoQtd(true);
-            const ativar = listaNumeros.filter((n) => n <= valor);
-            const pausar = listaNumeros.filter((n) => n > valor);
-            try {
-              if (ativar.length > 0) {
-                await alternarStatusLoteMesas(restauranteId, ativar, true);
-              }
-              if (pausar.length > 0) {
-                await alternarStatusLoteMesas(restauranteId, pausar, false);
-              }
-              notificarToast(
-                `Salão ajustado para ${valor} ${valor === 1 ? "mesa ativa" : "mesas ativas"}.`,
-                "sucesso"
-              );
-            } catch {
-              notificarToast("Não foi possível ajustar as mesas agora.", "erro");
-            } finally {
-              setAplicandoQtd(false);
-            }
+            await aplicarQuantidadeSalao(valor);
           }}
           className="flex items-center gap-2 pt-1"
         >
@@ -394,7 +402,7 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
             max={maxMesas}
             value={qtdMesasInput}
             onChange={(e) => setQtdMesasInput(e.target.value)}
-            placeholder={`Digite de 1 a ${maxMesas} mesas (atual: ${totalAtivas})`}
+            placeholder={`Digite de 1 a ${maxMesas} mesas (atual: ${totalSalao})`}
             className="min-h-11 rounded-xl text-base sm:text-sm tabular-nums"
           />
           <Button
@@ -438,15 +446,15 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
             className="min-h-11 sm:min-h-10 px-3.5 text-xs font-bold border-border hover:bg-muted rounded-xl"
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 mr-1.5" />
-            Ativar Todas ({maxMesas})
+            Ativar Todas ({totalSalao})
           </Button>
-          {maxMesas > 6 && (
+          {totalSalao > 6 && (
             <Button
               type="button"
               size="sm"
               variant="outline"
               onClick={async () => {
-                const metade = Math.ceil(maxMesas / 2);
+                const metade = Math.ceil(totalSalao / 2);
                 const faixa = listaNumeros.filter((n) => n > metade);
                 const ok = await confirmarAcao({
                   titulo: "Pausar piso superior / varanda?",
@@ -477,9 +485,9 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
           <p className="text-xs font-semibold text-slate-500">
             Exibindo{" "}
             <strong className="text-[#0f2942]">
-              {mostrarPausadas ? maxMesas : totalAtivas}
+              {mostrarPausadas ? totalSalao : totalAtivas}
             </strong>{" "}
-            de {maxMesas} mesas ({totalInativas}{" "}
+            de {totalSalao} mesas ({totalInativas}{" "}
             {totalInativas === 1 ? "pausada oculta" : "pausadas ocultas"}).
           </p>
           <button

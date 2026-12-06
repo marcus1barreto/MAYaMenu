@@ -19,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { getLimitesLicenca } from "@/lib/licenca-limites";
+import { getQuantidadeMesasOperacionais } from "@/lib/licenca-limites";
 import { notificarToast } from "@/lib/feedback-ui";
 import { simularImpressaoTermicaPDF } from "@/lib/thermal-pdf-simulator";
 import { SetupMesas } from "./setup-mesas";
@@ -194,7 +194,19 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
     }
   };
 
-  const { maxMesas } = getLimitesLicenca(restaurante);
+  const { capacidadeLicenciada, quantidadeSalao } =
+    getQuantidadeMesasOperacionais(restaurante);
+
+  const handleAlterarQuantidadeMesasSalao = async (novaQtd: number) => {
+    if (!restaurante) return;
+    const valorValido = Math.max(1, Math.min(capacidadeLicenciada, Math.floor(novaQtd)));
+    await atualizarRestaurante({
+      configuracoes: {
+        ...restaurante.configuracoes,
+        quantidadeMesasSalao: valorValido,
+      },
+    });
+  };
   const tituloSecaoAtual =
     secao === "mesas"
       ? "Mesas & QRs"
@@ -330,7 +342,12 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
 
         {/* SEÇÃO 1: MESAS & QRS */}
         {secao === "mesas" && restaurante?.id && (
-          <SetupMesas restauranteId={restaurante.id} maxMesas={maxMesas} />
+          <SetupMesas
+            restauranteId={restaurante.id}
+            maxMesas={capacidadeLicenciada}
+            quantidadeSalao={quantidadeSalao}
+            onAlterarQuantidadeSalao={handleAlterarQuantidadeMesasSalao}
+          />
         )}
 
         {/* SEÇÃO 2: EQUIPE & PINS */}

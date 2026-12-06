@@ -99,3 +99,25 @@ export function getLimitesLicenca(restaurante?: RestauranteComLicenca | null): L
  const maxItens=restaurante?.assinatura?.limites?.maxItensMenu??restaurante?.licenca?.limites?.maxItensMenu??restaurante?.licenca?.limites?.maxPratos??restaurante?.maxItensMenu??restaurante?.maxPratos??padrao.maxPratos;
  return {maxMesas,maxPratos:maxItens,maxItensMenu:maxItens,modulosPermitidos:status==="trial"||status==="pro"&&patrocinioVigente&&!assinaturaProVigente?LIMITES_POR_PLANO.pro.modulosPermitidos:restaurante?.assinatura?.limites?.modulosPermitidos};
 }
+
+export function getQuantidadeMesasOperacionais(
+  restaurante?: (RestauranteComLicenca & {
+    configuracoes?: { quantidadeMesasSalao?: number } | null;
+  }) | null
+): { capacidadeLicenciada: number; quantidadeSalao: number } {
+  const { maxMesas } = getLimitesLicenca(restaurante);
+  if (maxMesas <= 0) {
+    return { capacidadeLicenciada: 0, quantidadeSalao: 0 };
+  }
+  const configurada = Number(restaurante?.configuracoes?.quantidadeMesasSalao);
+  if (Number.isFinite(configurada) && configurada >= 1) {
+    return {
+      capacidadeLicenciada: maxMesas,
+      quantidadeSalao: Math.min(maxMesas, Math.floor(configurada)),
+    };
+  }
+  return {
+    capacidadeLicenciada: maxMesas,
+    quantidadeSalao: Math.min(maxMesas, 20),
+  };
+}

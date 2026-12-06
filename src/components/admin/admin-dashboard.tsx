@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { moduloAtivo } from "@/lib/modules";
 import { useAuth } from "@/context/auth-context";
 import type { MenuItem, ComandaCliente, HistoricoSessaoMesa, TipoChavePix, FichaTecnicaItem } from "@/types";
-import { getLimitesLicenca, getPlanoRestaurante, getStatusPlanoComercial } from "@/lib/licenca-limites";
+import { getLimitesLicenca, getPlanoRestaurante, getQuantidadeMesasOperacionais, getStatusPlanoComercial } from "@/lib/licenca-limites";
 import { LIMITES_POR_PLANO } from "@/lib/licenca-service";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
@@ -414,7 +414,8 @@ export function AdminDashboard({
   );
 
   // Controle de Mesas do Salão (sincronizadas com Firestore conforme o limite do plano)
-  const { maxMesas, maxItensMenu } = getLimitesLicenca(restaurante);
+  const { maxItensMenu } = getLimitesLicenca(restaurante);
+  const { quantidadeSalao: maxMesas } = getQuantidadeMesasOperacionais(restaurante);
   const statusPlanoComercial = getStatusPlanoComercial(restaurante, agoraPlano);
   const planoComOperacao = statusPlanoComercial === "trial" || statusPlanoComercial === "pro" || statusPlanoComercial === "legacy";
   const moduloGarcomAtivo = moduloAtivo("mod.garcom_salao") && planoComOperacao;
