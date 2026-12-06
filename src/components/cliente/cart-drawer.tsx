@@ -18,6 +18,7 @@ import {
   Sparkles,
   WifiOff,
   AlertTriangle,
+  MessageCircle,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { salvarVisitaLocal, gerarComprovanteHash } from "@/lib/historico-cliente";
@@ -46,6 +47,8 @@ interface CartDrawerProps {
   corPrimaria?: string;
   taxaServicoPercentual?: number;
   qrCredencial?: string;
+  modoVitrine?: boolean;
+  whatsappUrl?: string | null;
 }
 
 export function CartDrawer({
@@ -57,6 +60,8 @@ export function CartDrawer({
   corPrimaria = "#087A35",
   taxaServicoPercentual,
   qrCredencial,
+  modoVitrine = false,
+  whatsappUrl = null,
 }: CartDrawerProps) {
   const {
     itens,
@@ -562,7 +567,7 @@ export function CartDrawer({
                     <span>Subtotal</span>
                     <span className="tabular-nums">{subtotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
                   </div>
-                  {typeof taxaServicoPercentual === "number" && taxaServicoPercentual > 0 && (
+                  {!modoVitrine && typeof taxaServicoPercentual === "number" && taxaServicoPercentual > 0 && (
                     <div className="flex justify-between items-center text-sm font-medium text-neutral-600">
                       <span>Taxa de Serviço ({taxaServicoPercentual}%)</span>
                       <span className="tabular-nums">
@@ -573,35 +578,84 @@ export function CartDrawer({
                   <div className="flex justify-between items-end pt-2 border-t border-neutral-200 mt-2">
                     <span className="text-xs font-bold uppercase text-neutral-900">Total</span>
                     <span className="text-2xl font-bold text-neutral-900 tracking-tight tabular-nums">
-                      {(subtotal + (subtotal * ((taxaServicoPercentual || 0) / 100))).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                      {(
+                        modoVitrine
+                          ? subtotal
+                          : subtotal + subtotal * ((taxaServicoPercentual || 0) / 100)
+                      ).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
                     </span>
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  disabled={!podeFinalizar}
-                  onClick={handleFinalizarPedido}
-                  style={
-                    podeFinalizar
-                      ? { backgroundColor: ctaTema.bg, color: ctaTema.text }
-                      : undefined
-                  }
-                  className={`w-full h-14 text-base font-bold rounded-2xl shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 ${
-                    !podeFinalizar ? "bg-neutral-200 text-neutral-700 disabled:opacity-100" : ""
-                  }`}
-                >
-                  {enviando ? (
-                    <span>Registrando Pedido...</span>
-                  ) : !temNome ? (
-                    <span>Digite seu nome acima para pedir</span>
+                {modoVitrine ? (
+                  whatsappUrl ? (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        const linhas = [
+                          `Olá, *${restauranteNome}*! Gostaria de fazer o seguinte pedido:`,
+                          "",
+                          ...itens.map((it) => {
+                            const mods =
+                              it.modificadores.length > 0
+                                ? ` (${it.modificadores.map((m) => m.opcao).join(", ")})`
+                                : "";
+                            const obs = it.observacoes?.trim() ? ` — Obs: ${it.observacoes.trim()}` : "";
+                            return `• ${it.quantidade}x ${it.nome}${mods}${obs} — ${(it.precoFinal * it.quantidade).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`;
+                          }),
+                          "",
+                          `*Total estimado:* ${subtotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
+                          ...(nomeCliente.trim() ? [`*Nome:* ${nomeCliente.trim()}`] : []),
+                        ];
+                        const destino = `${whatsappUrl}?text=${encodeURIComponent(linhas.join("\n"))}`;
+                        window.open(destino, "_blank", "noopener,noreferrer");
+                      }}
+                      className="w-full h-14 text-base font-bold rounded-2xl bg-[#087A35] hover:bg-[#06652D] text-white shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                    >
+                      <MessageCircle className="w-5 h-5 shrink-0" />
+                      <span>Enviar Pedido no WhatsApp</span>
+                    </Button>
                   ) : (
-                    <>
-                      <span>Enviar Pedido para a Cozinha</span>
-                      <Sparkles className="w-4 h-4" />
-                    </>
-                  )}
-                </Button>
+                    <div className="space-y-2.5 text-center">
+                      <p className="text-xs font-medium text-neutral-600 bg-white border border-neutral-200 rounded-xl p-3">
+                        Mostre este resumo ao atendente no balcão ou na mesa para fazer seu pedido.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={onClose}
+                        className="w-full h-12 text-sm font-bold rounded-2xl"
+                      >
+                        Continuar vendo o cardápio
+                      </Button>
+                    </div>
+                  )
+                ) : (
+                  <Button
+                    type="button"
+                    disabled={!podeFinalizar}
+                    onClick={handleFinalizarPedido}
+                    style={
+                      podeFinalizar
+                        ? { backgroundColor: ctaTema.bg, color: ctaTema.text }
+                        : undefined
+                    }
+                    className={`w-full h-14 text-base font-bold rounded-2xl shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2 ${
+                      !podeFinalizar ? "bg-neutral-200 text-neutral-700 disabled:opacity-100" : ""
+                    }`}
+                  >
+                    {enviando ? (
+                      <span>Registrando Pedido...</span>
+                    ) : !temNome ? (
+                      <span>Digite seu nome acima para pedir</span>
+                    ) : (
+                      <>
+                        <span>Enviar Pedido para a Cozinha</span>
+                        <Sparkles className="w-4 h-4" />
+                      </>
+                    )}
+                  </Button>
+                )}
               </div>
             )}
           </>

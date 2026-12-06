@@ -39,6 +39,7 @@ export interface Restaurante {
   id: string;
   ownerId: string; // ID do Firebase Auth do lojista
   identidadeEstabelecimento?: string; // Ex: "MY-90326447"
+  whatsapp?: string; // WhatsApp comercial para contato/pedidos no Modo Vitrine
   slug: string; // Ex: "burger-do-marcus"
   nome: string;
   uf?: string; // UF padronizada (ex: "SP", "RJ", "MG") — semente silenciosa

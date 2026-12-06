@@ -22,6 +22,7 @@ import {
   X,
   Store,
   Share2,
+  MessageCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +34,7 @@ import { doc, updateDoc, serverTimestamp, onSnapshot } from "firebase/firestore"
 import { obterCardapioDoRestaurante, escutarRestaurante, chamarGarcomFirestore, escutarPedidosCliente } from "@/lib/restaurante-service";
 import { simularImpressaoTermicaPDF } from "@/lib/thermal-pdf-simulator";
 import { moduloAtivo } from "@/lib/modules";
+import { getStatusPlanoComercial } from "@/lib/licenca-limites";
 import { marcarVisitaAtualComoPaga, limparSessaoClienteLocal } from "@/lib/historico-cliente";
 import { resolverContrasteCorPrimaria } from "@/lib/cor-contraste";
 import { formatarMetodoPagamento } from "@/lib/formatadores";
@@ -397,6 +399,14 @@ export function MenuView({
   );
   const modoOperacao = restaurante.configuracoes?.modoOperacao || "hibrido";
   const ehAutoatendimento = modoOperacao === "balcao";
+  const ehModoVitrine =
+    getStatusPlanoComercial(restaurante) === "essencial" ||
+    restaurante.plano === "essencial";
+  const whatsappDigitos = String(restaurante.whatsapp || "").replace(/\D/g, "");
+  const linkWhatsapp =
+    whatsappDigitos.length >= 10
+      ? `https://wa.me/${whatsappDigitos.startsWith("55") ? whatsappDigitos : `55${whatsappDigitos}`}`
+      : null;
 
   const handleChamarGarcom = async () => {
     if (ehAutoatendimento || chamandoGarcom || segundosCooldown > 0) return;
@@ -670,7 +680,9 @@ export function MenuView({
                 <h1 className="text-sm font-bold tracking-tight truncate leading-none text-foreground">
                   {restaurante.nome}
                 </h1>
-                <span className="text-xs text-muted-foreground font-medium tabular-nums">Mesa {numeroMesa}</span>
+                <span className="text-xs text-muted-foreground font-medium tabular-nums">
+                  {ehModoVitrine ? "Cardápio Digital" : `Mesa ${numeroMesa}`}
+                </span>
               </div>
             </div>
           </div>
@@ -806,6 +818,53 @@ export function MenuView({
               </div>
             </SheetHeader>
 
+            {ehModoVitrine ? (
+              <div className="space-y-3">
+                <div className="p-3.5 rounded-2xl bg-card border border-border space-y-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 block">
+                    Cardápio Digital
+                  </span>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Explore os pratos, monte seu resumo e envie pelo WhatsApp ou apresente ao atendimento.
+                  </p>
+                </div>
+
+                {linkWhatsapp && (
+                  <a
+                    href={`${linkWhatsapp}?text=${encodeURIComponent(`Olá, ${restaurante.nome}! Vi o cardápio digital e gostaria de falar com vocês.`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMenuLateralAberto(false)}
+                    className="w-full min-h-12 px-4 rounded-xl bg-[#087A35] hover:bg-[#06652D] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors shadow-xs"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    <span>Pedir / Falar no WhatsApp</span>
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const shareUrl =
+                      typeof window !== "undefined"
+                        ? `${window.location.origin}/r/${encodeURIComponent(restaurante.slug)}`
+                        : "";
+                    if (navigator.share && shareUrl) {
+                      navigator.share({ title: restaurante.nome, url: shareUrl }).catch(() => {});
+                    } else if (navigator.clipboard && shareUrl) {
+                      navigator.clipboard.writeText(shareUrl);
+                      notificarToast("Link do cardápio copiado!", "sucesso");
+                    }
+                    setMenuLateralAberto(false);
+                  }}
+                  className="w-full min-h-11 px-4 rounded-xl bg-card hover:bg-muted border border-border text-foreground font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Share2 className="w-4 h-4 text-primary shrink-0" />
+                  <span>Compartilhar Cardápio</span>
+                </button>
+              </div>
+            ) : (
+              <>
             {/* STATUS E TROCA DE MESA */}
             <div className="p-3.5 rounded-2xl bg-card border border-border space-y-2">
               <div className="flex items-center justify-between">
@@ -901,6 +960,8 @@ export function MenuView({
               </button>
 
             </div>
+              </>
+            )}
           </div>
 
           <div className="pt-4 border-t border-border text-center">
@@ -1005,7 +1066,11 @@ export function MenuView({
                 </div>
                 <div className="text-left min-w-0">
                   <span className="block text-xs uppercase tracking-wider font-bold opacity-95 truncate">
-                    Ver Sacola • Mesa {numeroMesa}
+                    {ehModoVitrine
+                      ? linkWhatsapp
+                        ? "Ver Pedido • Enviar no WhatsApp"
+                        : "Ver Meu Pedido"
+                      : `Ver Sacola • Mesa ${numeroMesa}`}
                   </span>
                 </div>
               </div>
@@ -1018,8 +1083,21 @@ export function MenuView({
             </Button>
           )}
 
-          {/* Ações Rápidas da Mesa em barra única alinhada */}
-          <div className="flex items-center gap-2 bg-card/95 backdrop-blur-md border border-border rounded-2xl p-1.5 shadow-lg">
+          {/* Ações Rápidas: Modo Vitrine (WhatsApp) vs. Operação de Mesa */}
+          {ehModoVitrine ? (
+            linkWhatsapp && totalItens === 0 ? (
+              <a
+                href={`${linkWhatsapp}?text=${encodeURIComponent(`Olá, ${restaurante.nome}! Estou vendo o cardápio digital e gostaria de fazer um pedido.`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-12 px-4 rounded-2xl bg-[#087A35] hover:bg-[#06652D] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98]"
+              >
+                <MessageCircle className="w-5 h-5 shrink-0" />
+                <span>Pedir / Falar no WhatsApp</span>
+              </a>
+            ) : null
+          ) : (
+            <div className="flex items-center gap-2 bg-card/95 backdrop-blur-md border border-border rounded-2xl p-1.5 shadow-lg">
             <button
               type="button"
               onClick={() => setMinhaComandaAberta(true)}
@@ -1083,7 +1161,8 @@ export function MenuView({
                 </span>
               </button>
             )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1105,6 +1184,8 @@ export function MenuView({
         corPrimaria={corPrimaria}
         taxaServicoPercentual={restaurante.configuracoes?.taxaServico ?? 10}
         qrCredencial={qrCredencialAtiva}
+        modoVitrine={ehModoVitrine}
+        whatsappUrl={linkWhatsapp}
       />
 
       {/* MODAL DE HISTÓRICO / COMPROVANTES DO CLIENTE */}

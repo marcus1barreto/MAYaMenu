@@ -3,23 +3,31 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
   Check,
   ChefHat,
+  Copy,
   CreditCard,
   Download,
+  ExternalLink,
   Loader2,
+  MessageCircle,
   Printer,
   QrCode,
   SlidersHorizontal,
+  Sparkles,
   Store,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { getQuantidadeMesasOperacionais } from "@/lib/licenca-limites";
+import {
+  getQuantidadeMesasOperacionais,
+  getStatusPlanoComercial,
+} from "@/lib/licenca-limites";
 import { notificarToast } from "@/lib/feedback-ui";
 import { simularImpressaoTermicaPDF } from "@/lib/thermal-pdf-simulator";
 import { SetupMesas } from "./setup-mesas";
@@ -95,7 +103,9 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
   const [modoFilaKds, setModoFilaKds] = useState<"sequencial" | "agrupamento">(
     restaurante?.configuracoes?.modoFilaKds || "sequencial"
   );
+  const [whatsappLoja, setWhatsappLoja] = useState<string>(restaurante?.whatsapp || "");
   const [salvando, setSalvando] = useState(false);
+  const [salvandoWhatsapp, setSalvandoWhatsapp] = useState(false);
   const [baixandoCartao, setBaixandoCartao] = useState(false);
 
   // Atualiza campos quando o restaurante carrega/atualiza
@@ -111,6 +121,7 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
     setPermitirPagamentoAntecipado(Boolean(cfg?.permitirPagamentoAntecipado));
     setModoOperacao(cfg?.modoOperacao || "hibrido");
     setModoFilaKds(cfg?.modoFilaKds || "sequencial");
+    setWhatsappLoja(restaurante.whatsapp || "");
   }, [restaurante]);
 
   const abrirSecao = (alvo: SecaoSetup | null) => {
@@ -194,8 +205,57 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
     }
   };
 
+  const statusPlano = getStatusPlanoComercial(restaurante);
   const { capacidadeLicenciada, quantidadeSalao } =
     getQuantidadeMesasOperacionais(restaurante);
+  const ehPlanoEssencial =
+    statusPlano === "essencial" ||
+    statusPlano === "trial_expired" ||
+    capacidadeLicenciada === 0;
+
+  const urlPublicaCardapio = (() => {
+    const origem =
+      typeof window !== "undefined" ? window.location.origin : "https://mayamenu.com.br";
+    const slugSeguro = restaurante?.slug ? encodeURIComponent(restaurante.slug) : "";
+    return slugSeguro ? `${origem}/r/${slugSeguro}` : `${origem}/r/cardapio`;
+  })();
+
+  const handleSalvarWhatsapp = async () => {
+    if (!user) return;
+    setSalvandoWhatsapp(true);
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch("/api/admin/perfil-loja", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ whatsapp: whatsappLoja }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || "Não foi possível salvar o WhatsApp.");
+      }
+      notificarToast("WhatsApp comercial salvo no cardápio público.", "sucesso");
+    } catch (err) {
+      notificarToast(
+        err instanceof Error ? err.message : "Erro ao salvar WhatsApp.",
+        "erro"
+      );
+    } finally {
+      setSalvandoWhatsapp(false);
+    }
+  };
+
+  const handleCopiarLinkCardapio = async () => {
+    try {
+      await navigator.clipboard.writeText(urlPublicaCardapio);
+      notificarToast("Link do cardápio copiado!", "sucesso");
+    } catch {
+      notificarToast("Não foi possível copiar automaticamente.", "aviso");
+    }
+  };
 
   const handleAlterarQuantidadeMesasSalao = async (novaQtd: number) => {
     if (!restaurante || !user) return;
@@ -307,8 +367,118 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
       </header>
 
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {/* SUB-CENTRAL 2×2 DE SETUP */}
-        {!secao && (
+        {/* SUB-CENTRAL DE SETUP */}
+        {!secao && ehPlanoEssencial && (
+          <div className="space-y-5">
+            <div>
+              <p className="text-sm sm:text-base font-bold text-[#0f2942]">
+                Seu Cardápio Digital (Plano Essencial)
+              </p>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Divulgue o QR Code do seu cardápio e configure seu WhatsApp para receber pedidos.
+              </p>
+            </div>
+
+            {/* DESTAQUE 1: QR & LINK DO CARDÁPIO PÚBLICO */}
+            <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row items-center gap-5">
+              <div className="p-3.5 rounded-2xl bg-white border-2 border-slate-200 shadow-2xs shrink-0">
+                <QRCodeSVG
+                  value={urlPublicaCardapio}
+                  size={140}
+                  level="M"
+                  fgColor="#0f2942"
+                  bgColor="#ffffff"
+                />
+              </div>
+
+              <div className="flex-1 min-w-0 space-y-3 text-center sm:text-left">
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-[#0f2942]">
+                    QR Code &amp; Link do Cardápio Público
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    Coloque na bio do Instagram, no balcão ou envie direto no WhatsApp dos clientes.
+                  </p>
+                </div>
+
+                <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs text-[#123b68] break-all">
+                  {urlPublicaCardapio}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <Button
+                    type="button"
+                    onClick={() => void handleCopiarLinkCardapio()}
+                    className="min-h-11 px-4 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs gap-1.5"
+                  >
+                    <Copy className="w-4 h-4" />
+                    <span>Copiar Link</span>
+                  </Button>
+
+                  <Link
+                    href={restaurante?.slug ? `/r/${encodeURIComponent(restaurante.slug)}` : "/"}
+                    target="_blank"
+                    className="min-h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[#123b68] font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <ExternalLink className="w-4 h-4 text-[#1456a0]" />
+                    <span>Abrir Cardápio</span>
+                  </Link>
+                </div>
+              </div>
+            </section>
+
+            {/* DESTAQUE 2: CARD LOJA & WHATSAPP */}
+            <button
+              type="button"
+              onClick={() => abrirSecao("loja")}
+              className="group w-full rounded-3xl bg-white border border-slate-200/90 hover:border-[#1456a0]/45 shadow-xs hover:shadow-md transition-all p-5 text-left flex items-center justify-between gap-4"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-2xl bg-[#1456a0]/10 text-[#1456a0] group-hover:bg-[#1456a0] group-hover:text-white transition-colors flex items-center justify-center shrink-0">
+                  <Store className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-black text-[#0f2942] leading-snug">
+                    Loja, WhatsApp &amp; Cartão PNG
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                    {whatsappLoja
+                      ? `WhatsApp ativo no Modo Vitrine (${whatsappLoja})`
+                      : "Cadastre seu WhatsApp para receber pedidos direto do cardápio"}
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="w-5 h-5 text-[#1456a0] shrink-0 transition-transform group-hover:translate-x-0.5" />
+            </button>
+
+            {/* CONVITE DISCRETO DE UPGRADE PRO (SEM INDUZIR CONFIGURAÇÃO DE MESAS/EQUIPE) */}
+            <div className="rounded-3xl bg-blue-50/70 border border-blue-200/80 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white border border-blue-200 text-[#1456a0] flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-black text-[#0f2942]">
+                    Quer atender mesas, garçons e cozinha (KDS)?
+                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    O Plano Pro libera controle de mesas com QR, aplicativo do garçom, KDS da cozinha e Pix na mesa.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/precos"
+                className="min-h-11 px-4 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+              >
+                <span>Conhecer Plano Pro</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* SUB-CENTRAL 2×2 DE SETUP (PRO / TRIAL) */}
+        {!secao && !ehPlanoEssencial && (
           <div className="space-y-5">
             <div>
               <p className="text-sm sm:text-base font-bold text-[#0f2942]">
@@ -349,20 +519,86 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
 
         {/* SEÇÃO 1: MESAS & QRS */}
         {secao === "mesas" && restaurante?.id && (
-          <SetupMesas
-            restauranteId={restaurante.id}
-            maxMesas={capacidadeLicenciada}
-            quantidadeSalao={quantidadeSalao}
-            onAlterarQuantidadeSalao={handleAlterarQuantidadeMesasSalao}
-          />
+          ehPlanoEssencial ? (
+            <div className="rounded-3xl bg-white border border-slate-200 p-6 text-center space-y-4 shadow-xs">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-50 text-[#1456a0] flex items-center justify-center">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-black text-[#0f2942]">
+                  Mesas &amp; QRs de Salão fazem parte do Plano Pro
+                </h2>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">
+                  No Plano Essencial você opera com o Cardápio Digital PWA puro (`/r/{restaurante.slug}`). Faça upgrade quando quiser gerenciar mesas, garçons e cozinha.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <Link
+                  href="/precos"
+                  className="min-h-11 px-5 rounded-2xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs inline-flex items-center gap-1.5"
+                >
+                  <span>Ver Plano Pro</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => abrirSecao(null)}
+                  className="min-h-11 px-5 rounded-2xl text-xs font-bold"
+                >
+                  Voltar ao Setup
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <SetupMesas
+              restauranteId={restaurante.id}
+              maxMesas={capacidadeLicenciada}
+              quantidadeSalao={quantidadeSalao}
+              onAlterarQuantidadeSalao={handleAlterarQuantidadeMesasSalao}
+            />
+          )
         )}
 
         {/* SEÇÃO 2: EQUIPE & PINS */}
         {secao === "equipe" && restaurante?.id && (
-          <GestaoEquipe
-            restauranteId={restaurante.id}
-            nomeRestaurante={restaurante.nome || "MAYaMenu"}
-          />
+          ehPlanoEssencial ? (
+            <div className="rounded-3xl bg-white border border-slate-200 p-6 text-center space-y-4 shadow-xs">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-blue-50 text-[#1456a0] flex items-center justify-center">
+                <Sparkles className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-lg font-black text-[#0f2942]">
+                  Equipe, PINs e Crachás fazem parte do Plano Pro
+                </h2>
+                <p className="text-sm text-slate-600 max-w-md mx-auto">
+                  No Plano Essencial o cardápio digital é gerenciado diretamente por você sem necessidade de equipe operacional.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <Link
+                  href="/precos"
+                  className="min-h-11 px-5 rounded-2xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs inline-flex items-center gap-1.5"
+                >
+                  <span>Ver Plano Pro</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => abrirSecao(null)}
+                  className="min-h-11 px-5 rounded-2xl text-xs font-bold"
+                >
+                  Voltar ao Setup
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <GestaoEquipe
+              restauranteId={restaurante.id}
+              nomeRestaurante={restaurante.nome || "MAYaMenu"}
+            />
+          )
         )}
 
         {/* SEÇÃO 3: PAGAMENTOS & PIX (CARDS TÁTEIS, ZERO <select>) */}
@@ -563,9 +799,52 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
           </div>
         )}
 
-        {/* SEÇÃO 4: LOJA & OPERAÇÃO (CARDS TÁTEIS + CARTÃO PNG + 80MM) */}
+        {/* SEÇÃO 4: LOJA & OPERAÇÃO (CARDS TÁTEIS + WHATSAPP + CARTÃO PNG + 80MM) */}
         {secao === "loja" && (
           <div className="space-y-5">
+            {/* WhatsApp Comercial (usado no Modo Vitrine do Plano Essencial e contato direto) */}
+            <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+              <div className="flex items-center gap-2">
+                <MessageCircle className="w-5 h-5 text-[#1456a0]" />
+                <div>
+                  <h2 className="text-base font-black text-[#0f2942]">
+                    WhatsApp Comercial da Loja
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500">
+                    Exibido no cardápio digital para clientes tirarem dúvidas ou enviarem pedidos pelo WhatsApp.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <Input
+                  type="tel"
+                  inputMode="tel"
+                  value={whatsappLoja}
+                  onChange={(e) => setWhatsappLoja(e.target.value)}
+                  placeholder="Ex.: 85999999999 (DDD + número)"
+                  className="min-h-11 rounded-xl text-base sm:text-sm flex-1"
+                />
+                <Button
+                  type="button"
+                  disabled={salvandoWhatsapp}
+                  onClick={() => void handleSalvarWhatsapp()}
+                  className="min-h-11 px-5 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs sm:text-sm shrink-0"
+                >
+                  {salvandoWhatsapp ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                      Salvando...
+                    </>
+                  ) : (
+                    "Salvar WhatsApp"
+                  )}
+                </Button>
+              </div>
+            </section>
+
+            {/* Modo de Operação e Fila KDS: exibidos apenas em planos com operação de salão */}
+            {!ehPlanoEssencial && (
+              <>
             {/* Modo de Operação */}
             <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
               <div>
@@ -691,6 +970,8 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
                 "Salvar Configurações da Loja"
               )}
             </Button>
+              </>
+            )}
 
             {/* Utilidades rápidas: Cartão PNG, Teste 80mm e Manual */}
             <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-3">
