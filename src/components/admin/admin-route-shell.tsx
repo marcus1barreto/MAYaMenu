@@ -10,6 +10,7 @@ import { NaveMaeCentral } from "@/components/admin/nave-mae-central";
 import { SetupCentral } from "@/components/admin/setup-central";
 import { EstabelecimentoSuspensoView } from "@/components/admin/estabelecimento-suspenso-view";
 import { TemaUsuarioProvider } from "@/context/tema-context";
+import { usePresencaSetor } from "@/hooks/usePresencaSetor";
 import { getStatusPlanoComercial } from "@/lib/licenca-limites";
 import {
   isEmailSuperAdmin,
@@ -190,6 +191,17 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
       void logout();
     }
   }, [user, restaurante?.id, restaurante?.sessaoTopoAtiva?.id, sessaoTopoLocalId, logout]);
+
+  // Heartbeat de presença para sessões satélites QR Admin (permite monitoramento e revogação na Nave-Mãe)
+  usePresencaSetor({
+    habilitado: Boolean(user && user.uid.startsWith("qr_setor_admin_") && restaurante?.id),
+    restauranteId: restaurante?.id,
+    setor: "admin",
+    colaboradorNome: "Terminal Operacional (QR)",
+    onRevogada: () => {
+      void logout();
+    },
+  });
 
   if (sessaoDeslocada) {
     return (

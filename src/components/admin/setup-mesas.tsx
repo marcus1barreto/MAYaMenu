@@ -49,6 +49,9 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
   const [configs, setConfigs] = useState<Record<number, ConfigMesa>>({});
   const [garcons, setGarcons] = useState<MembroGarcom[]>([]);
   const [salvandoNum, setSalvandoNum] = useState<number | null>(null);
+  const [qtdMesasInput, setQtdMesasInput] = useState<string>("");
+  const [aplicandoQtd, setAplicandoQtd] = useState(false);
+  const [mostrarPausadas, setMostrarPausadas] = useState(false);
   const [qrReativacao, setQrReativacao] = useState<{
     mesa: number;
     url: string;
@@ -297,16 +300,17 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
         </div>
       </div>
 
-      {/* SELEÇÃO RÁPIDA DE QUANTIDADE DE MESAS ATIVAS (CARDS DE 1 TOQUE) */}
-      <div className="p-4 rounded-2xl bg-card border border-border space-y-3 shadow-xs">
+      {/* SELEÇÃO RÁPIDA + CAMPO NUMÉRICO DE QUANTIDADE DE MESAS (1 ATÉ O LIMITE DO PLANO) */}
+      <div className="p-4 rounded-2xl bg-card border border-border space-y-3.5 shadow-xs">
         <div>
           <h3 className="text-sm font-black text-[#0f2942]">
             Quantas mesas você atende no salão?
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Escolha em 1 toque para ativar apenas o número real de mesas do seu salão (as demais ficam pausadas).
+            Escolha um atalho ou digite qualquer número de 1 até {maxMesas} mesas (limite do seu plano).
           </p>
         </div>
+
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {Array.from(
             new Set([6, 10, 15, maxMesas].filter((n) => n > 0 && n <= maxMesas))
@@ -318,7 +322,9 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
                 <button
                   key={qtd}
                   type="button"
+                  disabled={aplicandoQtd}
                   onClick={async () => {
+                    setAplicandoQtd(true);
                     const ativar = listaNumeros.filter((n) => n <= qtd);
                     const pausar = listaNumeros.filter((n) => n > qtd);
                     try {
@@ -328,15 +334,18 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
                       if (pausar.length > 0) {
                         await alternarStatusLoteMesas(restauranteId, pausar, false);
                       }
+                      setQtdMesasInput(String(qtd));
                       notificarToast(
                         `Salão ajustado para ${qtd} ${qtd === 1 ? "mesa ativa" : "mesas ativas"}.`,
                         "sucesso"
                       );
                     } catch {
                       notificarToast("Não foi possível ajustar as mesas agora.", "erro");
+                    } finally {
+                      setAplicandoQtd(false);
                     }
                   }}
-                  className={`min-h-12 px-3 py-2.5 rounded-2xl border-2 text-sm font-black tabular-nums transition-all ${
+                  className={`min-h-12 px-3 py-2.5 rounded-2xl border-2 text-sm font-black tabular-nums transition-all disabled:opacity-60 ${
                     ativo
                       ? "bg-[#1456a0] text-white border-[#1456a0] shadow-xs"
                       : "bg-white text-[#0f2942] border-slate-200 hover:border-[#1456a0]/45"
@@ -347,6 +356,55 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
               );
             })}
         </div>
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const valor = parseInt(qtdMesasInput, 10);
+            if (!Number.isFinite(valor) || valor < 1 || valor > maxMesas) {
+              notificarToast(`Digite um número entre 1 e ${maxMesas} mesas.`, "aviso");
+              return;
+            }
+            setAplicandoQtd(true);
+            const ativar = listaNumeros.filter((n) => n <= valor);
+            const pausar = listaNumeros.filter((n) => n > valor);
+            try {
+              if (ativar.length > 0) {
+                await alternarStatusLoteMesas(restauranteId, ativar, true);
+              }
+              if (pausar.length > 0) {
+                await alternarStatusLoteMesas(restauranteId, pausar, false);
+              }
+              notificarToast(
+                `Salão ajustado para ${valor} ${valor === 1 ? "mesa ativa" : "mesas ativas"}.`,
+                "sucesso"
+              );
+            } catch {
+              notificarToast("Não foi possível ajustar as mesas agora.", "erro");
+            } finally {
+              setAplicandoQtd(false);
+            }
+          }}
+          className="flex items-center gap-2 pt-1"
+        >
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={maxMesas}
+            value={qtdMesasInput}
+            onChange={(e) => setQtdMesasInput(e.target.value)}
+            placeholder={`Digite de 1 a ${maxMesas} mesas (atual: ${totalAtivas})`}
+            className="min-h-11 rounded-xl text-base sm:text-sm tabular-nums"
+          />
+          <Button
+            type="submit"
+            disabled={aplicandoQtd || !qtdMesasInput.trim()}
+            className="min-h-11 px-5 rounded-xl bg-[#1456a0] hover:bg-[#0f4582] text-white font-bold text-xs sm:text-sm shrink-0"
+          >
+            {aplicandoQtd ? "Aplicando..." : "Aplicar"}
+          </Button>
+        </form>
       </div>
 
       {/* AÇÕES EM MASSA */}
@@ -413,9 +471,33 @@ export function SetupMesas({ restauranteId, maxMesas }: SetupMesasProps) {
         </div>
       </div>
 
+      {/* FILTRO DE VISUALIZAÇÃO DAS MESAS PAUSADAS */}
+      {totalInativas > 0 && (
+        <div className="flex items-center justify-between gap-2 px-1">
+          <p className="text-xs font-semibold text-slate-500">
+            Exibindo{" "}
+            <strong className="text-[#0f2942]">
+              {mostrarPausadas ? maxMesas : totalAtivas}
+            </strong>{" "}
+            de {maxMesas} mesas ({totalInativas}{" "}
+            {totalInativas === 1 ? "pausada oculta" : "pausadas ocultas"}).
+          </p>
+          <button
+            type="button"
+            onClick={() => setMostrarPausadas((v) => !v)}
+            className="min-h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-[#123b68]"
+          >
+            {mostrarPausadas ? "Ocultar pausadas" : `Mostrar pausadas (${totalInativas})`}
+          </button>
+        </div>
+      )}
+
       {/* GRADE DE CONFIGURAÇÃO DE MESAS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
-        {listaNumeros.map((num) => {
+        {(mostrarPausadas
+          ? listaNumeros
+          : listaNumeros.filter((n) => configs[n]?.ativa !== false)
+        ).map((num) => {
           const cfg = configs[num] || {
             numero: num,
             ativa: true,

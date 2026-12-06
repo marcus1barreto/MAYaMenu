@@ -19,6 +19,7 @@ import {
   LogOut,
   Maximize2,
   QrCode,
+  Radio,
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
@@ -81,6 +82,17 @@ interface EstadoProntidao {
   temVendas: boolean;
 }
 
+interface SessaoEquipeOnline {
+  id: string;
+  uid: string;
+  setor: string;
+  colaboradorNome: string;
+  dispositivo: string;
+  conectadoEm: string;
+  ultimoSinalEm: string;
+  ultimoSinalMs: number;
+}
+
 function calcularDiasRestantesTrial(trialFimEm?: string): number | null {
   if (!trialFimEm) return null;
   const fimMs = Date.parse(trialFimEm);
@@ -99,6 +111,10 @@ export function NaveMaeCentral() {
   const [modalModulosAberto, setModalModulosAberto] = useState(false);
   const [salvandoModulo, setSalvandoModulo] = useState<string | null>(null);
   const [modalAjudaAberto, setModalAjudaAberto] = useState(false);
+  const [modalOnlineAberto, setModalOnlineAberto] = useState(false);
+  const [equipeOnline, setEquipeOnline] = useState<SessaoEquipeOnline[]>([]);
+  const [carregandoOnline, setCarregandoOnline] = useState(false);
+  const [desconectandoSessaoId, setDesconectandoSessaoId] = useState<string | null>(null);
   const [guiaOculto, setGuiaOculto] = useState(false);
   const [prontidao, setProntidao] = useState<EstadoProntidao>({
     carregado: false,
@@ -119,6 +135,62 @@ export function NaveMaeCentral() {
     () => resolverTenantModulos(restaurante?.modulos),
     [restaurante?.modulos]
   );
+
+  // Monitoramento em tempo real de pessoal logado nos terminais satélites
+  const carregarEquipeOnline = async (silencioso = false) => {
+    if (!user) return;
+    if (!silencioso) setCarregandoOnline(true);
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch("/api/admin/presenca", {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data?.sessoes)) {
+        setEquipeOnline(data.sessoes);
+      }
+    } catch {
+      // Silencioso em oscilação de rede
+    } finally {
+      if (!silencioso) setCarregandoOnline(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!user || !restaurante?.id) return;
+    void carregarEquipeOnline(true);
+    const intervalo = window.setInterval(() => {
+      void carregarEquipeOnline(true);
+    }, 30_000);
+    return () => window.clearInterval(intervalo);
+  }, [user, restaurante?.id]);
+
+  const handleDesconectarSessao = async (sessao: SessaoEquipeOnline) => {
+    if (!user) return;
+    setDesconectandoSessaoId(sessao.id);
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch(
+        `/api/admin/presenca?sessaoId=${encodeURIComponent(sessao.id)}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${idToken}` },
+        }
+      );
+      if (!res.ok) {
+        throw new Error("Não foi possível desconectar este aparelho agora.");
+      }
+      setEquipeOnline((prev) => prev.filter((s) => s.id !== sessao.id));
+      notificarToast(`${sessao.colaboradorNome} desconectado.`, "sucesso");
+    } catch (err) {
+      notificarToast(
+        err instanceof Error ? err.message : "Erro ao desconectar sessão.",
+        "erro"
+      );
+    } finally {
+      setDesconectandoSessaoId(null);
+    }
+  };
 
   // Recupera preferência de ocultar o micro-guia inicial
   useEffect(() => {
@@ -456,6 +528,27 @@ export function NaveMaeCentral() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setModalOnlineAberto(true);
+                void carregarEquipeOnline(false);
+              }}
+              className="min-h-11 px-3 rounded-2xl border-slate-200 bg-white hover:bg-slate-50 text-[#123b68] font-bold text-xs sm:text-sm gap-1.5"
+              title="Monitorar pessoal conectado nos setores"
+            >
+              <Radio
+                className={`w-4 h-4 ${
+                  equipeOnline.length > 0 ? "text-emerald-600 animate-pulse" : "text-slate-400"
+                }`}
+              />
+              <span className="hidden sm:inline">Equipe</span>
+              <span className="tabular-nums rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-black text-[#0f2942]">
+                {equipeOnline.length}
+              </span>
+            </Button>
+
             <Button
               type="button"
               variant="outline"
@@ -951,6 +1044,110 @@ export function NaveMaeCentral() {
                 </Link>
               </div>
             )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL: MONITORAMENTO DE PESSOAL LOGADO */}
+      <Dialog open={modalOnlineAberto} onOpenChange={setModalOnlineAberto}>
+        <DialogContent className="max-w-md rounded-3xl p-6">
+          <DialogHeader className="space-y-1">
+            <DialogTitle className="text-lg font-black text-[#0f2942] flex items-center gap-2">
+              <Radio className="w-5 h-5 text-[#1456a0]" />
+              <span>Pessoal conectado agora ({equipeOnline.length})</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm text-slate-600">
+              Acompanhe quem está logado nos terminais auxiliares (Cozinha, Garçom e Operação) e desconecte quando precisar.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2.5 pt-2 max-h-[55vh] overflow-y-auto">
+            {carregandoOnline && equipeOnline.length === 0 ? (
+              <div className="py-8 flex flex-col items-center gap-2 text-slate-500">
+                <Loader2 className="w-6 h-6 animate-spin text-[#1456a0]" />
+                <span className="text-xs font-semibold">Consultando terminais ativos...</span>
+              </div>
+            ) : equipeOnline.length === 0 ? (
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-1">
+                <p className="text-sm font-bold text-[#0f2942]">
+                  Nenhum terminal auxiliar conectado
+                </p>
+                <p className="text-xs text-slate-500">
+                  Assim que um colaborador entrar via QR de Cozinha, Garçom ou Operações, ele aparecerá aqui.
+                </p>
+              </div>
+            ) : (
+              equipeOnline.map((sessao) => {
+                const rotuloSetor =
+                  sessao.setor === "cozinha"
+                    ? "Cozinha"
+                    : sessao.setor === "garcom"
+                      ? "Garçom"
+                      : "Operações";
+                const horaAtividade = sessao.ultimoSinalEm
+                  ? new Date(sessao.ultimoSinalEm).toLocaleTimeString("pt-BR", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "agora";
+
+                return (
+                  <div
+                    key={sessao.id}
+                    className="p-3.5 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                        <p className="text-sm font-black text-[#0f2942] truncate">
+                          {sessao.colaboradorNome}
+                        </p>
+                        <span className="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-xs font-bold text-[#1456a0]">
+                          {rotuloSetor}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1">
+                        {sessao.dispositivo} • ativo às {horaAtividade}
+                      </p>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={desconectandoSessaoId === sessao.id}
+                      onClick={() => void handleDesconectarSessao(sessao)}
+                      className="min-h-10 px-3 rounded-xl border-red-200 text-red-700 hover:bg-red-50 text-xs font-bold shrink-0"
+                    >
+                      {desconectandoSessaoId === sessao.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        "Desconectar"
+                      )}
+                    </Button>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={carregandoOnline}
+              onClick={() => void carregarEquipeOnline(false)}
+              className="min-h-11 rounded-2xl text-xs font-bold gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${carregandoOnline ? "animate-spin" : ""}`} />
+              <span>Atualizar</span>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => setModalOnlineAberto(false)}
+              className="min-h-11 px-5 rounded-2xl bg-[#1456a0] hover:bg-[#0f4582] text-white text-xs font-bold"
+            >
+              Fechar
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

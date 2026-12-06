@@ -24,6 +24,7 @@ import {
   getColaboradorSessionKey,
   getPinUnlockedKey,
 } from "@/lib/qr-acesso-setor";
+import { usePresencaSetor } from "@/hooks/usePresencaSetor";
 import { traduzirErroUsuario } from "@/lib/formatadores";
 
 export interface ColaboradorItem {
@@ -304,6 +305,34 @@ export function PinLockGuard({ role, restauranteId, slug, children }: PinLockGua
     setPinDigitado((prev) => prev.slice(0, -1));
     setErro(null);
   };
+
+  const colaboradorAtivoSessao = (() => {
+    if (colaboradorSelecionado) {
+      return { nome: colaboradorSelecionado.nome, id: colaboradorSelecionado.id };
+    }
+    if (typeof window === "undefined" || !targetRestId) return null;
+    try {
+      const raw = sessionStorage.getItem(getColaboradorSessionKey(role, targetRestId));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { nome?: string; uid?: string; id?: string };
+      return { nome: parsed.nome || null, id: parsed.id || parsed.uid || null };
+    } catch {
+      return null;
+    }
+  })();
+
+  usePresencaSetor({
+    habilitado: desbloqueado && Boolean(targetRestId),
+    restauranteId: targetRestId,
+    setor: role,
+    colaboradorNome: colaboradorAtivoSessao?.nome,
+    colaboradorId: colaboradorAtivoSessao?.id,
+    onRevogada: () => {
+      setDesbloqueado(false);
+      setColaboradorSelecionado(null);
+      setPinDigitado("");
+    },
+  });
 
   if (desbloqueado) {
     return <>{children}</>;
