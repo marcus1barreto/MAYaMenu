@@ -198,14 +198,21 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
     getQuantidadeMesasOperacionais(restaurante);
 
   const handleAlterarQuantidadeMesasSalao = async (novaQtd: number) => {
-    if (!restaurante) return;
+    if (!restaurante || !user) return;
     const valorValido = Math.max(1, Math.min(capacidadeLicenciada, Math.floor(novaQtd)));
-    await atualizarRestaurante({
-      configuracoes: {
-        ...restaurante.configuracoes,
-        quantidadeMesasSalao: valorValido,
+    const idToken = await user.getIdToken();
+    const res = await fetch("/api/admin/mesas-salao", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${idToken}`,
       },
+      body: JSON.stringify({ quantidadeMesasSalao: valorValido }),
     });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok) {
+      throw new Error(data?.error || "Não foi possível salvar a quantidade de mesas.");
+    }
   };
   const tituloSecaoAtual =
     secao === "mesas"
