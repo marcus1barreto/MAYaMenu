@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 
+import type { ModificadorSelecionadoPedido } from "@/types";
 import { obterUltimoNomeCliente } from "@/lib/historico-cliente";
 import cartStorage from "@/lib/cart-storage.cjs";
 
@@ -13,7 +14,7 @@ export interface ItemCarrinho {
   nome: string;
   precoFinal: number;
   quantidade: number;
-  modificadores: { grupo: string; opcao: string; precoAdicional: number }[];
+  modificadores: ModificadorSelecionadoPedido[];
   observacoes?: string;
   fotoUrl?: string;
   tempoPreparoEstimado?: number;

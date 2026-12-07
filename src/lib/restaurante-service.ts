@@ -23,9 +23,22 @@ import {
   type QuerySnapshot,
   type DocumentData,
 } from "firebase/firestore";
-import type { Restaurante, MenuItem, PedidoRodada, PedidoComRef, StatusPedido, ComandaCliente } from "@/types";
+import type {
+  Restaurante,
+  MenuItem,
+  PedidoRodada,
+  PedidoComRef,
+  StatusPedido,
+  ComandaCliente,
+  ConfigSelfService,
+  ModalidadeSelfService,
+  OpcaoComposicaoGlobal,
+  ModificadorSelecionadoPedido,
+  SelfServiceLancamentoSnapshot,
+} from "@/types";
 import { RESTAURANTE_DEMO, CARDAPIO_DEMO } from "@/lib/mock-data";
 import { normalizarItemCardapio } from "@/lib/modificadores";
+import { normalizarEspecializacao } from "@/lib/especializacoes";
 import { millisOu } from "@/lib/datas";
 import { enfileirarPedidoOffline } from "@/lib/offline-queue";
 
@@ -70,6 +83,8 @@ function mapearRestaurantePublico(
     ownerId: (data.ownerId as string) || id,
     slug: (data.slug as string) || fallbackSlug,
     nome: (data.nome as string) || "Restaurante",
+    whatsapp: typeof data.whatsapp === "string" ? data.whatsapp : undefined,
+    especializacao: normalizarEspecializacao(data.especializacao),
     uf: typeof data.uf === "string" ? data.uf : undefined,
     municipio: typeof data.municipio === "string" ? data.municipio : undefined,
     modulos: (data.modulos as Restaurante["modulos"]) || undefined,
@@ -90,6 +105,7 @@ function mapearRestaurantePublico(
       taxaServico: typeof cfg.taxaServico === "number" ? cfg.taxaServico : 10,
       suspenso: cfg.suspenso,
       pixConfig: cfg.pixConfig,
+      ...(cfg.selfService ? { selfService: cfg.selfService as ConfigSelfService } : {}),
     },
   };
 }
@@ -365,10 +381,10 @@ export function escutarPedidosKds(
   const idFinal = (restauranteId || "demo").trim();
   const kdsCollectionRef = collection(db, "restaurantes", idFinal, "kds_tickets");
 
-  // O banco retorna apenas o que a cozinha precisa fazer AGORA. Zero sobrecarga de histórico.
+  // O banco retorna apenas o que a cozinha/estação precisa produzir ou finalizar AGORA. Zero sobrecarga de histórico.
   const q = query(
     kdsCollectionRef,
-    where("status", "in", ["a_fazer", "pronto"])
+    where("status", "in", ["a_fazer", "em_preparo", "pronto"])
   );
 
   return onSnapshot(
@@ -443,6 +459,81 @@ export async function atualizarStatusPedido(
 
   // Ticket KDS e pedido original mudam juntos ou não mudam.
   await batch.commit();
+}
+
+/**
+ * Escuta pedidos de entrega direta que já nascem com status 'pronto' (requerProducao === false),
+ * consultando diretamente as comandas ativas do salão sem depender de novos índices de collectionGroup.
+ */
+export function escutarPedidosEntregaDiretaProntos(
+  restauranteId: string,
+  comandasAtivas: Array<{ id: string; mesa: number | string }>,
+  onAtualizacao: (pedidos: Array<PedidoComRef & { entregaDireta: true }>) => void
+): Unsubscribe {
+  const idFinal = (restauranteId || "demo").trim();
+  const comandasUnicas = new Map<string, { id: string; mesa: string }>();
+  for (const c of comandasAtivas) {
+    const cId = String(c?.id || "").trim();
+    const mesaStr = String(c?.mesa ?? "").trim();
+    if (!cId || !mesaStr) continue;
+    comandasUnicas.set(`${mesaStr}:${cId}`, { id: cId, mesa: mesaStr });
+  }
+
+  if (!idFinal || comandasUnicas.size === 0) {
+    onAtualizacao([]);
+    return () => {};
+  }
+
+  const porComanda = new Map<string, Array<PedidoComRef & { entregaDireta: true }>>();
+  const emitir = () => {
+    const todos: Array<PedidoComRef & { entregaDireta: true }> = [];
+    porComanda.forEach((arr) => todos.push(...arr));
+    todos.sort((a, b) => millisOu(a.criadoEm) - millisOu(b.criadoEm));
+    onAtualizacao(todos);
+  };
+
+  const unsubs: Unsubscribe[] = [];
+  comandasUnicas.forEach(({ id: cId, mesa: mesaStr }, chave) => {
+    const pedRef = collection(
+      db,
+      "restaurantes",
+      idFinal,
+      "mesas",
+      mesaStr,
+      "comandas_abertas",
+      cId,
+      "pedidos"
+    );
+    const q = query(pedRef, where("status", "==", "pronto"));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const lista: Array<PedidoComRef & { entregaDireta: true }> = [];
+        snap.forEach((d) => {
+          const data = d.data() as PedidoRodada;
+          if (data.requerProducao !== false) return;
+          lista.push({
+            ...data,
+            id: d.id,
+            clienteId: data.clienteId || cId,
+            mesa: data.mesa ?? mesaStr,
+            refPath: d.ref.path,
+            entregaDireta: true,
+          });
+        });
+        porComanda.set(chave, lista);
+        emitir();
+      },
+      (err) => {
+        console.warn("Aviso ao escutar pedidos de entrega direta:", err);
+      }
+    );
+    unsubs.push(unsub);
+  });
+
+  return () => {
+    unsubs.forEach((u) => u());
+  };
 }
 
 /**
@@ -874,19 +965,36 @@ export async function lancarItemManualFirestore(params: {
   item: MenuItem;
   quantidade: number;
   observacao?: string;
+  modificadores?: ModificadorSelecionadoPedido[];
+  precoUnitarioFinal?: number;
 }): Promise<void> {
   const idFinal = (params.restauranteId || params.slug || "demo").trim();
   const cId = params.clienteId || `garcom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const pedidoId = `ped-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const subtotalItem = (Number(params.item.precoBase) || 0) * params.quantidade;
+  const precoUnitario =
+    typeof params.precoUnitarioFinal === "number" && Number.isFinite(params.precoUnitarioFinal)
+      ? params.precoUnitarioFinal
+      : Number(params.item.precoBase) || 0;
+  const subtotalItem = Number((precoUnitario * params.quantidade).toFixed(2));
+  const modificadoresLimpos: ModificadorSelecionadoPedido[] = (params.modificadores || []).map((m) => ({
+    grupo: m.grupo,
+    opcao: m.opcao,
+    ...(m.precoAdicional !== undefined ? { precoAdicional: m.precoAdicional } : {}),
+    ...(m.quantidade && m.quantidade > 1 ? { quantidade: m.quantidade } : {}),
+    ...(m.grupoId ? { grupoId: m.grupoId } : {}),
+    ...(m.opcaoId ? { opcaoId: m.opcaoId } : {}),
+    ...(m.opcaoGlobalId ? { opcaoGlobalId: m.opcaoGlobalId } : {}),
+    ...(m.papel ? { papel: m.papel } : {}),
+  }));
 
   const itensMapeados = [
     {
       menuItemId: params.item.id,
       nome: params.item.nome,
       quantidade: params.quantidade,
-      precoFinal: Number(params.item.precoBase) || 0,
-      modificadores: [],
+      precoFinal: precoUnitario,
+      precoUnitarioEsperadoCentavos: Math.round(precoUnitario * 100),
+      modificadores: modificadoresLimpos,
       observacoes: params.observacao || "",
       tempoPreparoEstimado: params.item.tempoPreparoEstimado,
     },
@@ -923,6 +1031,8 @@ export async function lancarItemManualFirestore(params: {
       clienteId: cId,
       nomeCliente: params.clienteNome.trim(),
       itens: itensMapeados,
+      subtotal: subtotalItem,
+      subtotalEsperadoCentavos: Math.round(subtotalItem * 100),
     });
   } catch (err: any) {
     const code = String(err?.code || "");
@@ -1074,4 +1184,201 @@ export async function transferirAtendimentoMesa(
   });
 
   await batch.commit();
+}
+
+function ordenarOpcoesGlobais(lista: OpcaoComposicaoGlobal[]): OpcaoComposicaoGlobal[] {
+  return [...lista].sort((a, b) => {
+    const ordemA = a.ordem ?? 9999;
+    const ordemB = b.ordem ?? 9999;
+    if (ordemA !== ordemB) return ordemA - ordemB;
+    return a.nome.localeCompare(b.nome);
+  });
+}
+
+export async function obterOpcoesComposicao(
+  restauranteId: string
+): Promise<OpcaoComposicaoGlobal[]> {
+  if (!restauranteId || restauranteId === "rest-demo-alpha" || restauranteId === "demo") {
+    return [];
+  }
+  try {
+    const snap = await getDocs(
+      collection(db, "restaurantes", restauranteId, "opcoes_composicao")
+    );
+    const lista: OpcaoComposicaoGlobal[] = [];
+    snap.forEach((d) => {
+      const data = d.data() || {};
+      lista.push({
+        id: d.id,
+        nome: String(data.nome || ""),
+        tipo: (data.tipo as OpcaoComposicaoGlobal["tipo"]) || "complemento",
+        descricao: typeof data.descricao === "string" ? data.descricao : undefined,
+        fotoUrl: typeof data.fotoUrl === "string" ? data.fotoUrl : undefined,
+        precoAdicionalPadrao: Number(data.precoAdicionalPadrao) || 0,
+        ativo: data.ativo !== false,
+        ordem: typeof data.ordem === "number" ? data.ordem : undefined,
+        atualizadoEm: typeof data.atualizadoEm === "string" ? data.atualizadoEm : undefined,
+      });
+    });
+    return ordenarOpcoesGlobais(lista);
+  } catch (err) {
+    console.warn("Falha ao carregar biblioteca de opções de composição:", err);
+    return [];
+  }
+}
+
+export function escutarOpcoesComposicao(
+  restauranteId: string,
+  onAtualizacao: (opcoes: OpcaoComposicaoGlobal[]) => void
+): Unsubscribe {
+  if (!restauranteId || restauranteId === "rest-demo-alpha" || restauranteId === "demo") {
+    onAtualizacao([]);
+    return () => {};
+  }
+  const colRef = collection(db, "restaurantes", restauranteId, "opcoes_composicao");
+  return onSnapshot(
+    colRef,
+    (snap) => {
+      const lista: OpcaoComposicaoGlobal[] = [];
+      snap.forEach((d) => {
+        const data = d.data() || {};
+        lista.push({
+          id: d.id,
+          nome: String(data.nome || ""),
+          tipo: (data.tipo as OpcaoComposicaoGlobal["tipo"]) || "complemento",
+          descricao: typeof data.descricao === "string" ? data.descricao : undefined,
+          fotoUrl: typeof data.fotoUrl === "string" ? data.fotoUrl : undefined,
+          precoAdicionalPadrao: Number(data.precoAdicionalPadrao) || 0,
+          ativo: data.ativo !== false,
+          ordem: typeof data.ordem === "number" ? data.ordem : undefined,
+          atualizadoEm: typeof data.atualizadoEm === "string" ? data.atualizadoEm : undefined,
+        });
+      });
+      onAtualizacao(ordenarOpcoesGlobais(lista));
+    },
+    (err) => {
+      console.warn("Listener de opcoes_composicao indisponível:", err);
+      onAtualizacao([]);
+    }
+  );
+}
+
+export async function salvarOpcaoComposicao(
+  restauranteId: string,
+  opcao: OpcaoComposicaoGlobal
+): Promise<void> {
+  const { id, ...dados } = opcao;
+  const payload = {
+    nome: dados.nome.trim(),
+    tipo: dados.tipo,
+    precoAdicionalPadrao: Math.max(0, Number(dados.precoAdicionalPadrao) || 0),
+    ativo: dados.ativo !== false,
+    ...(dados.descricao?.trim() ? { descricao: dados.descricao.trim() } : {}),
+    ...(dados.fotoUrl?.trim() ? { fotoUrl: dados.fotoUrl.trim() } : {}),
+    ...(typeof dados.ordem === "number" ? { ordem: dados.ordem } : {}),
+    atualizadoEm: new Date().toISOString(),
+  };
+  await setDoc(
+    doc(db, "restaurantes", restauranteId, "opcoes_composicao", id),
+    payload,
+    { merge: true }
+  );
+}
+
+export async function alternarDisponibilidadeOpcaoComposicao(
+  restauranteId: string,
+  opcaoId: string,
+  ativo: boolean
+): Promise<void> {
+  await updateDoc(doc(db, "restaurantes", restauranteId, "opcoes_composicao", opcaoId), {
+    ativo,
+    atualizadoEm: new Date().toISOString(),
+  });
+}
+
+export async function excluirOpcaoComposicao(
+  restauranteId: string,
+  opcaoId: string
+): Promise<void> {
+  const { deleteDoc } = await import("firebase/firestore");
+  await deleteDoc(doc(db, "restaurantes", restauranteId, "opcoes_composicao", opcaoId));
+}
+
+export async function abrirSessaoSelfServiceFirestore(params: {
+  restauranteId: string;
+  slug?: string;
+  mesa: number | string;
+  mesaToken?: string;
+  qrCredencial?: string;
+  nomeCliente: string;
+}): Promise<{
+  sucesso: boolean;
+  restauranteId: string;
+  mesa: number;
+  clienteId: string;
+  nomeCliente: string;
+  comandaQrCodigo: string;
+  comandaQrExpiraEm: number;
+  mesaToken?: string | null;
+}> {
+  const abrirFn = httpsCallable<
+    typeof params,
+    {
+      sucesso: boolean;
+      restauranteId: string;
+      mesa: number;
+      clienteId: string;
+      nomeCliente: string;
+      comandaQrCodigo: string;
+      comandaQrExpiraEm: number;
+      mesaToken?: string | null;
+    }
+  >(functions, "abrirSessaoSelfServiceBackend");
+  const resp = await abrirFn(params);
+  return resp.data;
+}
+
+export async function lancarConsumoSelfServiceFirestore(params: {
+  restauranteId: string;
+  pedidoId: string;
+  comandaQrCodigo?: string;
+  mesa?: number | string;
+  clienteId?: string;
+  nomeCliente?: string;
+  modalidade: ModalidadeSelfService;
+  pesoBrutoG?: number;
+  taraG?: number;
+  taraRecipienteId?: string;
+  quantidade?: number;
+  valorEsperadoCentavos?: number;
+  observacao?: string;
+  operadorNome?: string;
+  corrigindoPedidoId?: string;
+  motivoCorrecao?: string;
+  reabrirSeContaPedida?: boolean;
+}): Promise<{
+  sucesso: boolean;
+  idempotente?: boolean;
+  pedidoId: string;
+  kdsTicketId: null;
+  requerProducao: false;
+  valorLancado: number;
+  subtotalComanda: number;
+  selfServiceSnapshot?: SelfServiceLancamentoSnapshot;
+}> {
+  const lancarFn = httpsCallable<
+    typeof params,
+    {
+      sucesso: boolean;
+      idempotente?: boolean;
+      pedidoId: string;
+      kdsTicketId: null;
+      requerProducao: false;
+      valorLancado: number;
+      subtotalComanda: number;
+      selfServiceSnapshot?: SelfServiceLancamentoSnapshot;
+    }
+  >(functions, "lancarConsumoSelfServiceBackend");
+  const resp = await lancarFn(params);
+  return resp.data;
 }

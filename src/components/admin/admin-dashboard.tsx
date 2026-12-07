@@ -3,7 +3,15 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { moduloAtivo } from "@/lib/modules";
 import { useAuth } from "@/context/auth-context";
-import type { MenuItem, ComandaCliente, HistoricoSessaoMesa, TipoChavePix, FichaTecnicaItem } from "@/types";
+import type {
+  MenuItem,
+  ComandaCliente,
+  HistoricoSessaoMesa,
+  TipoChavePix,
+  FichaTecnicaItem,
+  OpcaoComposicaoGlobal,
+  PerfilOperacionalProduto,
+} from "@/types";
 import { getLimitesLicenca, getPlanoRestaurante, getQuantidadeMesasOperacionais, getStatusPlanoComercial } from "@/lib/licenca-limites";
 import { LIMITES_POR_PLANO } from "@/lib/licenca-service";
 import { db } from "@/lib/firebase";
@@ -22,7 +30,14 @@ import {
   lancarItemManualFirestore,
   trocarOrdemItens,
   fixarItemNoTopo,
+  escutarOpcoesComposicao,
 } from "@/lib/restaurante-service";
+import {
+  ROTULOS_PERFIL_OPERACIONAL,
+  normalizarEspecializacao,
+  obterConfigEspecializacao,
+  resolverPerfilOperacionalItem,
+} from "@/lib/especializacoes";
 import { construirMapaMesasSalao } from "@/lib/salao-operacao";
 import { formatarMoedaBRL } from "@/lib/formatadores";
 import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
@@ -31,6 +46,7 @@ import { ImportarCardapioModal } from "./importar-cardapio-modal";
 import { ImportarCardapioIAModal } from "./importar-cardapio-ia-modal";
 import { AdminQrScannerModal } from "./admin-qr-scanner-modal";
 import { ModificadorBuilder } from "./modificador-builder";
+import { BibliotecaOpcoesModal } from "./biblioteca-opcoes-modal";
 import { GestaoEquipe } from "./gestao-equipe";
 import { SetupMesas } from "./setup-mesas";
 import { OnboardingTourCard } from "./onboarding-tour-card";
@@ -95,6 +111,7 @@ import {
   Activity,
   HelpCircle,
   FileUp,
+  Scale,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import Link from "next/link";
@@ -106,6 +123,11 @@ import {
   normalizarUf,
 } from "@/lib/taxonomia-canonica";
 import { MesaDetalheModal } from "@/components/salao/mesa-detalhe-modal";
+import {
+  SelfServiceConferenciaModal,
+  type CorrecaoConferenciaSelfService,
+  type DestinoConferenciaSelfService,
+} from "@/components/salao/self-service-conferencia-modal";
 import { type MesaOperacional, type ComandaGarcom } from "@/components/garcom/garcom-view";
 import { useCacheMidiaOperacional } from "@/hooks/useCacheMidiaOperacional";
 
@@ -197,6 +219,8 @@ export function AdminDashboard({
   const [scannerBalcaoAberto, setScannerBalcaoAberto] = useState(false);
   const [modalImportarCardapioAberto, setModalImportarCardapioAberto] = useState(false);
   const [modalImportarIAAberto, setModalImportarIAAberto] = useState(false);
+  const [opcoesGlobais, setOpcoesGlobais] = useState<OpcaoComposicaoGlobal[]>([]);
+  const [modalBibliotecaAberto, setModalBibliotecaAberto] = useState(false);
   const [feedbackBalcao, setFeedbackBalcao] = useState<string | null>(null);
   const [subAbaAnalytics, setSubAbaAnalytics] = useState<"geral" | "laboratorio">("geral");
   const [sessoesHistorico, setSessoesHistorico] = useState<HistoricoSessaoMesa[]>([]);
@@ -387,9 +411,13 @@ export function AdminDashboard({
       setItensCardapio(novosItens);
       setCarregandoCardapio(false);
     });
+    const unsubOpcoes = escutarOpcoesComposicao(restaurante.id, (opcoes) => {
+      setOpcoesGlobais(opcoes);
+    });
 
     return () => {
       unsub();
+      unsubOpcoes();
     };
   }, [restaurante?.id, precisaCardapio]);
 
@@ -477,6 +505,10 @@ export function AdminDashboard({
   const [comandas, setComandas] = useState<(ComandaCliente & { refPath?: string })[]>([]);
   const [mesaSelecionada, setMesaSelecionada] = useState<MesaOperacional | null>(null);
   const [modalMesaAberto, setModalMesaAberto] = useState(false);
+  const [conferenciaSelfServiceAlvo, setConferenciaSelfServiceAlvo] = useState<{
+    destino: DestinoConferenciaSelfService | null;
+    correcao?: CorrecaoConferenciaSelfService | null;
+  } | null>(null);
 
   // Escuta comandas ativas (arquivada == false) apenas quando o Monitor do Salão está ativo
   useEffect(() => {
@@ -754,9 +786,14 @@ export function AdminDashboard({
     clienteNome: string,
     item: MenuItem,
     quantidade: number,
-    observacao?: string
+    observacao?: string,
+    composicao?: {
+      modificadores: import("@/types").ModificadorSelecionadoPedido[];
+      precoUnitarioFinal: number;
+    }
   ) => {
-    const precoFinal = item.precoBase * quantidade;
+    const precoUnitario = composicao?.precoUnitarioFinal ?? item.precoBase;
+    const precoFinal = Number((precoUnitario * quantidade).toFixed(2));
 
     let clienteIdDestino: string | undefined = undefined;
 
@@ -780,7 +817,9 @@ export function AdminDashboard({
                     {
                       nome: item.nome,
                       quantidade,
-                      precoFinal: item.precoBase,
+                      precoFinal: precoUnitario,
+                      modificadores: composicao?.modificadores,
+                      perfilOperacional: item.perfilOperacional,
                     },
                   ],
                 }
@@ -798,7 +837,9 @@ export function AdminDashboard({
                 {
                   nome: item.nome,
                   quantidade,
-                  precoFinal: item.precoBase,
+                  precoFinal: precoUnitario,
+                  modificadores: composicao?.modificadores,
+                  perfilOperacional: item.perfilOperacional,
                 },
               ],
             };
@@ -834,7 +875,9 @@ export function AdminDashboard({
                   {
                     nome: item.nome,
                     quantidade,
-                    precoFinal: item.precoBase,
+                    precoFinal: precoUnitario,
+                    modificadores: composicao?.modificadores,
+                    perfilOperacional: item.perfilOperacional,
                   },
                 ],
               }
@@ -856,7 +899,9 @@ export function AdminDashboard({
               {
                 nome: item.nome,
                 quantidade,
-                precoFinal: item.precoBase,
+                precoFinal: precoUnitario,
+                modificadores: composicao?.modificadores,
+                perfilOperacional: item.perfilOperacional,
               },
             ],
           },
@@ -864,7 +909,7 @@ export function AdminDashboard({
       };
     });
 
-    // Injeção real no Firestore para o KDS da Cozinha
+    // Injeção real no Firestore para o KDS da Cozinha / Estação
     if (restaurante?.id) {
       lancarItemManualFirestore({
         restauranteId: restaurante.id,
@@ -875,6 +920,8 @@ export function AdminDashboard({
         item,
         quantidade,
         observacao,
+        modificadores: composicao?.modificadores,
+        precoUnitarioFinal: precoUnitario,
       }).catch((err) => {
         console.warn("Falha ao injetar item lançado manualmente no Firestore pelo Admin:", err);
       });
@@ -910,6 +957,11 @@ export function AdminDashboard({
   const [previewFoto, setPreviewFoto] = useState<string | null>(null);
   const [enviandoFoto, setEnviandoFoto] = useState(false);
 
+  const configEspecializacao = useMemo(
+    () => obterConfigEspecializacao(restaurante?.especializacao),
+    [restaurante?.especializacao]
+  );
+
   const handleAbrirNovoPrato = () => {
     setIsEditandoPrato(false);
     setArquivoFoto(null);
@@ -917,10 +969,11 @@ export function AdminDashboard({
     setItemEmEdicao({
       id: `item-${Date.now().toString(36)}`,
       nome: "",
-      categoria: "Hambúrgueres",
+      categoria: configEspecializacao.categoriasSugeridas[0] || "Hambúrgueres",
       descricao: "",
       precoBase: 30,
       tempoPreparoEstimado: 15,
+      perfilOperacional: configEspecializacao.perfilOperacionalPadrao,
       ativo: true,
       fotoUrl: "",
       grupoModificadores: [],
@@ -1025,6 +1078,10 @@ export function AdminDashboard({
         ativo: itemEmEdicao.ativo !== undefined ? itemEmEdicao.ativo : true,
         ordem: ordemCalculada,
         fotoUrl: fotoUrlFinal,
+        perfilOperacional: resolverPerfilOperacionalItem(
+          restaurante?.especializacao,
+          itemEmEdicao.perfilOperacional
+        ),
         grupoModificadores: itemEmEdicao.grupoModificadores || [],
       };
 
@@ -1696,6 +1753,16 @@ export function AdminDashboard({
                       <Button
                         type="button"
                         variant="outline"
+                        onClick={() => setModalBibliotecaAberto(true)}
+                        className="flex-1 sm:flex-none min-h-11 sm:min-h-10 px-3.5 rounded-xl border-[#1456a0]/30 text-[#123b68] hover:bg-blue-50 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Layers className="w-4 h-4 text-[#1456a0]" />
+                        <span>Bases e Complementos</span>
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
                         onClick={() => setModalImportarIAAberto(true)}
                         className="flex-1 sm:flex-none min-h-11 sm:min-h-10 px-3.5 rounded-xl border-[#1456a0]/30 text-[#123b68] hover:bg-blue-50 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5"
                       >
@@ -2008,6 +2075,17 @@ export function AdminDashboard({
                     );
                   })()}
                 </div>
+
+                {restaurante?.configuracoes?.selfService?.ativo && (
+                  <Button
+                    type="button"
+                    onClick={() => setConferenciaSelfServiceAlvo({ destino: null, correcao: null })}
+                    className="min-h-11 sm:min-h-10 px-3.5 rounded-xl text-xs font-bold bg-[#54236F] hover:bg-[#431b59] text-white inline-flex items-center gap-1.5"
+                  >
+                    <Scale className="w-3.5 h-3.5" />
+                    <span>Conferir Self-Service</span>
+                  </Button>
+                )}
 
                 <Link
                   href="/admin/setup"
@@ -2629,6 +2707,16 @@ export function AdminDashboard({
         restauranteId={restaurante?.id}
         nomeRestaurante={restaurante?.nome}
         cardapio={itensCardapio}
+        especializacao={restaurante?.especializacao}
+        opcoesGlobais={opcoesGlobais}
+        configSelfService={restaurante?.configuracoes?.selfService}
+        onAbrirConferenciaSelfService={(opts) => {
+          setModalMesaAberto(false);
+          setConferenciaSelfServiceAlvo({
+            destino: opts.destino,
+            correcao: opts.correcao || null,
+          });
+        }}
         taxaServicoPercentual={restaurante?.configuracoes?.taxaServico}
         permitirPagamentoAntecipado={Boolean((restaurante?.configuracoes as any)?.permitirPagamentoAntecipado)}
         modoSomenteLeitura={false}
@@ -2637,6 +2725,20 @@ export function AdminDashboard({
         onAtenderGarcom={handleAtenderGarcom}
         onLancarItem={handleLancarItemManual}
       />
+
+      {/* MODAL DO CONFERENTE SELF-SERVICE (NO SALÃO AO VIVO) */}
+      {restaurante?.configuracoes?.selfService?.ativo && restaurante?.id && (
+        <SelfServiceConferenciaModal
+          isOpen={Boolean(conferenciaSelfServiceAlvo)}
+          onClose={() => setConferenciaSelfServiceAlvo(null)}
+          restauranteId={restaurante.id}
+          configSelfService={restaurante.configuracoes.selfService}
+          mesas={mesas}
+          operadorNome={user?.displayName || "Admin / Caixa"}
+          destinoInicial={conferenciaSelfServiceAlvo?.destino}
+          correcaoInicial={conferenciaSelfServiceAlvo?.correcao}
+        />
+      )}
 
       {/* MODAL DE ADICIONAR / EDITAR PRATO DO CARDÁPIO */}
       <Dialog open={modalPratoAberto} onOpenChange={(open) => !open && setModalPratoAberto(false)}>
@@ -2683,11 +2785,9 @@ export function AdminDashboard({
                       className="bg-background border-input text-foreground placeholder:text-muted-foreground rounded-xl text-base sm:text-sm min-h-11 sm:min-h-10 w-full"
                     />
                     <datalist id="lista-categorias">
-                      <option value="Hambúrgueres" />
-                      <option value="Pizzas" />
-                      <option value="Bebidas" />
-                      <option value="Sobremesas" />
-                      <option value="Entradas" />
+                      {configEspecializacao.categoriasSugeridas.map((cat) => (
+                        <option key={cat} value={cat} />
+                      ))}
                     </datalist>
                   </div>
 
@@ -2783,10 +2883,54 @@ export function AdminDashboard({
                   />
                 </div>
 
+                {/* PERFIL OPERACIONAL (travado pelos limites da especialização contratada) */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-foreground block">
+                    Fluxo Operacional do Item ({configEspecializacao.nome})
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {configEspecializacao.perfisOperacionaisPermitidos.map((perfilId) => {
+                      const perfilAtual = resolverPerfilOperacionalItem(
+                        restaurante?.especializacao,
+                        itemEmEdicao.perfilOperacional
+                      );
+                      const selecionado = perfilAtual === perfilId;
+                      const meta = ROTULOS_PERFIL_OPERACIONAL[perfilId];
+                      return (
+                        <button
+                          key={perfilId}
+                          type="button"
+                          onClick={() =>
+                            setItemEmEdicao({
+                              ...itemEmEdicao,
+                              perfilOperacional: perfilId as PerfilOperacionalProduto,
+                            })
+                          }
+                          className={`p-2.5 rounded-xl border text-left transition-colors ${
+                            selecionado
+                              ? "border-[#1456a0] bg-blue-50/70"
+                              : "border-slate-200 bg-white hover:border-[#1456a0]/45"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900">{meta.titulo}</span>
+                            {selecionado && <Check className="w-3.5 h-3.5 text-[#1456a0]" />}
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            {meta.resumo}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* CONSTRUTOR DE MODIFICADORES (COMPLEMENTOS E VARIAÇÕES) */}
                 <div className="pt-2 border-t border-border mt-4 mb-4">
                   <ModificadorBuilder
                     grupos={itemEmEdicao.grupoModificadores || []}
+                    opcoesGlobais={opcoesGlobais}
+                    especializacao={normalizarEspecializacao(restaurante?.especializacao)}
                     onChange={(novosGrupos) =>
                       setItemEmEdicao({ ...itemEmEdicao, grupoModificadores: novosGrupos })
                     }
@@ -3553,6 +3697,14 @@ export function AdminDashboard({
         origem={`admin_${modo}`}
         rotaAtual={`/admin/${modo}`}
         modulosAtivos={restaurante?.modulos}
+      />
+
+      <BibliotecaOpcoesModal
+        open={modalBibliotecaAberto}
+        onOpenChange={setModalBibliotecaAberto}
+        restauranteId={restaurante?.id || ""}
+        opcoes={opcoesGlobais}
+        especializacao={normalizarEspecializacao(restaurante?.especializacao)}
       />
     </div>
   );

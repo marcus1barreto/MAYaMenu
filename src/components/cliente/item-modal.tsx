@@ -1,138 +1,224 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import Image from "next/image";
-import { X, Check, Minus, Plus } from "lucide-react";
+import { X, Check, Minus, Plus, AlertCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import type { MenuItem } from "@/types";
+import type { GrupoModificador, MenuItem, OpcaoComposicaoGlobal } from "@/types";
 import { useCart } from "@/context/cart-context";
 import { resolverContrasteCorPrimaria } from "@/lib/cor-contraste";
+import {
+  calcularComposicaoCliente,
+  coletarChavesSelecionadas,
+  construirMapaOpcoesGlobais,
+  contarTotalGrupo,
+  obterLimitesEfetivosGrupo,
+  resolverOpcaoComBiblioteca,
+  resolverTamanhoSelecionado,
+  type SelecoesComposicao,
+  verificarBloqueioOpcao,
+} from "@/lib/composicao-engine";
 
 interface ItemModalProps {
   item: MenuItem | null;
   isOpen: boolean;
   onClose: () => void;
   corPrimaria?: string;
+  opcoesGlobais?: OpcaoComposicaoGlobal[];
 }
 
-export function ItemModal({ item, isOpen, onClose, corPrimaria = "#087A35" }: ItemModalProps) {
+function criarSelecoesIniciais(
+  item: MenuItem,
+  mapaGlobais?: Map<string, OpcaoComposicaoGlobal>
+): SelecoesComposicao {
+  const selecoesIniciais: SelecoesComposicao = {};
+  if (item.grupoModificadores) {
+    item.grupoModificadores.forEach((grupo) => {
+      const opcoesAtivas = grupo.opcoes.filter(
+        (o) => resolverOpcaoComBiblioteca(o, mapaGlobais).ativoEfetivo
+      );
+      if (grupo.obrigatorio && grupo.maximo === 1 && opcoesAtivas.length === 1) {
+        selecoesIniciais[grupo.nome] = { [opcoesAtivas[0].nome]: 1 };
+      } else {
+        selecoesIniciais[grupo.nome] = {};
+      }
+    });
+  }
+  return selecoesIniciais;
+}
+
+function ajustarSelecoesAoNovoTamanho(
+  grupos: GrupoModificador[] | undefined,
+  selecoes: SelecoesComposicao
+): SelecoesComposicao {
+  if (!Array.isArray(grupos)) return selecoes;
+  const tamanhoSel = resolverTamanhoSelecionado(grupos, selecoes);
+  const ajustado: SelecoesComposicao = { ...selecoes };
+
+  for (const g of grupos) {
+    if (g.papel === "tamanho") continue;
+    const { maximo } = obterLimitesEfetivosGrupo(g, tamanhoSel);
+    const mapAtual = { ...(ajustado[g.nome] || {}) };
+    let total = contarTotalGrupo(mapAtual);
+    if (total <= maximo) continue;
+
+    // Remove excedentes do fim para o início mantendo o carrinho válido
+    const chaves = Object.keys(mapAtual).reverse();
+    for (const chave of chaves) {
+      if (total <= maximo) break;
+      const q = mapAtual[chave] || 0;
+      const remover = Math.min(q, total - maximo);
+      const restante = q - remover;
+      if (restante <= 0) delete mapAtual[chave];
+      else mapAtual[chave] = restante;
+      total -= remover;
+    }
+    ajustado[g.nome] = mapAtual;
+  }
+
+  return ajustado;
+}
+
+export function ItemModal({
+  item,
+  isOpen,
+  onClose,
+  corPrimaria = "#087A35",
+  opcoesGlobais,
+}: ItemModalProps) {
+  if (!item || !isOpen) return null;
+  return (
+    <ItemModalInterno
+      key={`${item.id}-${isOpen ? "open" : "closed"}`}
+      item={item}
+      isOpen={isOpen}
+      onClose={onClose}
+      corPrimaria={corPrimaria}
+      opcoesGlobais={opcoesGlobais}
+    />
+  );
+}
+
+function ItemModalInterno({
+  item,
+  isOpen,
+  onClose,
+  corPrimaria = "#087A35",
+  opcoesGlobais,
+}: {
+  item: MenuItem;
+  isOpen: boolean;
+  onClose: () => void;
+  corPrimaria?: string;
+  opcoesGlobais?: OpcaoComposicaoGlobal[];
+}) {
   const { adicionarItem } = useCart();
+
+  const mapaGlobais = useMemo(
+    () => (opcoesGlobais ? construirMapaOpcoesGlobais(opcoesGlobais) : undefined),
+    [opcoesGlobais]
+  );
+
   const [quantidade, setQuantidade] = useState(1);
   const [observacoes, setObservacoes] = useState("");
+  const [selecoes, setSelecoes] = useState<SelecoesComposicao>(() =>
+    criarSelecoesIniciais(item, mapaGlobais)
+  );
 
-  // Estado para armazenar as seleções do cliente:
-  // Estrutura: { [nomeDoGrupo]: [nomeDaOpcao1, nomeDaOpcao2] }
-  const [selecoes, setSelecoes] = useState<Record<string, string[]>>({});
+  const tamanhoSelecionado = useMemo(
+    () => resolverTamanhoSelecionado(item?.grupoModificadores, selecoes),
+    [item?.grupoModificadores, selecoes]
+  );
 
-  // Reseta os estados toda vez que o modal abre com um novo item
-  useEffect(() => {
-    if (isOpen && item) {
-      setQuantidade(1);
-      setObservacoes("");
+  const chavesSelecionadasGlobal = useMemo(
+    () => coletarChavesSelecionadas(item?.grupoModificadores, selecoes, mapaGlobais),
+    [item?.grupoModificadores, selecoes, mapaGlobais]
+  );
 
-      // Auto-selecionar opções obrigatórias se o grupo tiver apenas 1 opção e max for 1
-      const selecoesIniciais: Record<string, string[]> = {};
-      if (item.grupoModificadores) {
-        item.grupoModificadores.forEach((grupo) => {
-          if (grupo.obrigatorio && grupo.maximo === 1 && grupo.opcoes.length === 1) {
-            selecoesIniciais[grupo.nome] = [grupo.opcoes[0].nome];
-          } else {
-            selecoesIniciais[grupo.nome] = [];
-          }
-        });
-      }
-      setSelecoes(selecoesIniciais);
+  const resultadoComposicao = useMemo(() => {
+    if (!item) {
+      return {
+        valorUnitarioFinal: 0,
+        somaAdicionaisCentavos: 0,
+        modificadores: [],
+        valido: false,
+      };
     }
-  }, [isOpen, item]);
+    return calcularComposicaoCliente(
+      item.precoBase,
+      item.grupoModificadores,
+      selecoes,
+      mapaGlobais
+    );
+  }, [item, selecoes, mapaGlobais]);
 
-  // Cálculo Dinâmico do Preço Final
-  const precoCalculado = useMemo(() => {
-    if (!item) return 0;
-    let totalAdicionais = 0;
+  const precoCalculado = resultadoComposicao.valorUnitarioFinal * quantidade;
+  const podeAdicionar = resultadoComposicao.valido;
 
-    if (item.grupoModificadores) {
-      item.grupoModificadores.forEach((grupo) => {
-        const opcoesSelecionadas = selecoes[grupo.nome] || [];
-        opcoesSelecionadas.forEach((nomeOpcao) => {
-          const opt = grupo.opcoes.find((o) => o.nome === nomeOpcao);
-          if (opt) {
-            totalAdicionais += opt.precoAdicional;
-          }
-        });
-      });
-    }
-
-    return (item.precoBase + totalAdicionais) * quantidade;
-  }, [item, selecoes, quantidade]);
-
-  // Validação: O cliente pode adicionar ao carrinho?
-  const podeAdicionar = useMemo(() => {
-    if (!item || !item.grupoModificadores) return true;
-
-    // Verifica se todos os grupos atingiram o "mínimo" exigido
-    for (const grupo of item.grupoModificadores) {
-      const qtdSelecionada = (selecoes[grupo.nome] || []).length;
-      if (qtdSelecionada < grupo.minimo) {
-        return false;
-      }
-    }
-    return true;
-  }, [item, selecoes]);
-
-  // Função para lidar com cliques nas opções (Radio ou Checkbox)
-  const handleToggleOpcao = (grupoNome: string, opcaoNome: string, maximo: number) => {
+  const handleToggleOpcao = (grupo: GrupoModificador, opcaoNome: string, maximo: number) => {
     setSelecoes((prev) => {
-      const atuais = prev[grupoNome] || [];
+      const atuais = { ...(prev[grupo.nome] || {}) };
+      const qtdAtual = atuais[opcaoNome] || 0;
+      const totalGrupo = contarTotalGrupo(atuais);
 
-      // Se já estava selecionado, remove
-      if (atuais.includes(opcaoNome)) {
-        return { ...prev, [grupoNome]: atuais.filter((o) => o !== opcaoNome) };
+      if (qtdAtual > 0) {
+        delete atuais[opcaoNome];
+      } else if (maximo === 1) {
+        const novo = { ...prev, [grupo.nome]: { [opcaoNome]: 1 } };
+        return grupo.papel === "tamanho"
+          ? ajustarSelecoesAoNovoTamanho(item?.grupoModificadores, novo)
+          : novo;
+      } else if (totalGrupo < maximo) {
+        atuais[opcaoNome] = 1;
+      } else {
+        return prev;
       }
 
-      // Se não estava selecionado, precisamos adicionar.
-      // Se o limite é 1, ele se comporta como "Radio Button" (substitui a anterior)
-      if (maximo === 1) {
-        return { ...prev, [grupoNome]: [opcaoNome] };
+      const proximo = { ...prev, [grupo.nome]: atuais };
+      return grupo.papel === "tamanho"
+        ? ajustarSelecoesAoNovoTamanho(item?.grupoModificadores, proximo)
+        : proximo;
+    });
+  };
+
+  const handleAjustarQtdOpcao = (
+    grupo: GrupoModificador,
+    opcaoNome: string,
+    delta: number,
+    maxGrupo: number,
+    maxOpcao?: number
+  ) => {
+    setSelecoes((prev) => {
+      const atuais = { ...(prev[grupo.nome] || {}) };
+      const qtdAtual = atuais[opcaoNome] || 0;
+      const totalGrupo = contarTotalGrupo(atuais);
+      const novaQtd = qtdAtual + delta;
+
+      if (novaQtd <= 0) {
+        delete atuais[opcaoNome];
+        return { ...prev, [grupo.nome]: atuais };
+      }
+      if (delta > 0) {
+        if (totalGrupo >= maxGrupo) return prev;
+        if (maxOpcao !== undefined && novaQtd > maxOpcao) return prev;
       }
 
-      // Se o limite for maior que 1, adiciona se ainda não estourou o limite
-      if (atuais.length < maximo) {
-        return { ...prev, [grupoNome]: [...atuais, opcaoNome] };
-      }
-
-      // Se já estourou o limite máximo, ignora o clique
-      return prev;
+      atuais[opcaoNome] = novaQtd;
+      return { ...prev, [grupo.nome]: atuais };
     });
   };
 
   const handleAdicionarAoCarrinho = () => {
     if (!item || !podeAdicionar) return;
 
-    // Formatar os modificadores escolhidos para o Carrinho
-    const modificadoresFormatados: { grupo: string; opcao: string; precoAdicional: number }[] = [];
-    Object.entries(selecoes).forEach(([grupoNome, opcoes]) => {
-      const grupo = item.grupoModificadores?.find((g) => g.nome === grupoNome);
-      opcoes.forEach((opcaoNome) => {
-        const opt = grupo?.opcoes?.find((o) => o.nome === opcaoNome);
-        modificadoresFormatados.push({
-          grupo: grupoNome,
-          opcao: opcaoNome,
-          precoAdicional: opt?.precoAdicional ?? 0,
-        });
-      });
-    });
-
-    // Calcula o valor unitário final (Base + Adicionais)
-    const valorUnitarioFinal = precoCalculado / quantidade;
-
     adicionarItem({
       menuItemId: item.id,
       nome: item.nome,
-      precoFinal: valorUnitarioFinal,
-      quantidade: quantidade,
+      precoFinal: resultadoComposicao.valorUnitarioFinal,
+      quantidade,
       observacoes: observacoes.trim(),
-      modificadores: modificadoresFormatados,
+      modificadores: resultadoComposicao.modificadores,
       fotoUrl: item.fotoUrl,
       tempoPreparoEstimado: item.tempoPreparoEstimado,
     });
@@ -162,7 +248,6 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#087A35" }: It
 
         {/* ÁREA COM SCROLL (Foto + Detalhes + Modificadores) */}
         <div className="flex-1 overflow-y-auto no-scrollbar">
-          {/* Foto Destaque */}
           {item.fotoUrl && (
             <div className="relative w-full h-64 sm:h-72 bg-neutral-100 shrink-0">
               <Image
@@ -194,35 +279,47 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#087A35" }: It
             </div>
           </div>
 
-          {/* SEÇÃO DE MODIFICADORES (Ponto, Adicionais, etc) */}
+          {/* SEÇÃO DE MODIFICADORES E MONTAGEM */}
           {item.grupoModificadores && item.grupoModificadores.length > 0 && (
             <div className="bg-neutral-50 pb-6">
               {item.grupoModificadores.map((grupo, gIdx) => {
-                const minVal = grupo.minimo;
-                const maxVal = grupo.maximo;
-                const qtdSelecionada = (selecoes[grupo.nome] || []).length;
+                const { minimo: minVal, maximo: maxVal, inclusosGratis } =
+                  obterLimitesEfetivosGrupo(grupo, tamanhoSelecionado);
+                const mapGrupo = selecoes[grupo.nome] || {};
+                const qtdSelecionada = contarTotalGrupo(mapGrupo);
                 const faltaMinimo = qtdSelecionada < minVal;
                 const atingiuMaximo = qtdSelecionada >= maxVal;
 
                 return (
                   <div key={grupo.id || gIdx} className="border-t border-neutral-200 bg-white">
                     {/* Cabeçalho do Grupo */}
-                    <div className="p-5 bg-neutral-100/50 flex items-start justify-between">
+                    <div className="p-5 bg-neutral-100/50 flex items-start justify-between gap-3">
                       <div>
                         <h3 className="font-bold text-neutral-900">{grupo.nome}</h3>
-                        <p className="text-xs text-neutral-500 mt-0.5">
+                        <p className="text-xs text-neutral-600 mt-0.5">
                           {minVal === 1 && maxVal === 1
                             ? "Escolha 1 opção"
                             : minVal > 0
-                            ? `Escolha de ${minVal} até ${maxVal} opções`
-                            : `Escolha até ${maxVal} opções`}
+                            ? `Escolha de ${minVal} até ${maxVal}`
+                            : `Escolha até ${maxVal}`}
+                          {inclusosGratis > 0 && (
+                            <span className="font-semibold text-emerald-700">
+                              {" "}
+                              • {Math.min(qtdSelecionada, inclusosGratis)} de {inclusosGratis} incluídos
+                              {grupo.precoExcedente && grupo.precoExcedente > 0
+                                ? ` (extra +${grupo.precoExcedente.toLocaleString("pt-BR", {
+                                    style: "currency",
+                                    currency: "BRL",
+                                  })})`
+                                : ""}
+                            </span>
+                          )}
                         </p>
                       </div>
 
-                      {/* Badge de Obrigatório / Feito */}
-                      {grupo.obrigatorio && (
+                      {(grupo.obrigatorio || minVal > 0) && (
                         <div
-                          className={`px-2.5 py-1 text-xs font-bold uppercase rounded-md ${
+                          className={`px-2.5 py-1 text-xs font-bold uppercase rounded-md shrink-0 ${
                             faltaMinimo ? "bg-neutral-800 text-white" : "bg-emerald-700 text-white"
                           }`}
                         >
@@ -233,52 +330,139 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#087A35" }: It
 
                     {/* Lista de Opções */}
                     <div className="divide-y divide-neutral-100">
-                      {grupo.opcoes.map((opt, oIdx) => {
-                        const selecionado = (selecoes[grupo.nome] || []).includes(opt.nome);
-                        // Desabilitar opções não selecionadas se já atingiu o máximo (mas permitir desmarcar as ativas)
-                        const disabled = !selecionado && atingiuMaximo && maxVal > 1;
+                      {grupo.opcoes.map((optBruta, oIdx) => {
+                        const opt = resolverOpcaoComBiblioteca(optBruta, mapaGlobais);
+                        const qtdOpcao = mapGrupo[opt.nome] || 0;
+                        const selecionado = qtdOpcao > 0;
+                        const motivoBloqueio = verificarBloqueioOpcao(
+                          opt,
+                          selecionado,
+                          chavesSelecionadasGlobal
+                        );
+                        const disabledPorLimite =
+                          !selecionado && atingiuMaximo && maxVal > 1;
+                        const disabled = Boolean(motivoBloqueio) || disabledPorLimite;
 
                         return (
-                          <label
+                          <div
                             key={opt.id || oIdx}
-                            className={`flex items-center justify-between p-5 transition-colors cursor-pointer ${
-                              disabled ? "opacity-40" : "hover:bg-neutral-50"
+                            className={`flex items-center justify-between gap-3 p-4 sm:p-5 transition-colors ${
+                              disabled ? "opacity-50 bg-neutral-50/70" : "hover:bg-neutral-50"
                             }`}
                           >
-                            <div className="flex-1">
-                              <span className="font-semibold text-sm text-neutral-900 block">
-                                {opt.nome}
-                              </span>
+                            {opt.fotoUrl && (
+                              <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-neutral-100 shrink-0">
+                                <Image
+                                  src={opt.fotoUrl}
+                                  alt={opt.nome}
+                                  fill
+                                  loading="lazy"
+                                  sizes="48px"
+                                  className="object-cover"
+                                />
+                              </div>
+                            )}
+
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-semibold text-sm text-neutral-900">
+                                  {opt.nome}
+                                </span>
+                                {motivoBloqueio && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                    <AlertCircle className="w-3 h-3" />
+                                    {motivoBloqueio}
+                                  </span>
+                                )}
+                              </div>
+                              {opt.descricao && (
+                                <span className="text-xs text-neutral-500 block mt-0.5">
+                                  {opt.descricao}
+                                </span>
+                              )}
                               {opt.precoAdicional > 0 && (
                                 <span className="text-xs font-bold text-neutral-600 mt-0.5 block tabular-nums">
-                                  + {opt.precoAdicional.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                                  + {opt.precoAdicional.toLocaleString("pt-BR", {
+                                    style: "currency",
+                                    currency: "BRL",
+                                  })}
                                 </span>
                               )}
                             </div>
 
-                            {/* Interface Visual: Radio (max=1) ou Checkbox (max>1) */}
-                            <div className="shrink-0 ml-4">
-                              <input
-                                type={maxVal === 1 ? "radio" : "checkbox"}
-                                name={maxVal === 1 ? `grupo-${grupo.id || gIdx}` : undefined}
-                                className="sr-only"
-                                checked={selecionado}
-                                disabled={disabled}
-                                onChange={() => handleToggleOpcao(grupo.nome, opt.nome, maxVal)}
-                              />
-                              <div
-                                className={`flex items-center justify-center border-2 transition-all ${
-                                  maxVal === 1 ? "rounded-full w-6 h-6" : "rounded-md w-6 h-6"
-                                } ${
-                                  selecionado
-                                    ? "border-emerald-700 bg-emerald-700"
-                                    : "border-neutral-400 bg-white"
-                                }`}
-                              >
-                                {selecionado && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                            {grupo.permiteRepeticao && maxVal > 1 ? (
+                              <div className="flex items-center gap-1.5 bg-neutral-100 rounded-xl p-1 border border-neutral-200 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={qtdOpcao <= 0}
+                                  aria-label={`Remover ${opt.nome}`}
+                                  onClick={() =>
+                                    handleAjustarQtdOpcao(
+                                      grupo,
+                                      opt.nome,
+                                      -1,
+                                      maxVal,
+                                      opt.maxQuantidade
+                                    )
+                                  }
+                                  className="size-9 flex items-center justify-center rounded-lg bg-white text-neutral-700 disabled:opacity-35"
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="w-6 text-center text-sm font-bold text-neutral-900 tabular-nums">
+                                  {qtdOpcao}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    Boolean(motivoBloqueio) ||
+                                    atingiuMaximo ||
+                                    (opt.maxQuantidade !== undefined &&
+                                      qtdOpcao >= opt.maxQuantidade)
+                                  }
+                                  aria-label={`Adicionar ${opt.nome}`}
+                                  onClick={() =>
+                                    handleAjustarQtdOpcao(
+                                      grupo,
+                                      opt.nome,
+                                      1,
+                                      maxVal,
+                                      opt.maxQuantidade
+                                    )
+                                  }
+                                  className="size-9 flex items-center justify-center rounded-lg bg-white text-neutral-900 disabled:opacity-35"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
                               </div>
-                            </div>
-                          </label>
+                            ) : (
+                              <label className="shrink-0 ml-2 cursor-pointer">
+                                <input
+                                  type={maxVal === 1 ? "radio" : "checkbox"}
+                                  name={maxVal === 1 ? `grupo-${grupo.id || gIdx}` : undefined}
+                                  className="sr-only"
+                                  checked={selecionado}
+                                  disabled={disabled}
+                                  onChange={() =>
+                                    handleToggleOpcao(grupo, opt.nome, maxVal)
+                                  }
+                                />
+                                <div
+                                  className={`flex items-center justify-center border-2 transition-all w-6 h-6 ${
+                                    maxVal === 1 ? "rounded-full" : "rounded-md"
+                                  } ${
+                                    selecionado
+                                      ? "border-emerald-700 bg-emerald-700"
+                                      : "border-neutral-400 bg-white"
+                                  }`}
+                                >
+                                  {selecionado && (
+                                    <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
+                                  )}
+                                </div>
+                              </label>
+                            )}
+                          </div>
                         );
                       })}
                     </div>
@@ -306,7 +490,6 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#087A35" }: It
 
         {/* RODAPÉ FIXO (Controles de Quantidade e Adicionar ao Carrinho) */}
         <div className="p-4 sm:p-5 pb-safe-bottom bg-white border-t border-neutral-200 shrink-0 flex items-center gap-2.5 sm:gap-3">
-          {/* Controle de Quantidade */}
           <div className="flex items-center justify-between bg-neutral-100 rounded-xl p-1 h-12 sm:h-14 w-32 border border-neutral-200 shrink-0">
             <button
               type="button"
@@ -317,7 +500,9 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#087A35" }: It
             >
               <Minus className="w-5 h-5" />
             </button>
-            <span className="font-bold text-lg text-neutral-900 w-7 text-center tabular-nums">{quantidade}</span>
+            <span className="font-bold text-lg text-neutral-900 w-7 text-center tabular-nums">
+              {quantidade}
+            </span>
             <button
               type="button"
               aria-label="Aumentar quantidade"
@@ -328,7 +513,6 @@ export function ItemModal({ item, isOpen, onClose, corPrimaria = "#087A35" }: It
             </button>
           </div>
 
-          {/* Botão de Adicionar */}
           <Button
             type="button"
             disabled={!podeAdicionar}

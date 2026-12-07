@@ -234,6 +234,19 @@ service cloud.firestore {
             || request.resource.data.statusTurno in ['fora_de_turno', 'em_servico', 'pausa']);
       }
 
+      // Helpers de especialização e perfil operacional do catálogo
+      function especializacaoRestaurante() {
+        return get(/databases/$(database)/documents/restaurantes/$(restauranteId)).data.get('especializacao', 'padrao');
+      }
+
+      function perfilOperacionalPermitido(data) {
+        return !('perfilOperacional' in data)
+          || (
+            data.perfilOperacional in ['pronto_entrega', 'montado_especializacao', 'preparo_cozinha', 'complementar_direto']
+            && (especializacaoRestaurante() != 'acaiteria' || data.perfilOperacional != 'preparo_cozinha')
+          );
+      }
+
       // Cardápio público. Itens patrocinados são inseridos pelo backend e não podem
       // ser falsificados, alterados em metadados contratuais ou excluídos pelo estabelecimento.
       match /cardapio/{itemId} {
@@ -247,6 +260,7 @@ service cloud.firestore {
           && !('bloqueadoParaExclusao' in request.resource.data)
           && !('posicaoFixaTopo' in request.resource.data)
           && !('seloPatrocinador' in request.resource.data)
+          && perfilOperacionalPermitido(request.resource.data)
         );
         allow update: if isSuperAdmin() || (
           isCozinha(restauranteId)
@@ -279,6 +293,7 @@ service cloud.firestore {
           && !('posicaoFixaTopo' in request.resource.data)
           && !('seloPatrocinador' in resource.data)
           && !('seloPatrocinador' in request.resource.data)
+          && perfilOperacionalPermitido(request.resource.data)
         );
         allow delete: if isSuperAdmin() || (
           (isOwner(restauranteId) || isAdminQr(restauranteId))
@@ -286,6 +301,20 @@ service cloud.firestore {
           && !('origemPatrocinadorId' in resource.data)
           && resource.data.get('bloqueadoParaExclusao', false) != true
         );
+      }
+
+      // Biblioteca compartilhada de bases, tamanhos, complementos e adicionais do tenant
+      match /opcoes_composicao/{opcaoId} {
+        allow read: if true;
+        allow create, delete: if isOwner(restauranteId) || isAdminQr(restauranteId) || isSuperAdmin();
+        allow update: if isOwner(restauranteId)
+          || isAdminQr(restauranteId)
+          || isSuperAdmin()
+          || (
+            isCozinha(restauranteId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ativo', 'atualizadoEm'])
+            && request.resource.data.ativo is bool
+          );
       }
 
       // Fichas técnicas e receitas privadas do Chef (nunca expostas no cardápio público)
@@ -404,7 +433,7 @@ service cloud.firestore {
               ])
               && (
                 !request.resource.data.diff(resource.data).affectedKeys().hasAny(['metodoPagamento'])
-                || request.resource.data.metodoPagamento in ['balcao', 'cartao', 'cartao_garcom', 'dinheiro', 'pix', 'maquininha']
+                || request.resource.data.metodoPagamento in ['balcao', 'cartao', 'cartao_garcom', 'dinheiro', 'dinheiro_garcom', 'pix', 'maquininha']
               )
               && (
                 !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pixPayload'])
@@ -464,6 +493,12 @@ service cloud.firestore {
       // Métricas Consolidadas Econômicas: gravação exclusiva do backend (liberarMesaBackend)
       match /metricas_consolidadas/{anoMes} {
         allow read: if isOwner(restauranteId) || isSuperAdmin();
+        allow write: if false;
+      }
+
+      // Trilha de auditoria operacional (append-only, escrita exclusiva via Admin SDK)
+      match /eventos_auditoria/{eventoId} {
+        allow read: if isOwner(restauranteId) || isAdminQr(restauranteId) || isGarcom(restauranteId) || isSuperAdmin();
         allow write: if false;
       }
     }

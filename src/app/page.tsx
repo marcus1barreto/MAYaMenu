@@ -1,6 +1,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Dancing_Script, Rubik } from "next/font/google";
+
+const fonteAcaiteriaScript = Dancing_Script({
+  subsets: ["latin"],
+  weight: ["700"],
+  display: "swap",
+});
+
+const fonteAcaiteriaDisplay = Rubik({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  display: "swap",
+});
 import {
   ArrowRight,
   Headset,
@@ -254,9 +267,8 @@ export default function LandingPage() {
                   {benefits.map(({ icon: Icon, label }, index) => (
                     <div
                       key={label}
-                      className={`flex items-center justify-center gap-2 border-emerald-900/15 px-2 text-center text-xs font-bold text-[#0f3620] sm:gap-2.5 sm:px-3 sm:text-sm ${
-                        index < 3 ? "sm:border-r" : ""
-                      }`}
+                      className={`flex items-center justify-center gap-2 border-emerald-900/15 px-2 text-center text-xs font-bold text-[#0f3620] sm:gap-2.5 sm:px-3 sm:text-sm ${index < 3 ? "sm:border-r" : ""
+                        }`}
                     >
                       <Icon className="h-5 w-5 shrink-0 text-[#087A35] sm:h-6 sm:w-6" />
                       <span>{label}</span>
@@ -290,6 +302,121 @@ export default function LandingPage() {
             </div>
           </section>
         </div>
+
+        {/* CARD DE DIVULGAÇÃO DA PRIMEIRA ESPECIALIZAÇÃO: MAYaMenu Açaiteria */}
+        <section
+          aria-label="Especialização MAYaMenu Açaiteria"
+          className="bg-white px-4 pt-2 pb-6 sm:px-8 lg:px-12"
+        >
+          <div
+            className={`${fonteAcaiteriaDisplay.className} relative mx-auto max-w-[1160px] overflow-hidden rounded-[24px] border border-[#54236F]/15 shadow-[0_18px_44px_-20px_rgba(62,24,85,0.24)]`}
+            style={{
+              background:
+                "radial-gradient(ellipse 60% 85% at 16% 30%, #ffffff 0%, #faf5fc 55%, #f3ebf7 100%)",
+            }}
+          >
+            {/* Imagem full-bleed contínua ponta a ponta no desktop: sem corte vertical, 100% nítida à direita */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 hidden lg:block"
+            >
+              <Image
+                src="/images/mayamenu-acaiteria-card-v2.webp"
+                alt=""
+                fill
+                unoptimized
+                sizes="(max-width: 1200px) 100vw, 1160px"
+                className="object-cover object-[right_top]"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    "radial-gradient(ellipse 48% 78% at 18% 44%, rgba(255,255,255,0.44) 0%, rgba(250,245,252,0.18) 60%, transparent 100%)",
+                }}
+              />
+            </div>
+
+            <div className="relative z-10 grid grid-cols-1 items-center lg:min-h-[315px] lg:grid-cols-[0.84fr_1.16fr] xl:min-h-[336px]">
+              {/* Esquerda: Tipografia fiel ao modelo (Rubik 800 + Dancing Script 700 + Swoosh afilado) */}
+              <div className="flex flex-col items-start justify-center space-y-2.5 p-6 sm:p-8 lg:py-7 lg:pr-4 lg:pl-10">
+                <span className="inline-flex items-center rounded-full border border-[#54236F]/20 bg-[#F1E8F5] px-3 py-1 text-[11px] font-bold tracking-wider text-[#54236F] uppercase">
+                  Especialização MAYaMenu
+                </span>
+
+                <div className="inline-block pr-4">
+                  <h2 className="leading-none">
+                    <span className="block bg-gradient-to-b from-[#0b8a3f] to-[#05612b] bg-clip-text text-[34px] font-extrabold tracking-[-0.03em] text-transparent sm:text-[42px]">
+                      MAYaMenu
+                    </span>
+                    <span
+                      className={`${fonteAcaiteriaScript.className} -mt-0.5 -mr-4 block origin-left -rotate-[3.5deg] -skew-x-[7deg] pl-[27%] text-[42px] font-bold leading-[0.98] tracking-[0.01em] text-[#52146b] sm:-mt-0.5 sm:-mr-5 sm:text-[50px]`}
+                      style={{
+                        WebkitTextStroke: "1.2px #52146b",
+                        paintOrder: "stroke fill",
+                      }}
+                    >
+                      Açaiteria
+                    </span>
+                  </h2>
+                  <svg
+                    viewBox="0 0 220 20"
+                    className="mt-0.5 ml-[36%] h-4 w-36 sm:w-44"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <linearGradient id="acaiCardSwoosh" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#05662b" />
+                        <stop offset="50%" stopColor="#2fae35" />
+                        <stop offset="100%" stopColor="#7ed63c" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M3 16 C 64 2, 154 0, 215 10 C 220 11, 218 16, 212 15 C 150 9, 66 11, 6 17 Z"
+                      fill="url(#acaiCardSwoosh)"
+                    />
+                  </svg>
+                </div>
+
+                <p className="max-w-[390px] text-base leading-snug font-bold text-[#56166d] sm:text-[18px]">
+                  Uma experiência especializada para a gestão da sua açaiteria.
+                </p>
+
+                <div className="pt-1">
+                  <Link
+                    href="/acaiteria"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#54236F] px-6 text-sm font-bold text-white shadow-md shadow-purple-950/15 transition hover:-translate-y-0.5 hover:bg-[#3E1855] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#54236F] focus-visible:ring-offset-2"
+                  >
+                    <span>Conheça a solução</span>
+                    <ArrowRight className="h-4 w-4 shrink-0" />
+                  </Link>
+                </div>
+              </div>
+
+              {/* Mobile/Tablet: imagem 100% nítida ponta a ponta com fade curto no topo */}
+              <div className="relative lg:hidden">
+                <div
+                  className="relative aspect-[976/482] w-full overflow-hidden"
+                  style={{
+                    maskImage:
+                      "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.88) 7%, black 14%)",
+                    WebkitMaskImage:
+                      "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.88) 7%, black 14%)",
+                  }}
+                >
+                  <Image
+                    src="/images/mayamenu-acaiteria-mobile-v2.webp"
+                    alt="MAYaMenu Açaiteria — tablet com cardápio digital de açaí e copo de açaí personalizado"
+                    fill
+                    unoptimized
+                    sizes="100vw"
+                    className="object-cover object-center"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* RODAPÉ */}
         <footer className="bg-white px-5 py-5 text-center text-xs text-slate-600 sm:rounded-b-[28px] sm:px-8">

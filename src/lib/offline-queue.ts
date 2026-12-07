@@ -9,13 +9,15 @@
 
 import { functions, auth, ensureClienteAnonimo } from "@/lib/firebase";
 import { httpsCallable } from "firebase/functions";
+import type { ModificadorSelecionadoPedido } from "@/types";
 
 export interface ItemPedidoOffline {
   menuItemId: string;
   nome: string;
   quantidade: number;
   precoFinal: number;
-  modificadores: { grupo: string; opcao: string; precoAdicional?: number }[];
+  precoUnitarioEsperadoCentavos?: number;
+  modificadores: ModificadorSelecionadoPedido[];
   observacoes?: string;
   tempoPreparoEstimado?: number;
 }
@@ -368,6 +370,8 @@ export async function drenarFilaOffline(restauranteId?: string): Promise<{ sincr
           clienteId: cId,
           nomeCliente: pedido.clienteNome.trim(),
           itens: pedido.itens,
+          subtotal: subtotalItem,
+          subtotalEsperadoCentavos: Math.round(subtotalItem * 100),
         });
 
         // Sucesso confirmado pelo backend: remove o item da fila local

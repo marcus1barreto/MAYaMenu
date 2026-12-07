@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import type { MenuItem, Restaurante, ComandaCliente, PedidoRodada } from "@/types";
+import type {
+  MenuItem,
+  Restaurante,
+  ComandaCliente,
+  PedidoRodada,
+  OpcaoComposicaoGlobal,
+} from "@/types";
 import { useCart } from "@/context/cart-context";
 import { ItemModal } from "./item-modal";
 import { CartDrawer } from "./cart-drawer";
@@ -23,7 +29,11 @@ import {
   Store,
   Share2,
   MessageCircle,
+  Scale,
+  Loader2,
 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -31,11 +41,20 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ensureClienteAnonimo, auth, db } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, updateDoc, serverTimestamp, onSnapshot } from "firebase/firestore";
-import { obterCardapioDoRestaurante, escutarRestaurante, chamarGarcomFirestore, escutarPedidosCliente } from "@/lib/restaurante-service";
+import {
+  obterCardapioDoRestaurante,
+  escutarRestaurante,
+  escutarOpcoesComposicao,
+  chamarGarcomFirestore,
+  escutarPedidosCliente,
+  abrirSessaoSelfServiceFirestore,
+} from "@/lib/restaurante-service";
+import { traduzirErroUsuario } from "@/lib/formatadores";
 import { simularImpressaoTermicaPDF } from "@/lib/thermal-pdf-simulator";
 import { moduloAtivo } from "@/lib/modules";
 import { getStatusPlanoComercial } from "@/lib/licenca-limites";
 import { marcarVisitaAtualComoPaga, limparSessaoClienteLocal } from "@/lib/historico-cliente";
+import { normalizarEspecializacao } from "@/lib/especializacoes";
 import { resolverContrasteCorPrimaria } from "@/lib/cor-contraste";
 import { formatarMetodoPagamento } from "@/lib/formatadores";
 import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
@@ -57,10 +76,20 @@ export function MenuView({
   numeroMesa: numeroMesaProp = 1,
   qrCredencial: qrCredencialInicial,
 }: MenuViewProps) {
-  const { totalItens, subtotal, nomeCliente, limparCarrinho, mesa, setMesa } = useCart();
+  const { totalItens, subtotal, nomeCliente, setNomeCliente, limparCarrinho, mesa, setMesa } = useCart();
   const numeroMesa = mesa || numeroMesaProp;
   const [qrCredencialAtiva, setQrCredencialAtiva] = useState<string | undefined>(() => qrCredencialInicial);
   const qrInicialConsumidaRef = useRef(false);
+  const [opcoesComposicao, setOpcoesComposicao] = useState<OpcaoComposicaoGlobal[]>([]);
+  const [opcoesCarregadas, setOpcoesCarregadas] = useState(false);
+  const [modalQrSelfServiceAberto, setModalQrSelfServiceAberto] = useState(false);
+  const [nomeSelfServiceInput, setNomeSelfServiceInput] = useState("");
+  const [gerandoQrSelfService, setGerandoQrSelfService] = useState(false);
+  const [comandaQrSelfService, setComandaQrSelfService] = useState<{
+    codigo: string;
+    nomeCliente: string;
+    mesa: number;
+  } | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -184,6 +213,15 @@ export function MenuView({
       ativo = false;
       unsub();
     };
+  }, [restauranteInicial?.id]);
+
+  useEffect(() => {
+    if (!restauranteInicial?.id) return;
+    const unsubOpcoes = escutarOpcoesComposicao(restauranteInicial.id, (ops) => {
+      setOpcoesComposicao(ops);
+      setOpcoesCarregadas(true);
+    });
+    return () => unsubOpcoes();
   }, [restauranteInicial?.id]);
 
   const [uid, setUid] = useState<string | null>(null);
@@ -392,7 +430,12 @@ export function MenuView({
     return () => clearInterval(timer);
   }, [cooldownAtivo]);
 
-  const corPrimaria = restaurante.configuracoes?.corPrimaria || "#087A35";
+  const ehAcaiteria = normalizarEspecializacao(restaurante.especializacao) === "acaiteria";
+  const corConfigurada = restaurante.configuracoes?.corPrimaria;
+  const corPrimaria =
+    ehAcaiteria && (!corConfigurada || corConfigurada.toLowerCase() === "#087a35")
+      ? "#54236F"
+      : corConfigurada || "#087A35";
   const temaPrimario = useMemo(
     () => resolverContrasteCorPrimaria(corPrimaria),
     [corPrimaria]
@@ -402,6 +445,56 @@ export function MenuView({
   const ehModoVitrine =
     getStatusPlanoComercial(restaurante) === "essencial" ||
     restaurante.plano === "essencial";
+  const configSelfService = restaurante.configuracoes?.selfService;
+  const selfServiceAtivo = Boolean(configSelfService?.ativo && !ehModoVitrine);
+
+  const gerarOuAtualizarQrSelfService = async (nomeInformado?: string) => {
+    const nomeUso = (nomeInformado ?? (nomeSelfServiceInput || nomeCliente || "")).trim();
+    if (!nomeUso) {
+      notificarToast("Informe seu nome para gerar o QR Code da comanda.", "aviso");
+      return;
+    }
+    if (!qrCredencialAtiva) {
+      notificarToast("Escaneie o QR Code físico da mesa primeiro para vincular sua comanda.", "aviso");
+      return;
+    }
+    setGerandoQrSelfService(true);
+    try {
+      await ensureClienteAnonimo();
+      const resp = await abrirSessaoSelfServiceFirestore({
+        restauranteId: restaurante.id,
+        slug: restaurante.slug,
+        mesa: numeroMesa,
+        qrCredencial: qrCredencialAtiva,
+        nomeCliente: nomeUso,
+      });
+      setNomeCliente(nomeUso);
+      setComandaQrSelfService({
+        codigo: resp.comandaQrCodigo,
+        nomeCliente: resp.nomeCliente,
+        mesa: resp.mesa,
+      });
+    } catch (err) {
+      notificarToast(
+        traduzirErroUsuario(
+          err,
+          "Não foi possível gerar o QR da comanda agora. Verifique a leitura do QR da mesa."
+        ),
+        "erro"
+      );
+    } finally {
+      setGerandoQrSelfService(false);
+    }
+  };
+
+  const handleAbrirModalQrSelfService = () => {
+    const nomeInicial = nomeCliente.trim();
+    setNomeSelfServiceInput(nomeInicial);
+    setModalQrSelfServiceAberto(true);
+    if (nomeInicial && qrCredencialAtiva && !comandaQrSelfService) {
+      void gerarOuAtualizarQrSelfService(nomeInicial);
+    }
+  };
   const whatsappDigitos = String(restaurante.whatsapp || "").replace(/\D/g, "");
   const linkWhatsapp =
     whatsappDigitos.length >= 10
@@ -720,7 +813,11 @@ export function MenuView({
                 autoFocus
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar pratos, porções, drinks..."
+                placeholder={
+                  ehAcaiteria
+                    ? "Buscar açaí, cremes, bebidas..."
+                    : "Buscar pratos, porções, drinks..."
+                }
                 className="w-full min-h-11 text-base sm:text-sm font-medium bg-transparent border-none text-foreground focus:outline-none placeholder:text-muted-foreground"
               />
               {busca && (
@@ -972,9 +1069,115 @@ export function MenuView({
 
       {/* LISTA DE ITENS DO CARDÁPIO */}
       <main className="max-w-3xl mx-auto px-4 mt-6">
+        {selfServiceAtivo && configSelfService && (
+          <section className="mb-6 p-4 sm:p-5 rounded-3xl bg-purple-50/70 border border-purple-200 shadow-xs space-y-3.5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded-2xl bg-[#54236F] text-white shrink-0">
+                  <Scale className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#54236F] block">
+                    Self-Service Assistido
+                  </span>
+                  <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight">
+                    Monte no buffet e confira na balança/balcão
+                  </h2>
+                  {configSelfService.descricaoBuffet && (
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                      {configSelfService.descricaoBuffet}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {configSelfService.modalidadesAtivas.includes("peso") && configSelfService.precoKg > 0 && (
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-purple-200 text-xs font-extrabold text-[#54236F] tabular-nums">
+                    {configSelfService.precoKg.toLocaleString("pt-BR", {
+                      style: "currency",
+                      currency: "BRL",
+                    })}
+                    /kg
+                  </span>
+                )}
+                {configSelfService.modalidadesAtivas.includes("preco_fixo") && configSelfService.precoFixo > 0 && (
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-purple-200 text-xs font-extrabold text-[#54236F] tabular-nums">
+                    Fixo{" "}
+                    {configSelfService.precoFixo.toLocaleString("pt-BR", {
+                      style: "currency",
+                      currency: "BRL",
+                    })}
+                  </span>
+                )}
+                {configSelfService.modalidadesAtivas.includes("unidade") && configSelfService.precoUnidade > 0 && (
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-purple-200 text-xs font-extrabold text-[#54236F] tabular-nums">
+                    Unidade{" "}
+                    {configSelfService.precoUnidade.toLocaleString("pt-BR", {
+                      style: "currency",
+                      currency: "BRL",
+                    })}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                type="button"
+                onClick={handleAbrirModalQrSelfService}
+                className="min-h-11 px-4 rounded-xl bg-[#54236F] hover:bg-[#431b59] text-white font-bold text-xs flex items-center gap-2 shadow-xs"
+              >
+                <QrCode className="w-4 h-4" />
+                <span>Meu QR para Pesagem / Conferência</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setMinhaComandaAberta(true)}
+                className="min-h-11 px-3.5 rounded-xl bg-white border-purple-200 hover:bg-purple-100/50 text-foreground font-bold text-xs flex items-center gap-1.5"
+              >
+                <Receipt className="w-4 h-4 text-[#54236F]" />
+                <span>
+                  Comanda ({subtotalComandaBanco.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })})
+                </span>
+              </Button>
+              {!contaPedidaSucesso && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pedindoConta}
+                  onClick={() => void handlePedirConta()}
+                  className="min-h-11 px-3.5 rounded-xl bg-white border-amber-300 text-amber-900 hover:bg-amber-50 font-bold text-xs flex items-center gap-1.5"
+                >
+                  <DollarSign className="w-4 h-4" />
+                  <span>Solicitar Fechamento</span>
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
+
+        {selfServiceAtivo && configSelfService && configSelfService.permitirComplementosMenu === false ? (
+          <div className="p-6 rounded-3xl bg-card border border-border text-center space-y-2">
+            <Scale className="w-8 h-8 text-[#54236F] mx-auto" />
+            <h3 className="text-sm font-bold text-foreground">
+              Consumo exclusivo via Self-Service Assistido
+            </h3>
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">
+              Apresente seu QR Code ao atendente durante a conferência ou pesagem para registrar os itens direto na sua comanda.
+            </p>
+          </div>
+        ) : (
+        <>
         <div className="flex items-center justify-between mb-4 px-1">
           <h2 className="text-sm font-black uppercase tracking-wider text-muted-foreground">
-            {categoriaAtiva === "Todas" ? "Destaques da Casa" : categoriaAtiva} ({itensFiltrados.length})
+            {categoriaAtiva === "Todas"
+              ? selfServiceAtivo
+                ? "Pedidos Complementares & Bebidas"
+                : "Destaques da Casa"
+              : categoriaAtiva}{" "}
+            ({itensFiltrados.length})
           </h2>
         </div>
 
@@ -1019,10 +1222,24 @@ export function MenuView({
                           currency: "BRL",
                         })}
                       </span>
-                      {item.grupoModificadores && item.grupoModificadores.length > 0 && (
-                        <span className="text-xs font-semibold text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full">
-                          Personalizável
-                        </span>
+                      {ehAcaiteria ? (
+                        item.perfilOperacional === "montado_especializacao" ||
+                        (item.grupoModificadores && item.grupoModificadores.length > 0) ? (
+                          <span className="text-xs font-semibold text-[#54236F] bg-purple-50 border border-purple-200 px-2.5 py-0.5 rounded-full">
+                            Monte do seu jeito
+                          </span>
+                        ) : (
+                          <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                            Entrega rápida
+                          </span>
+                        )
+                      ) : (
+                        item.grupoModificadores &&
+                        item.grupoModificadores.length > 0 && (
+                          <span className="text-xs font-semibold text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full">
+                            Personalizável
+                          </span>
+                        )
                       )}
                     </div>
                   </div>
@@ -1044,6 +1261,8 @@ export function MenuView({
               );
             })}
           </div>
+        )}
+        </>
         )}
       </main>
 
@@ -1172,6 +1391,7 @@ export function MenuView({
         isOpen={!!itemSelecionado}
         onClose={() => setItemSelecionado(null)}
         corPrimaria={corPrimaria}
+        opcoesGlobais={opcoesCarregadas ? opcoesComposicao : undefined}
       />
 
       {/* DRAWER / CHECKOUT DA COMANDA */}
@@ -1182,6 +1402,7 @@ export function MenuView({
         slug={restaurante.slug}
         restauranteNome={restaurante.nome}
         corPrimaria={corPrimaria}
+        especializacao={restaurante.especializacao}
         taxaServicoPercentual={restaurante.configuracoes?.taxaServico ?? 10}
         qrCredencial={qrCredencialAtiva}
         modoVitrine={ehModoVitrine}
@@ -1203,6 +1424,12 @@ export function MenuView({
         slug={restaurante.slug}
         clienteUid={uid || undefined}
         corPrimaria={corPrimaria}
+        especializacao={restaurante.especializacao}
+        selfServiceConfig={configSelfService}
+        onAbrirQrSelfService={() => {
+          setMinhaComandaAberta(false);
+          handleAbrirModalQrSelfService();
+        }}
         subtotalAcumulado={subtotalComandaBanco}
         statusComanda={comandaStatus}
         ehAutoatendimento={ehAutoatendimento}
@@ -1215,6 +1442,109 @@ export function MenuView({
         pixConfig={restaurante.configuracoes?.pixConfig}
         restauranteNome={restaurante.nome}
       />
+
+      {/* MODAL QR CODE DO CLIENTE PARA CONFERÊNCIA SELF-SERVICE */}
+      <Dialog open={modalQrSelfServiceAberto} onOpenChange={setModalQrSelfServiceAberto}>
+        <DialogContent className="bg-card border border-border rounded-3xl max-w-sm w-[94vw] max-h-[90dvh] overflow-y-auto p-5 pb-safe-bottom space-y-4 shadow-2xl">
+          <div className="text-center space-y-1">
+            <div className="w-12 h-12 rounded-2xl bg-purple-100 text-[#54236F] mx-auto flex items-center justify-center">
+              <QrCode className="w-6 h-6" />
+            </div>
+            <DialogTitle className="text-lg font-bold text-foreground">
+              QR da Comanda • Mesa {numeroMesa}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Apresente este código ao atendente na balança ou balcão para lançar seu consumo.
+            </DialogDescription>
+          </div>
+
+          {!qrCredencialAtiva ? (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-3">
+              <p className="text-xs text-amber-950 font-semibold leading-relaxed">
+                Para gerar seu QR pessoal com segurança, primeiro valide sua mesa lendo o QR Code físico.
+              </p>
+              <Button
+                type="button"
+                onClick={() => {
+                  setModalQrSelfServiceAberto(false);
+                  setMesaScannerAberto(true);
+                }}
+                className="w-full h-11 rounded-xl bg-[#54236F] hover:bg-[#431b59] text-white font-bold text-xs"
+              >
+                Escanear QR Code da Mesa
+              </Button>
+            </div>
+          ) : comandaQrSelfService ? (
+            <div className="flex flex-col items-center space-y-3">
+              <div className="p-3 bg-white rounded-2xl border-2 border-purple-200 shadow-sm">
+                <QRCodeSVG
+                  value={comandaQrSelfService.codigo}
+                  size={210}
+                  level="M"
+                  includeMargin={true}
+                />
+              </div>
+              <div className="text-center space-y-0.5">
+                <span className="text-sm font-black text-foreground block">
+                  {comandaQrSelfService.nomeCliente}
+                </span>
+                <span className="text-xs text-muted-foreground font-semibold tabular-nums">
+                  Mesa {comandaQrSelfService.mesa} • Total atual:{" "}
+                  {subtotalComandaBanco.toLocaleString("pt-BR", {
+                    style: "currency",
+                    currency: "BRL",
+                  })}
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={gerandoQrSelfService}
+                onClick={() => void gerarOuAtualizarQrSelfService()}
+                className="w-full h-10 rounded-xl text-xs font-bold"
+              >
+                {gerandoQrSelfService ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                    Atualizando...
+                  </>
+                ) : (
+                  "Atualizar código QR"
+                )}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-foreground block">
+                  Seu nome para identificar a comanda *
+                </label>
+                <Input
+                  value={nomeSelfServiceInput}
+                  onChange={(e) => setNomeSelfServiceInput(e.target.value)}
+                  placeholder="Ex.: Maria Clara"
+                  className="h-11 rounded-xl"
+                />
+              </div>
+              <Button
+                type="button"
+                disabled={gerandoQrSelfService || !nomeSelfServiceInput.trim()}
+                onClick={() => void gerarOuAtualizarQrSelfService()}
+                className="w-full h-11 rounded-xl bg-[#54236F] hover:bg-[#431b59] text-white font-bold text-xs"
+              >
+                {gerandoQrSelfService ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                    Abrindo comanda...
+                  </>
+                ) : (
+                  "Gerar QR Code da Comanda"
+                )}
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* MODAL DE LEITURA INTERNA DO QR CODE DA MESA */}
       <MesaScannerModal
@@ -1240,6 +1570,7 @@ export function MenuView({
 
           setMesa(novaMesa);
           setQrCredencialAtiva(qrCredencialLida);
+          setComandaQrSelfService(null);
           try {
             localStorage.setItem("table_id", String(novaMesa));
             const storageKey = `mayamenu_qr_${restaurante.id}_mesa_${String(novaMesa)}`;

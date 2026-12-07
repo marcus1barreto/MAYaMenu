@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase-admin";
 import { resolverTenantModulos } from "@/lib/taxonomia-canonica";
+import { obterConfigEspecializacao } from "@/lib/especializacoes";
 import type { TenantModulos } from "@/types";
 
 const MODULOS_OPCIONAIS_PERMITIDOS: Array<keyof TenantModulos> = [
@@ -65,8 +66,17 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Sem permissão." }, { status: 403 });
   }
 
+  const configEsp = obterConfigEspecializacao(restData.especializacao);
   const atuais = resolverTenantModulos(restData.modulos);
   const entrada = body.modulos || {};
+  if (!configEsp.permiteCozinhaGenerica && entrada.laboratorioChef === true) {
+    return NextResponse.json(
+      {
+        error: `A especialização ${configEsp.nome} não habilita produção genérica de cozinha.`,
+      },
+      { status: 400 }
+    );
+  }
   const atualizados: TenantModulos = {
     ...atuais,
     cardapioDigital: true, // Pilar fixo: nunca pode ser desativado

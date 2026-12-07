@@ -32,7 +32,9 @@ function CozinhaPageContent() {
             K
           </div>
           <div className="text-xs font-bold tracking-wider uppercase text-muted-foreground">
-            Carregando KDS da Cozinha...
+            {restaurante?.especializacao === "acaiteria"
+              ? "Carregando Estação de Montagem..."
+              : "Carregando KDS da Cozinha..."}
           </div>
         </div>
       </div>
@@ -84,6 +86,7 @@ function CozinhaPageContent() {
       slug={restaurante?.slug}
       nomeRestaurante={restaurante?.nome || "MAYaMenu"}
       modoFilaKds={restaurante?.configuracoes?.modoFilaKds || "sequencial"}
+      especializacao={restaurante?.especializacao}
     />
   );
 

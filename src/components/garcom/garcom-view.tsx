@@ -25,6 +25,7 @@ import {
   Pause,
   Square,
   Lock,
+  Scale,
 } from "lucide-react";
 import {
   iniciarTurno,
@@ -43,10 +44,27 @@ import {
   limparSessaoPinSetor,
 } from "@/lib/qr-acesso-setor";
 import { MesaDetalheModal } from "@/components/salao/mesa-detalhe-modal";
+import {
+  SelfServiceConferenciaModal,
+  type CorrecaoConferenciaSelfService,
+  type DestinoConferenciaSelfService,
+} from "@/components/salao/self-service-conferencia-modal";
 import { useSafeAuth } from "@/context/auth-context";
 import { db } from "@/lib/firebase";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
-import type { ComandaCliente, MenuItem, PedidoRodada, PedidoComRef, StatusPedido } from "@/types";
+import type {
+  ComandaCliente,
+  ComposicaoItemSnapshot,
+  MenuItem,
+  ModificadorSelecionadoPedido,
+  OpcaoComposicaoGlobal,
+  PerfilOperacionalProduto,
+  PedidoRodada,
+  PedidoComRef,
+  SelfServiceLancamentoSnapshot,
+  StatusPedido,
+} from "@/types";
+import { normalizarEspecializacao } from "@/lib/especializacoes";
 import { getQuantidadeMesasOperacionais } from "@/lib/licenca-limites";
 import { millisOu } from "@/lib/datas";
 import { construirMapaMesasSalao } from "@/lib/salao-operacao";
@@ -54,6 +72,8 @@ import { confirmarAcao, notificarToast } from "@/lib/feedback-ui";
 import {
   escutarCardapio,
   escutarComandasSalão,
+  escutarOpcoesComposicao,
+  escutarPedidosEntregaDiretaProntos,
   marcarComandaPagaFirestore,
   liberarMesaFirestore,
   injetarTicketContingencia,
@@ -76,7 +96,14 @@ export interface ItemComandaGarcom {
   nome: string;
   quantidade: number;
   precoFinal: number;
-  modificadores?: { grupo: string; opcao: string; precoAdicional?: number }[];
+  modificadores?: ModificadorSelecionadoPedido[];
+  perfilOperacional?: PerfilOperacionalProduto;
+  composicaoSnapshot?: ComposicaoItemSnapshot;
+  requerProducao?: boolean;
+  pedidoId?: string;
+  origem?: "cliente_menu" | "garcom" | "self_service";
+  selfServiceSnapshot?: SelfServiceLancamentoSnapshot;
+  lancadoPorNome?: string;
   refPath?: string;
   statusPedido?: StatusPedido;
 }
@@ -243,8 +270,11 @@ export function GarcomView({
   const [scannerAberto, setScannerAberto] = useState(false);
   const [feedbackInjecao, setFeedbackInjecao] = useState<string | null>(null);
 
-  const [pedidosProntos, setPedidosProntos] = useState<
-    Array<PedidoComRef & { pedidoRefPath?: string }>
+  const [pedidosKdsProntos, setPedidosKdsProntos] = useState<
+    Array<PedidoComRef & { pedidoRefPath?: string; entregaDireta?: boolean; itensEntregaDireta?: Array<{ nome: string; quantidade: number }> }>
+  >([]);
+  const [pedidosEntregaDiretaProntos, setPedidosEntregaDiretaProntos] = useState<
+    Array<PedidoComRef & { pedidoRefPath?: string; entregaDireta?: boolean; itensEntregaDireta?: Array<{ nome: string; quantidade: number }> }>
   >([]);
   const [atualizandoPedidoId, setAtualizandoPedidoId] = useState<string | null>(null);
   const chamadosAtivosRef = useRef<Set<string> | null>(null);
@@ -261,9 +291,17 @@ export function GarcomView({
   const [alterandoTurno, setAlterandoTurno] = useState(false);
   const [configsMesas, setConfigsMesas] = useState<Record<number, ConfigMesa>>({});
   const [cardapioRestaurante, setCardapioRestaurante] = useState<MenuItem[]>([]);
+  const [opcoesGlobais, setOpcoesGlobais] = useState<OpcaoComposicaoGlobal[]>([]);
+  const [conferenciaSelfServiceAlvo, setConferenciaSelfServiceAlvo] = useState<{
+    destino: DestinoConferenciaSelfService | null;
+    correcao?: CorrecaoConferenciaSelfService | null;
+  } | null>(null);
   const [carregandoMesas, setCarregandoMesas] = useState<boolean>(() => Boolean(restauranteId || slug));
 
-  // Escuta configurações estruturais de mesas (ativas, reservas, praças) e cardápio real da loja
+  const ehAcaiteria = normalizarEspecializacao(restaurante?.especializacao) === "acaiteria";
+  const configSelfService = restaurante?.configuracoes?.selfService;
+
+  // Escuta configurações estruturais de mesas (ativas, reservas, praças), cardápio e biblioteca compartilhada
   useEffect(() => {
     const restId = restauranteId || restaurante?.id;
     if (!restId) return;
@@ -273,9 +311,13 @@ export function GarcomView({
     const unsubCardapio = escutarCardapio(restId, (itens) => {
       setCardapioRestaurante(itens);
     });
+    const unsubOpcoes = escutarOpcoesComposicao(restId, (opcoes) => {
+      setOpcoesGlobais(opcoes);
+    });
     return () => {
       unsubMesas();
       unsubCardapio();
+      unsubOpcoes();
     };
   }, [restauranteId, restaurante?.id]);
 
@@ -471,13 +513,11 @@ export function GarcomView({
     return () => unsub();
   }, [restauranteId, restaurante?.id, slug, restaurante?.slug, maxMesas, bloqueadoPorAutoatendimento]);
 
-  // 2. Escuta tickets prontos diretamente em kds_tickets (sem collectionGroup("pedidos"))
+  // 2. Escuta tickets prontos em kds_tickets
   useEffect(() => {
     if (bloqueadoPorAutoatendimento) return;
     const idBusca = restaurante?.id || restauranteId || slug || restaurante?.slug;
     if (!idBusca) return;
-
-    prontosNotificadosRef.current = null;
 
     const q = query(
       collection(db, "restaurantes", idBusca, "kds_tickets"),
@@ -487,44 +527,123 @@ export function GarcomView({
     const unsub = onSnapshot(
       q,
       (snapshot) => {
-        const prontos: Array<PedidoComRef & { pedidoRefPath?: string }> = [];
-        const idsAtuais = new Set<string>();
-        let temNovoPronto = false;
+        const prontos: Array<
+          PedidoComRef & {
+            pedidoRefPath?: string;
+            entregaDireta?: boolean;
+            itensEntregaDireta?: Array<{ nome: string; quantidade: number }>;
+          }
+        > = [];
 
         snapshot.forEach((docSnap) => {
-          const data = docSnap.data() as PedidoRodada & { pedidoRefPath?: string };
+          const data = docSnap.data() as PedidoRodada & {
+            pedidoRefPath?: string;
+            itensEntregaDireta?: Array<{ nome: string; quantidade: number }>;
+          };
           if (data.status === "pronto") {
-            idsAtuais.add(docSnap.id);
-            if (prontosNotificadosRef.current !== null && !prontosNotificadosRef.current.has(docSnap.id)) {
-              temNovoPronto = true;
-            }
             prontos.push({
               ...data,
               id: docSnap.id,
               refPath: docSnap.ref.path,
               pedidoRefPath: data.pedidoRefPath,
+              entregaDireta: false,
             });
           }
         });
 
-        prontosNotificadosRef.current = idsAtuais;
-        if (temNovoPronto) {
-          audioAlertService.tocarPedidoPronto();
-        }
-
-        // Ordena por data de criação (mais antigos primeiro para agilizar a entrega)
         prontos.sort((a, b) => millisOu(a.criadoEm) - millisOu(b.criadoEm));
-
-        setPedidosProntos(prontos);
+        setPedidosKdsProntos(prontos);
       },
       (err) => {
         console.warn("Aviso ao escutar pedidos prontos na cozinha:", err);
-        setPedidosProntos([]);
+        setPedidosKdsProntos([]);
       }
     );
 
     return () => unsub();
   }, [restauranteId, restaurante?.id, slug, restaurante?.slug, bloqueadoPorAutoatendimento]);
+
+  // 2b. Escuta pedidos de entrega direta que nascem prontos sem passar por kds_tickets
+  const chaveComandasEntrega = useMemo(
+    () =>
+      comandas
+        .filter((c) => c.status !== "pago" && c.mesa !== undefined && c.mesa !== null)
+        .map((c) => `${c.mesa}:${c.id}`)
+        .sort()
+        .join("|"),
+    [comandas]
+  );
+
+  useEffect(() => {
+    if (bloqueadoPorAutoatendimento) return;
+    const idBusca = restaurante?.id || restauranteId || slug || restaurante?.slug;
+    if (!idBusca) return;
+    if (!chaveComandasEntrega) {
+      return;
+    }
+
+    const listaComandas = chaveComandasEntrega
+      .split("|")
+      .filter(Boolean)
+      .map((token) => {
+        const sep = token.indexOf(":");
+        return { mesa: token.slice(0, sep), id: token.slice(sep + 1) };
+      })
+      .filter((item) => item.mesa && item.id);
+
+    const unsub = escutarPedidosEntregaDiretaProntos(
+      idBusca,
+      listaComandas,
+      (lista) => {
+        setPedidosEntregaDiretaProntos(lista);
+      }
+    );
+
+    return () => unsub();
+  }, [
+    restauranteId,
+    restaurante?.id,
+    slug,
+    restaurante?.slug,
+    bloqueadoPorAutoatendimento,
+    chaveComandasEntrega,
+  ]);
+
+  const pedidosProntos = useMemo(() => {
+    const mapa = new Map<
+      string,
+      PedidoComRef & {
+        pedidoRefPath?: string;
+        entregaDireta?: boolean;
+        itensEntregaDireta?: Array<{ nome: string; quantidade: number }>;
+      }
+    >();
+    const listaEntrega = chaveComandasEntrega ? pedidosEntregaDiretaProntos : [];
+    for (const p of [...pedidosKdsProntos, ...listaEntrega]) {
+      if (!mapa.has(p.id)) {
+        mapa.set(p.id, p);
+      }
+    }
+    return Array.from(mapa.values()).sort((a, b) => millisOu(a.criadoEm) - millisOu(b.criadoEm));
+  }, [pedidosKdsProntos, pedidosEntregaDiretaProntos, chaveComandasEntrega]);
+
+  useEffect(() => {
+    if (bloqueadoPorAutoatendimento) return;
+    const idsAtuais = new Set(pedidosProntos.map((p) => p.id));
+    let temNovoPronto = false;
+    if (prontosNotificadosRef.current !== null) {
+      for (const id of idsAtuais) {
+        if (!prontosNotificadosRef.current.has(id)) {
+          temNovoPronto = true;
+          break;
+        }
+      }
+    }
+    prontosNotificadosRef.current = idsAtuais;
+    if (temNovoPronto) {
+      audioAlertService.tocarPedidoPronto();
+    }
+  }, [pedidosProntos, bloqueadoPorAutoatendimento]);
 
   // Carimbar pedido como entregue (atualiza kds_tickets e pedidos atomicamente)
   const handleMarcarEntregue = async (
@@ -810,7 +929,9 @@ export function GarcomView({
             Restaurante em Modo Autoatendimento
           </h1>
           <p className="text-sm text-muted-foreground mb-8 leading-relaxed">
-            O atendimento por garçons está desativado para este estabelecimento. Os pedidos são gerenciados diretamente pelo Monitor da Cozinha e retirados no balcão.
+            {ehAcaiteria
+              ? "O atendimento por garçons está desativado para este estabelecimento. Os pedidos são gerenciados pela Estação de Montagem e retirados no balcão."
+              : "O atendimento por garçons está desativado para este estabelecimento. Os pedidos são gerenciados diretamente pelo Monitor da Cozinha e retirados no balcão."}
           </p>
           <Link
             href="/admin"
@@ -1003,6 +1124,17 @@ export function GarcomView({
             <span className="hidden sm:inline">{audioAtivo ? "Som Ativo" : "Silenciado"}</span>
           </Button>
 
+          {configSelfService?.ativo && !isSandbox && (
+            <Button
+              type="button"
+              onClick={() => setConferenciaSelfServiceAlvo({ destino: null, correcao: null })}
+              className="h-11 px-4 bg-[#54236F] hover:bg-[#431b59] text-white font-bold text-xs rounded-xl flex items-center gap-2 shadow-xs transition-all"
+            >
+              <Scale className="w-4 h-4" />
+              <span>Conferir Self-Service</span>
+            </Button>
+          )}
+
           <Button
             type="button"
             variant="outline"
@@ -1109,14 +1241,40 @@ export function GarcomView({
                       <span className="text-xs font-bold text-foreground truncate">
                         {p.nomeCliente || "Cliente"}
                       </span>
+                      <span
+                        className={cn(
+                          "px-2 py-0.5 rounded-full text-[11px] font-bold border",
+                          p.entregaDireta
+                            ? "bg-sky-50 text-sky-900 border-sky-200"
+                            : ehAcaiteria
+                              ? "bg-purple-50 text-[#54236F] border-purple-200"
+                              : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        )}
+                      >
+                        {p.entregaDireta
+                          ? "Entrega direta"
+                          : ehAcaiteria
+                            ? "Montagem pronta"
+                            : "Pronto na cozinha"}
+                      </span>
                     </div>
 
                     <div className="text-xs text-muted-foreground mt-1.5 space-y-0.5">
                       {p.itens.map((it, iIdx) => (
                         <p key={iIdx} className="leading-snug">
-                          <span className="font-bold text-foreground tabular-nums">{it.quantidade}x</span> {it.nome}
+                          <span className="font-bold text-foreground tabular-nums">{it.quantidade}x</span>{" "}
+                          {it.nome}
+                          {it.composicaoSnapshot?.tamanho
+                            ? ` (${it.composicaoSnapshot.tamanho})`
+                            : ""}
                         </p>
                       ))}
+                      {p.itensEntregaDireta && p.itensEntregaDireta.length > 0 && (
+                        <p className="text-[11px] font-semibold text-sky-900 bg-sky-50 border border-sky-200 rounded-md px-2 py-1 mt-1">
+                          + Retirar também (entrega direta):{" "}
+                          {p.itensEntregaDireta.map((d) => `${d.quantidade}x ${d.nome}`).join(", ")}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -1386,6 +1544,16 @@ export function GarcomView({
         restauranteId={restaurante?.id || restauranteId}
         nomeRestaurante={restaurante?.nome || nomeRestaurante}
         cardapio={cardapioRestaurante.length > 0 ? cardapioRestaurante : undefined}
+        especializacao={restaurante?.especializacao}
+        opcoesGlobais={opcoesGlobais}
+        configSelfService={configSelfService}
+        onAbrirConferenciaSelfService={(opts) => {
+          setMesaSelecionada(null);
+          setConferenciaSelfServiceAlvo({
+            destino: opts.destino,
+            correcao: opts.correcao || null,
+          });
+        }}
         pedidosOffline={pedidosOffline}
         taxaServicoPercentual={restaurante?.configuracoes?.taxaServico}
         permitirPagamentoAntecipado={Boolean(restaurante?.configuracoes?.permitirPagamentoAntecipado)}
@@ -1396,8 +1564,9 @@ export function GarcomView({
         onMarcarPago={handleMarcarComoPago}
         onLiberarMesa={handleLiberarMesa}
         onAtenderGarcom={handleAtenderGarcom}
-        onLancarItem={(num, nome, item, qtd, obs) => {
-          const valor = item.precoBase * qtd;
+        onLancarItem={(num, nome, item, qtd, obs, composicao) => {
+          const precoUnitario = composicao?.precoUnitarioFinal ?? item.precoBase;
+          const valor = Number((precoUnitario * qtd).toFixed(2));
           let clienteIdDestino: string | undefined = undefined;
 
           setMesas((prev) =>
@@ -1416,7 +1585,13 @@ export function GarcomView({
                           subtotal: c.subtotal + valor,
                           itens: [
                             ...c.itens,
-                            { nome: item.nome, quantidade: qtd, precoFinal: item.precoBase },
+                            {
+                              nome: item.nome,
+                              quantidade: qtd,
+                              precoFinal: precoUnitario,
+                              modificadores: composicao?.modificadores,
+                              perfilOperacional: item.perfilOperacional,
+                            },
                           ],
                         }
                       : c
@@ -1431,7 +1606,15 @@ export function GarcomView({
                       nomeCliente: nome,
                       subtotal: valor,
                       status: "aguardando_pratos",
-                      itens: [{ nome: item.nome, quantidade: qtd, precoFinal: item.precoBase }],
+                      itens: [
+                        {
+                          nome: item.nome,
+                          quantidade: qtd,
+                          precoFinal: precoUnitario,
+                          modificadores: composicao?.modificadores,
+                          perfilOperacional: item.perfilOperacional,
+                        },
+                      ],
                     },
                   ];
                 }
@@ -1457,7 +1640,13 @@ export function GarcomView({
                         subtotal: c.subtotal + valor,
                         itens: [
                           ...c.itens,
-                          { nome: item.nome, quantidade: qtd, precoFinal: item.precoBase },
+                          {
+                            nome: item.nome,
+                            quantidade: qtd,
+                            precoFinal: precoUnitario,
+                            modificadores: composicao?.modificadores,
+                            perfilOperacional: item.perfilOperacional,
+                          },
                         ],
                       }
                     : c
@@ -1474,13 +1663,21 @@ export function GarcomView({
                   nomeCliente: nome,
                   subtotal: valor,
                   status: "aguardando_pratos",
-                  itens: [{ nome: item.nome, quantidade: qtd, precoFinal: item.precoBase }],
+                  itens: [
+                    {
+                      nome: item.nome,
+                      quantidade: qtd,
+                      precoFinal: precoUnitario,
+                      modificadores: composicao?.modificadores,
+                      perfilOperacional: item.perfilOperacional,
+                    },
+                  ],
                 },
               ],
             };
           });
 
-          // Injeção real no Firestore para o KDS da cozinha receber
+          // Injeção real no Firestore para a estação/salão receber
           if (restauranteId) {
             lancarItemManualFirestore({
               restauranteId,
@@ -1491,6 +1688,8 @@ export function GarcomView({
               item,
               quantidade: qtd,
               observacao: obs,
+              modificadores: composicao?.modificadores,
+              precoUnitarioFinal: precoUnitario,
             }).catch((err) => {
               console.warn("Falha ao injetar item lançado pelo garçom no Firestore:", err);
             });
@@ -1505,6 +1704,20 @@ export function GarcomView({
         onTicketLido={handleTicketLido}
         cardapio={cardapioRestaurante}
       />
+
+      {/* MODAL RÁPIDO DO CONFERENTE SELF-SERVICE */}
+      {configSelfService?.ativo && (restaurante?.id || restauranteId) && (
+        <SelfServiceConferenciaModal
+          isOpen={Boolean(conferenciaSelfServiceAlvo)}
+          onClose={() => setConferenciaSelfServiceAlvo(null)}
+          restauranteId={restaurante?.id || restauranteId || ""}
+          configSelfService={configSelfService}
+          mesas={mesas}
+          operadorNome={colaboradorAtivo?.nome || user?.displayName || undefined}
+          destinoInicial={conferenciaSelfServiceAlvo?.destino}
+          correcaoInicial={conferenciaSelfServiceAlvo?.correcao}
+        />
+      )}
     </div>
   );
 }

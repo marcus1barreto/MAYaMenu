@@ -1,11 +1,41 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { moduloAtivo } from "@/lib/modules";
 import type { MesaOperacional, ComandaGarcom, ItemComandaGarcom } from "@/components/garcom/garcom-view";
-import type { MenuItem, PedidoComRef } from "@/types";
+import type {
+  ConfigSelfService,
+  EspecializacaoId,
+  GrupoModificador,
+  MenuItem,
+  ModificadorSelecionadoPedido,
+  OpcaoComposicaoGlobal,
+  PedidoComRef,
+} from "@/types";
+import type {
+  CorrecaoConferenciaSelfService,
+  DestinoConferenciaSelfService,
+} from "@/components/salao/self-service-conferencia-modal";
+import { normalizarEspecializacao } from "@/lib/especializacoes";
+import {
+  calcularComposicaoCliente,
+  coletarChavesSelecionadas,
+  construirMapaOpcoesGlobais,
+  contarTotalGrupo,
+  obterLimitesEfetivosGrupo,
+  resolverOpcaoComBiblioteca,
+  resolverTamanhoSelecionado,
+  type SelecoesComposicao,
+  verificarBloqueioOpcao,
+} from "@/lib/composicao-engine";
 import { CARDAPIO_DEMO } from "@/lib/mock-data";
-import { escutarPedidosMesa, atualizarStatusPedido, definirTaxaServicoMesa, liberarMesaFirestore } from "@/lib/restaurante-service";
+import {
+  escutarPedidosMesa,
+  atualizarStatusPedido,
+  definirTaxaServicoMesa,
+  liberarMesaFirestore,
+  cancelarPedidoFirestore,
+} from "@/lib/restaurante-service";
 import { calcularTotais } from "@/lib/calculo-conta";
 import {
   Dialog,
@@ -22,6 +52,7 @@ import {
   Users,
   DollarSign,
   Plus,
+  Minus,
   QrCode,
   ExternalLink,
   Clock,
@@ -35,6 +66,9 @@ import {
   WifiOff,
   UserCheck,
   ArrowRightLeft,
+  Scale,
+  Pencil,
+  Ban,
 } from "lucide-react";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
@@ -53,6 +87,13 @@ interface MesaDetalheModalProps {
   restauranteId?: string;
   nomeRestaurante?: string;
   cardapio?: MenuItem[];
+  especializacao?: EspecializacaoId;
+  opcoesGlobais?: OpcaoComposicaoGlobal[];
+  configSelfService?: ConfigSelfService;
+  onAbrirConferenciaSelfService?: (opts: {
+    destino: DestinoConferenciaSelfService;
+    correcao?: CorrecaoConferenciaSelfService;
+  }) => void;
   modoSomenteLeitura?: boolean; // Se true, esconde ações operacionais
   pedidosOffline?: PedidoFilaOffline[];
   onMarcarPago: (mesaNumero: number, clienteId: string) => Promise<boolean>;
@@ -63,7 +104,11 @@ interface MesaDetalheModalProps {
     clienteNome: string,
     item: MenuItem,
     quantidade: number,
-    observacao?: string
+    observacao?: string,
+    composicao?: {
+      modificadores: ModificadorSelecionadoPedido[];
+      precoUnitarioFinal: number;
+    }
   ) => void;
   onSalvarObservacao?: (mesaNumero: number, observacao: string) => void;
   observacaoInicial?: string;
@@ -83,6 +128,10 @@ export function MesaDetalheModal({
   restauranteId,
   nomeRestaurante,
   cardapio,
+  especializacao = "padrao",
+  opcoesGlobais,
+  configSelfService,
+  onAbrirConferenciaSelfService,
   modoSomenteLeitura = false,
   pedidosOffline,
   onMarcarPago,
@@ -113,6 +162,13 @@ export function MesaDetalheModal({
   const [qrCredencialMesa, setQrCredencialMesa] = useState<string | null>(null);
   const [qrJaConfigurada, setQrJaConfigurada] = useState(false);
   const [rotacionandoQr, setRotacionandoQr] = useState(false);
+  const [cancelamentoAlvo, setCancelamentoAlvo] = useState<{
+    clienteId: string;
+    pedidoId: string;
+    nomeItem: string;
+  } | null>(null);
+  const [motivoCancelamentoInput, setMotivoCancelamentoInput] = useState("");
+  const [cancelandoPedido, setCancelandoPedido] = useState(false);
 
   const solicitarQrMesa = async (rotacionar: boolean) => {
     const restTarget = (restauranteId || slug || "").trim();
@@ -194,8 +250,126 @@ export function MesaDetalheModal({
   // Estados para lançamento manual
   const [clienteDestino, setClienteDestino] = useState("");
   const [itemSelecionado, setItemSelecionado] = useState<MenuItem | null>(null);
+  const [selecoesComposicao, setSelecoesComposicao] = useState<SelecoesComposicao>({});
   const [quantidade, setQuantidade] = useState(1);
   const [obsItem, setObsItem] = useState("");
+
+  const ehAcaiteria = normalizarEspecializacao(especializacao) === "acaiteria";
+  const mapaGlobais = useMemo(
+    () => (opcoesGlobais ? construirMapaOpcoesGlobais(opcoesGlobais) : undefined),
+    [opcoesGlobais]
+  );
+  const gruposItemSelecionado = useMemo(() => {
+    if (!itemSelecionado?.grupoModificadores?.length) return [] as GrupoModificador[];
+    return itemSelecionado.grupoModificadores
+      .slice()
+      .sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
+  }, [itemSelecionado]);
+  const tamanhoSel = useMemo(
+    () => resolverTamanhoSelecionado(gruposItemSelecionado, selecoesComposicao),
+    [gruposItemSelecionado, selecoesComposicao]
+  );
+  const chavesSelecionadas = useMemo(
+    () => coletarChavesSelecionadas(gruposItemSelecionado, selecoesComposicao, mapaGlobais),
+    [gruposItemSelecionado, selecoesComposicao, mapaGlobais]
+  );
+  const calculoComposicao = useMemo(() => {
+    if (!itemSelecionado) return null;
+    return calcularComposicaoCliente(
+      itemSelecionado.precoBase,
+      gruposItemSelecionado,
+      selecoesComposicao,
+      mapaGlobais
+    );
+  }, [itemSelecionado, gruposItemSelecionado, selecoesComposicao, mapaGlobais]);
+
+  const handleSelecionarItemManual = (item: MenuItem) => {
+    const iniciais: SelecoesComposicao = {};
+    if (item.grupoModificadores) {
+      item.grupoModificadores.forEach((grupo) => {
+        const ativas = grupo.opcoes.filter(
+          (o) => resolverOpcaoComBiblioteca(o, mapaGlobais).ativoEfetivo
+        );
+        if (grupo.obrigatorio && grupo.maximo === 1 && ativas.length === 1) {
+          iniciais[grupo.nome] = { [ativas[0].nome]: 1 };
+        } else {
+          iniciais[grupo.nome] = {};
+        }
+      });
+    }
+    setItemSelecionado(item);
+    setSelecoesComposicao(iniciais);
+    setQuantidade(1);
+    setObsItem("");
+  };
+
+  const handleToggleOpcaoManual = (grupo: GrupoModificador, nomeOp: string, isRadio: boolean) => {
+    setSelecoesComposicao((prev) => {
+      const atualGrupo = prev[grupo.nome] || {};
+      const { maximo } = obterLimitesEfetivosGrupo(grupo, tamanhoSel);
+      let next: SelecoesComposicao;
+
+      if (isRadio) {
+        const jaMarcada = (atualGrupo[nomeOp] || 0) > 0;
+        const novoGrupo = jaMarcada && !grupo.obrigatorio ? {} : { [nomeOp]: 1 };
+        next = { ...prev, [grupo.nome]: novoGrupo };
+      } else {
+        const qtdAtual = atualGrupo[nomeOp] || 0;
+        const totalGrupo = contarTotalGrupo(atualGrupo);
+        if (qtdAtual > 0) {
+          const clone = { ...atualGrupo };
+          delete clone[nomeOp];
+          next = { ...prev, [grupo.nome]: clone };
+        } else if (totalGrupo < maximo) {
+          next = { ...prev, [grupo.nome]: { ...atualGrupo, [nomeOp]: 1 } };
+        } else {
+          return prev;
+        }
+      }
+
+      if (grupo.papel === "tamanho") {
+        const novoTam = resolverTamanhoSelecionado(gruposItemSelecionado, next);
+        for (const g of gruposItemSelecionado) {
+          if (g.papel === "tamanho") continue;
+          const lim = obterLimitesEfetivosGrupo(g, novoTam);
+          const m = { ...(next[g.nome] || {}) };
+          let tot = contarTotalGrupo(m);
+          if (tot > lim.maximo) {
+            for (const ch of Object.keys(m).reverse()) {
+              if (tot <= lim.maximo) break;
+              const rem = Math.min(m[ch] || 0, tot - lim.maximo);
+              const rest = (m[ch] || 0) - rem;
+              if (rest <= 0) delete m[ch];
+              else m[ch] = rest;
+              tot -= rem;
+            }
+            next = { ...next, [g.nome]: m };
+          }
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleStepperOpcaoManual = (
+    grupo: GrupoModificador,
+    nomeOp: string,
+    delta: number,
+    maxOpcao?: number
+  ) => {
+    setSelecoesComposicao((prev) => {
+      const atualGrupo = { ...(prev[grupo.nome] || {}) };
+      const qtdAtual = atualGrupo[nomeOp] || 0;
+      const proxima = Math.max(0, qtdAtual + delta);
+      if (maxOpcao !== undefined && proxima > maxOpcao) return prev;
+      const { maximo } = obterLimitesEfetivosGrupo(grupo, tamanhoSel);
+      const totalGrupo = contarTotalGrupo(atualGrupo);
+      if (delta > 0 && totalGrupo + delta > maximo) return prev;
+      if (proxima === 0) delete atualGrupo[nomeOp];
+      else atualGrupo[nomeOp] = proxima;
+      return { ...prev, [grupo.nome]: atualGrupo };
+    });
+  };
 
   // Escuta os pedidos/pratos reais da mesa no Firestore quando o modal está aberto
   const [pedidosMesa, setPedidosMesa] = useState<PedidoComRef[]>([]);
@@ -257,6 +431,13 @@ export function MesaDetalheModal({
             quantidade: it.quantidade || 1,
             precoFinal: it.precoFinal || 0,
             modificadores: it.modificadores || [],
+            perfilOperacional: it.perfilOperacional,
+            composicaoSnapshot: it.composicaoSnapshot,
+            requerProducao: p.requerProducao,
+            pedidoId: p.id,
+            origem: p.origem,
+            selfServiceSnapshot: p.selfServiceSnapshot,
+            lancadoPorNome: p.lancadoPorNome,
             refPath: p.refPath,
             statusPedido: p.status,
           });
@@ -270,6 +451,43 @@ export function MesaDetalheModal({
       itens: todosItens,
     };
   });
+
+  const canceladosPorComanda = new Map<string, PedidoComRef[]>();
+  pedidosMesa.forEach((p) => {
+    if (p.status === "cancelado" || p.status === "estornado") {
+      const arr = canceladosPorComanda.get(p.clienteId) || [];
+      arr.push(p);
+      canceladosPorComanda.set(p.clienteId, arr);
+    }
+  });
+
+  const handleConfirmarCancelamentoSelfService = async () => {
+    if (!cancelamentoAlvo || !mesa) return;
+    const idRest = restauranteId || slug;
+    if (!idRest) return;
+    const motivo = motivoCancelamentoInput.trim();
+    if (motivo.length < 3) {
+      notificarToast("Informe o motivo do cancelamento (mínimo 3 caracteres).", "aviso");
+      return;
+    }
+    setCancelandoPedido(true);
+    try {
+      await cancelarPedidoFirestore(
+        idRest,
+        mesa.numero,
+        cancelamentoAlvo.clienteId,
+        cancelamentoAlvo.pedidoId,
+        motivo
+      );
+      notificarToast("Lançamento cancelado e registrado na auditoria.", "sucesso");
+      setCancelamentoAlvo(null);
+      setMotivoCancelamentoInput("");
+    } catch (err) {
+      notificarToast(traduzirErroUsuario(err, "Não foi possível cancelar o lançamento."), "erro");
+    } finally {
+      setCancelandoPedido(false);
+    }
+  };
 
   // 1. Lê o percentual configurado (se não fornecido, assume 10% por padrão)
   const percentualGorjeta = typeof taxaServicoPercentual === "number" ? taxaServicoPercentual : 10;
@@ -354,9 +572,28 @@ export function MesaDetalheModal({
 
   const handleConfirmarLancamento = () => {
     if (!itemSelecionado) return;
+    if (gruposItemSelecionado.length > 0 && calculoComposicao && !calculoComposicao.valido) {
+      notificarToast("Complete os itens obrigatórios antes de lançar na mesa.", "aviso");
+      return;
+    }
     const nomeFinal = clienteDestino.trim() || "Mesa (Geral)";
-    onLancarItem(mesa.numero, nomeFinal, itemSelecionado, quantidade, obsItem.trim());
+    const composicaoPayload =
+      gruposItemSelecionado.length > 0 && calculoComposicao
+        ? {
+            modificadores: calculoComposicao.modificadores,
+            precoUnitarioFinal: calculoComposicao.valorUnitarioFinal,
+          }
+        : undefined;
+    onLancarItem(
+      mesa.numero,
+      nomeFinal,
+      itemSelecionado,
+      quantidade,
+      obsItem.trim(),
+      composicaoPayload
+    );
     setItemSelecionado(null);
+    setSelecoesComposicao({});
     setQuantidade(1);
     setObsItem("");
     setAbaInterna("comandas");
@@ -692,12 +929,45 @@ export function MesaDetalheModal({
                           {comanda.itens.map((it, idx) => (
                             <div key={idx} className="flex justify-between items-start gap-2">
                               <div className="min-w-0">
-                                <span className="font-semibold text-foreground">
-                                  {it.quantidade}x {it.nome}
-                                </span>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-semibold text-foreground">
+                                    {it.quantidade}x {it.nome}
+                                  </span>
+                                  {it.origem === "self_service" ? (
+                                    <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-purple-50 text-[#54236F] border border-purple-200">
+                                      Self-Service
+                                    </span>
+                                  ) : (
+                                    (it.perfilOperacional === "pronto_entrega" ||
+                                      it.perfilOperacional === "complementar_direto") && (
+                                      <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-50 text-sky-900 border border-sky-200">
+                                        Entrega direta
+                                      </span>
+                                    )
+                                  )}
+                                </div>
+                                {it.origem === "self_service" && it.selfServiceSnapshot && (
+                                  <div className="text-[11px] text-purple-900 font-medium tabular-nums">
+                                    {it.selfServiceSnapshot.modalidade === "peso" &&
+                                      it.selfServiceSnapshot.pesoLiquidoG !== undefined && (
+                                        <span>
+                                          Líquido {it.selfServiceSnapshot.pesoLiquidoG}g
+                                          {it.selfServiceSnapshot.taraG
+                                            ? ` (Bruto ${it.selfServiceSnapshot.pesoBrutoG}g − Tara ${it.selfServiceSnapshot.taraG}g)`
+                                            : ""}
+                                          {" • "}
+                                        </span>
+                                      )}
+                                    Conferido por {it.selfServiceSnapshot.conferidoPorNome || it.lancadoPorNome || "Atendente"}
+                                  </div>
+                                )}
                                 {it.modificadores && it.modificadores.length > 0 && (
                                   <div className="text-xs text-[#1456a0] font-medium">
-                                    {it.modificadores.map((m) => `${m.grupo}: ${m.opcao}`).join(", ")}
+                                    {it.modificadores
+                                      .map((m) =>
+                                        `${m.grupo}: ${m.quantidade && m.quantidade > 1 ? `${m.quantidade}x ` : ""}${m.opcao}`
+                                      )
+                                      .join(", ")}
                                   </div>
                                 )}
                               </div>
@@ -709,8 +979,58 @@ export function MesaDetalheModal({
                                   })}
                                 </span>
 
+                                {it.origem === "self_service" && it.pedidoId && !modoSomenteLeitura && !jaPago && (
+                                  <div className="flex items-center gap-1">
+                                    {configSelfService?.ativo && onAbrirConferenciaSelfService && it.selfServiceSnapshot && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          onClose();
+                                          onAbrirConferenciaSelfService({
+                                            destino: {
+                                              mesa: mesa.numero,
+                                              clienteId: comanda.id,
+                                              nomeCliente: comanda.nomeCliente,
+                                              comandaStatus: comanda.status,
+                                            },
+                                            correcao: {
+                                              pedidoId: it.pedidoId!,
+                                              modalidade: it.selfServiceSnapshot!.modalidade,
+                                              pesoBrutoG: it.selfServiceSnapshot!.pesoBrutoG,
+                                              taraG: it.selfServiceSnapshot!.taraG,
+                                              quantidade: it.selfServiceSnapshot!.quantidade,
+                                              observacao: it.selfServiceSnapshot!.observacao,
+                                            },
+                                          });
+                                        }}
+                                        title="Corrigir lançamento self-service com auditoria"
+                                        className="h-8 px-2 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[#54236F] text-[11px] font-bold inline-flex items-center gap-1"
+                                      >
+                                        <Pencil className="w-3 h-3" />
+                                        <span>Corrigir</span>
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setCancelamentoAlvo({
+                                          clienteId: comanda.id,
+                                          pedidoId: it.pedidoId!,
+                                          nomeItem: it.nome,
+                                        });
+                                        setMotivoCancelamentoInput("");
+                                      }}
+                                      title="Cancelar lançamento com motivo"
+                                      className="h-8 px-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold inline-flex items-center gap-1"
+                                    >
+                                      <Ban className="w-3 h-3" />
+                                      <span>Cancelar</span>
+                                    </button>
+                                  </div>
+                                )}
+
                                 {/* BOTÃO DE MARCAR COMO SERVIDO / ENTREGUE OU BADGE OFFLINE */}
-                                {(
+                                {it.origem !== "self_service" && (
                                   !it.refPath ? (
                                     <Badge
                                       variant="outline"
@@ -738,10 +1058,20 @@ export function MesaDetalheModal({
                                         "Entregue"
                                       )}
                                     </Button>
+                                  ) : it.statusPedido === "em_preparo" ? (
+                                    <span
+                                      className={cn(
+                                        "text-xs font-bold flex items-center gap-1",
+                                        ehAcaiteria ? "text-[#54236F]" : "text-[#1456a0]"
+                                      )}
+                                    >
+                                      <Clock className="w-3.5 h-3.5" />
+                                      {ehAcaiteria ? "Em montagem" : "Em preparo"}
+                                    </span>
                                   ) : (
                                     <span className="text-xs text-amber-800 font-bold flex items-center gap-1">
                                       <Clock className="w-3.5 h-3.5" />
-                                      Na cozinha
+                                      {ehAcaiteria ? "Na fila de montagem" : "Na cozinha"}
                                     </span>
                                   )
                                 )}
@@ -774,8 +1104,94 @@ export function MesaDetalheModal({
                           </div>
                         )}
 
+                        {/* Cancelamento Inline Auditado de Self-Service */}
+                        {cancelamentoAlvo && cancelamentoAlvo.clienteId === comanda.id && (
+                          <div className="mb-3 p-3 rounded-xl bg-red-50 border border-red-200 space-y-2 text-xs">
+                            <span className="font-bold text-red-900 block">
+                              Cancelar "{cancelamentoAlvo.nomeItem}" — Informe o motivo (obrigatório):
+                            </span>
+                            <Input
+                              value={motivoCancelamentoInput}
+                              onChange={(e) => setMotivoCancelamentoInput(e.target.value)}
+                              placeholder="Ex.: Erro de pesagem / solicitação do cliente"
+                              className="h-9 bg-white text-xs rounded-lg"
+                            />
+                            <div className="flex gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setCancelamentoAlvo(null)}
+                                className="h-8 text-xs rounded-lg"
+                              >
+                                Voltar
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={cancelandoPedido || motivoCancelamentoInput.trim().length < 3}
+                                onClick={() => void handleConfirmarCancelamentoSelfService()}
+                                className="h-8 text-xs bg-red-700 hover:bg-red-800 text-white font-bold rounded-lg"
+                              >
+                                {cancelandoPedido ? "Cancelando..." : "Confirmar Cancelamento"}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Histórico de Ajustes / Cancelamentos (Auditoria Visível) */}
+                        {(() => {
+                          const cancelados = canceladosPorComanda.get(comanda.id) || [];
+                          if (cancelados.length === 0) return null;
+                          return (
+                            <div className="mb-3 p-2.5 rounded-xl bg-muted/40 border border-border text-[11px] space-y-1">
+                              <span className="font-bold uppercase tracking-wider text-muted-foreground block">
+                                Histórico de ajustes / cancelamentos ({cancelados.length})
+                              </span>
+                              {cancelados.map((cp) => (
+                                <div key={cp.id} className="flex justify-between gap-2 text-muted-foreground">
+                                  <span className="line-through truncate">
+                                    {cp.itens.map((x) => `${x.quantidade}x ${x.nome}`).join(", ")}
+                                    {cp.motivoCancelamento ? ` — Motivo: ${cp.motivoCancelamento}` : ""}
+                                  </span>
+                                  <span className="line-through shrink-0 tabular-nums">
+                                    {cp.subtotal.toLocaleString("pt-BR", {
+                                      style: "currency",
+                                      currency: "BRL",
+                                    })}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
+
                         {/* Ações da Comanda: Impressão Térmica e Cobrança Individual */}
                         <div className="flex flex-wrap items-center gap-2 mt-2">
+                          {configSelfService?.ativo &&
+                            !modoSomenteLeitura &&
+                            !jaPago &&
+                            onAbrirConferenciaSelfService && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => {
+                                  onClose();
+                                  onAbrirConferenciaSelfService({
+                                    destino: {
+                                      mesa: mesa.numero,
+                                      clienteId: comanda.id,
+                                      nomeCliente: comanda.nomeCliente,
+                                      comandaStatus: comanda.status,
+                                    },
+                                  });
+                                }}
+                                className="min-h-11 px-3 bg-[#54236F] hover:bg-[#431b59] text-white font-bold text-xs rounded-xl flex items-center gap-1.5"
+                              >
+                                <Scale className="w-3.5 h-3.5" />
+                                <span>Pesar / Self-Service</span>
+                              </Button>
+                            )}
                           <BotaoImprimirCaixa
                             comanda={comanda}
                             mesaNumero={mesa.numero}
@@ -1090,7 +1506,7 @@ export function MesaDetalheModal({
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setItemSelecionado(item)}
+                      onClick={() => handleSelecionarItemManual(item)}
                       className={`p-3 rounded-xl border text-left flex justify-between items-center transition-all ${itemSelecionado?.id === item.id
                           ? "bg-primary/10 border-primary text-foreground shadow-xs"
                           : "bg-card border-border text-muted-foreground hover:border-primary/40 hover:bg-muted/40"
@@ -1139,6 +1555,178 @@ export function MesaDetalheModal({
                     </div>
                   </div>
 
+                  {gruposItemSelecionado.length > 0 && (
+                    <div className="space-y-3 pt-1 border-t border-border">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                          Personalização / Montagem
+                        </span>
+                        {calculoComposicao && !calculoComposicao.valido && (
+                          <span className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-full">
+                            Complete os obrigatórios
+                          </span>
+                        )}
+                      </div>
+
+                      {gruposItemSelecionado.map((grupo) => {
+                        const { minimo, maximo, inclusosGratis } = obterLimitesEfetivosGrupo(
+                          grupo,
+                          tamanhoSel
+                        );
+                        const selGrupo = selecoesComposicao[grupo.nome] || {};
+                        const totalSelGrupo = contarTotalGrupo(selGrupo);
+                        const isRadio = maximo === 1;
+                        const permiteRepeticao = Boolean(grupo.permiteRepeticao && maximo > 1);
+
+                        return (
+                          <div
+                            key={grupo.id || grupo.nome}
+                            className="p-3 rounded-xl bg-background border border-border space-y-2"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-foreground">
+                                {grupo.nome}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                {inclusosGratis > 0 ? (
+                                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
+                                    {Math.min(totalSelGrupo, inclusosGratis)}/{inclusosGratis} inclusos
+                                    {grupo.precoExcedente
+                                      ? ` • +${grupo.precoExcedente.toLocaleString("pt-BR", {
+                                          style: "currency",
+                                          currency: "BRL",
+                                        })}/extra`
+                                      : ""}
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
+                                    {totalSelGrupo}/{maximo}
+                                  </span>
+                                )}
+                                <span
+                                  className={cn(
+                                    "text-[10px] font-bold uppercase px-2 py-0.5 rounded-full",
+                                    minimo > 0
+                                      ? "bg-amber-50 text-amber-900 border border-amber-300"
+                                      : "bg-muted text-muted-foreground"
+                                  )}
+                                >
+                                  {minimo > 0 ? "Obrigatório" : "Opcional"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              {grupo.opcoes.map((optBruta) => {
+                                const opt = resolverOpcaoComBiblioteca(optBruta, mapaGlobais);
+                                const qtdOp = selGrupo[opt.nome] || 0;
+                                const selecionada = qtdOp > 0;
+                                const bloqueio = verificarBloqueioOpcao(
+                                  opt,
+                                  selecionada,
+                                  chavesSelecionadas
+                                );
+                                const atingiuTeto = !selecionada && totalSelGrupo >= maximo;
+
+                                if (permiteRepeticao) {
+                                  const podeSomar =
+                                    !bloqueio &&
+                                    totalSelGrupo < maximo &&
+                                    (opt.maxQuantidade === undefined || qtdOp < opt.maxQuantidade);
+                                  return (
+                                    <div
+                                      key={opt.id || opt.nome}
+                                      className={cn(
+                                        "flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-xs",
+                                        selecionada
+                                          ? "border-primary bg-primary/5"
+                                          : "border-border bg-card",
+                                        bloqueio && "opacity-55"
+                                      )}
+                                    >
+                                      <div className="min-w-0">
+                                        <span className="font-semibold text-foreground block truncate">
+                                          {opt.nome}
+                                        </span>
+                                        {bloqueio ? (
+                                          <span className="text-[11px] text-destructive font-semibold">
+                                            {bloqueio}
+                                          </span>
+                                        ) : opt.precoAdicional > 0 ? (
+                                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                                            +
+                                            {opt.precoAdicional.toLocaleString("pt-BR", {
+                                              style: "currency",
+                                              currency: "BRL",
+                                            })}
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <button
+                                          type="button"
+                                          disabled={qtdOp <= 0}
+                                          onClick={() => handleStepperOpcaoManual(grupo, opt.nome, -1, opt.maxQuantidade)}
+                                          aria-label={`Remover ${opt.nome}`}
+                                          className="size-8 rounded-lg border border-border bg-background hover:bg-muted disabled:opacity-40 flex items-center justify-center"
+                                        >
+                                          <Minus className="w-3.5 h-3.5" />
+                                        </button>
+                                        <span className="w-6 text-center font-bold tabular-nums">
+                                          {qtdOp}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          disabled={!podeSomar}
+                                          onClick={() => handleStepperOpcaoManual(grupo, opt.nome, 1, opt.maxQuantidade)}
+                                          aria-label={`Adicionar ${opt.nome}`}
+                                          className="size-8 rounded-lg border border-border bg-background hover:bg-muted disabled:opacity-40 flex items-center justify-center"
+                                        >
+                                          <Plus className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                }
+
+                                return (
+                                  <button
+                                    key={opt.id || opt.nome}
+                                    type="button"
+                                    disabled={Boolean(bloqueio) || atingiuTeto}
+                                    onClick={() => handleToggleOpcaoManual(grupo, opt.nome, isRadio)}
+                                    className={cn(
+                                      "w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border text-left text-xs transition-all disabled:opacity-50",
+                                      selecionada
+                                        ? "border-primary bg-primary/10 text-foreground font-bold"
+                                        : "border-border bg-card hover:bg-muted/40 text-foreground"
+                                    )}
+                                  >
+                                    <span className="truncate">{opt.nome}</span>
+                                    <span className="shrink-0 tabular-nums text-[11px]">
+                                      {bloqueio ? (
+                                        <span className="text-destructive font-semibold">{bloqueio}</span>
+                                      ) : opt.precoAdicional > 0 ? (
+                                        `+${opt.precoAdicional.toLocaleString("pt-BR", {
+                                          style: "currency",
+                                          currency: "BRL",
+                                        })}`
+                                      ) : selecionada ? (
+                                        "Selecionado"
+                                      ) : (
+                                        "Incluso"
+                                      )}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   <Input
                     aria-label="Observação do item"
                     placeholder="Observação (ex: Sem cebola, gelo à parte)"
@@ -1149,13 +1737,20 @@ export function MesaDetalheModal({
 
                   <Button
                     type="button"
+                    disabled={
+                      gruposItemSelecionado.length > 0 &&
+                      Boolean(calculoComposicao && !calculoComposicao.valido)
+                    }
                     onClick={handleConfirmarLancamento}
-                    className="w-full h-11 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs tabular-nums"
+                    className="w-full h-11 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground font-bold rounded-xl text-xs flex items-center justify-center gap-2 shadow-xs tabular-nums"
                   >
                     <Plus className="w-4 h-4" />
                     <span>
                       Adicionar na Mesa (
-                      {(itemSelecionado.precoBase * quantidade).toLocaleString("pt-BR", {
+                      {(
+                        (calculoComposicao?.valorUnitarioFinal ?? itemSelecionado.precoBase) *
+                        quantidade
+                      ).toLocaleString("pt-BR", {
                         style: "currency",
                         currency: "BRL",
                       })}

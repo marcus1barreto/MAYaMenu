@@ -15,6 +15,18 @@ const {
   verificarBloqueioAtivo,
   calcularPayloadsFalha,
 } = require('./rateLimiter');
+const {
+  normalizarEspecializacao,
+  validarPerfilOperacionalParaEspecializacao,
+  resolverPerfilOperacionalItem,
+} = require('./especializacoes');
+const {
+  validarECalcularComposicaoServidor,
+} = require('./composicaoEngine');
+const {
+  normalizarConfigSelfService,
+  calcularLancamentoSelfService,
+} = require('./selfServiceEngine');
 
 admin.initializeApp();
 
@@ -989,6 +1001,88 @@ function verificarMesaToken(mesaToken, restauranteId, mesaStr, authUid, qrVersao
   }
 }
 
+function assinarCodigoComandaSelfService(restauranteId, mesaStr, clienteId, expMillis) {
+  const payload = `cmd_ss_v1:${restauranteId}:${mesaStr}:${clienteId}:${expMillis}`;
+  const sig = crypto
+    .createHmac('sha256', getMesaTokenSecret())
+    .update(payload)
+    .digest('hex');
+  return `MAYACMD1.${restauranteId}.${mesaStr}.${clienteId}.${expMillis}.${sig}`;
+}
+
+function decodificarEVerificarCodigoComandaQr(rawCodigo, restauranteIdEsperado) {
+  if (typeof rawCodigo !== 'string') {
+    throw new functions.https.HttpsError('permission-denied', 'QR da comanda inválido.');
+  }
+  const partes = rawCodigo.trim().split('.');
+  if (partes.length !== 6 || partes[0] !== 'MAYACMD1') {
+    throw new functions.https.HttpsError('permission-denied', 'Formato do QR da comanda inválido.');
+  }
+  const [, restId, mesaRaw, clienteIdRaw, expRaw, sigRaw] = partes;
+  if (!restId || restId !== String(restauranteIdEsperado)) {
+    throw new functions.https.HttpsError(
+      'permission-denied',
+      'Este QR pertence a outro estabelecimento.'
+    );
+  }
+  const { mesaId: mesaStr, numero: mesaNumero } = normalizarMesaIdentificador(mesaRaw);
+  const clienteId = normalizarIdDocumentoOperacional(clienteIdRaw, 'Identificador da comanda');
+  const expMillis = Number(expRaw);
+  if (!Number.isInteger(expMillis) || expMillis < Date.now()) {
+    throw new functions.https.HttpsError(
+      'permission-denied',
+      'QR da comanda expirado. Peça ao cliente para atualizar na tela.'
+    );
+  }
+  if (!/^[a-f0-9]{64}$/i.test(sigRaw)) {
+    throw new functions.https.HttpsError('permission-denied', 'Assinatura do QR da comanda inválida.');
+  }
+  const esperadoSig = assinarCodigoComandaSelfService(
+    restId,
+    mesaStr,
+    clienteId,
+    expMillis
+  ).split('.')[5];
+  let valido = false;
+  try {
+    valido = crypto.timingSafeEqual(Buffer.from(sigRaw, 'hex'), Buffer.from(esperadoSig, 'hex'));
+  } catch {
+    valido = false;
+  }
+  if (!valido) {
+    throw new functions.https.HttpsError('permission-denied', 'Assinatura do QR da comanda inválida.');
+  }
+  return { valido: true, restauranteId: restId, mesaStr, mesaNumero, clienteId, expMillis };
+}
+
+async function resolverNomeOperadorAuditoria(restDoc, authUid, authToken, nomeFallback) {
+  const restData = restDoc.data() || {};
+  if (authToken?.superadmin === true) {
+    return {
+      role: 'superadmin',
+      nome: String(nomeFallback || authToken?.name || 'SuperAdmin').trim().slice(0, 80) || 'SuperAdmin',
+    };
+  }
+  if (restData.ownerId === authUid) {
+    return {
+      role: 'owner',
+      nome: String(nomeFallback || authToken?.name || 'Proprietário').trim().slice(0, 80) || 'Proprietário',
+    };
+  }
+  const membroSnap = await restDoc.ref.collection('equipe').doc(authUid).get();
+  if (membroSnap.exists) {
+    const mData = membroSnap.data() || {};
+    return {
+      role: String(mData.role || ''),
+      nome: String(mData.nome || nomeFallback || 'Atendente').trim().slice(0, 80) || 'Atendente',
+    };
+  }
+  return {
+    role: '',
+    nome: String(nomeFallback || 'Atendente').trim().slice(0, 80) || 'Atendente',
+  };
+}
+
 function toCentavosSeguro(valor, campo) {
   if (typeof valor !== 'number' || !Number.isFinite(valor) || valor < 0) {
     throw new functions.https.HttpsError('failed-precondition', `${campo} inválido no cardápio do servidor.`);
@@ -1006,191 +1100,265 @@ function gerarHashPayloadPedido(dados) {
 
 /**
  * Valida modificadores enviados contra a definição oficial de grupoModificadores no servidor.
- * Também valida a consistência da configuração do catálogo (unicidade, mínimo/máximo válidos).
- * Retorna os modificadores normalizados com soma em centavos inteiros.
+ * Delega ao motor compartilhável de composição (`./composicaoEngine`).
  */
-function validarModificadoresServidor(modificadoresCliente, grupoModificadoresServidor) {
-  const grupos = Array.isArray(grupoModificadoresServidor) ? grupoModificadoresServidor : [];
-  const listaCliente = Array.isArray(modificadoresCliente) ? modificadoresCliente : [];
+function validarModificadoresServidor(
+  modificadoresCliente,
+  grupoModificadoresServidor,
+  opcoesGlobaisMap = null
+) {
+  return validarECalcularComposicaoServidor(
+    modificadoresCliente,
+    grupoModificadoresServidor,
+    opcoesGlobaisMap,
+    {
+      createError: (code, msg) => new functions.https.HttpsError(code, msg),
+      toCentavosSeguro,
+    }
+  );
+}
 
-  // 1. Valida consistência do catálogo de grupos e opções no servidor
-  const nomesGruposVistos = new Set();
-  const idsGruposVistos = new Set();
-  const regrasPorGrupo = new Map();
+async function carregarOpcoesGlobaisComposicaoTx(t, restRef, menuSnaps) {
+  const idsGlobais = new Set();
+  menuSnaps.forEach((snap) => {
+    if (!snap.exists) return;
+    const data = snap.data() || {};
+    const grupos = Array.isArray(data.grupoModificadores) ? data.grupoModificadores : [];
+    for (const g of grupos) {
+      const opcoes = Array.isArray(g?.opcoes) ? g.opcoes : [];
+      for (const op of opcoes) {
+        if (op?.opcaoGlobalId && String(op.opcaoGlobalId).trim()) {
+          idsGlobais.add(String(op.opcaoGlobalId).trim());
+        }
+      }
+    }
+  });
+  if (idsGlobais.size === 0) return null;
 
-  for (const g of grupos) {
-    const nomeGrupo = String(g?.nome || '').trim();
-    const idGrupo = g?.id ? String(g.id).trim() : '';
-    const chaveGrupo = nomeGrupo || idGrupo;
+  const globaisRefs = Array.from(idsGlobais).map((id) =>
+    restRef.collection('opcoes_composicao').doc(id)
+  );
+  const globaisSnaps = await Promise.all(globaisRefs.map((ref) => t.get(ref)));
+  const mapa = new Map();
+  globaisSnaps.forEach((snap) => {
+    if (snap.exists) mapa.set(snap.id, snap.data() || {});
+  });
+  return mapa;
+}
 
-    if (!chaveGrupo) {
+function normalizarItensRequestPedido(itens) {
+  return itens.map((it) => ({
+    menuItemId: String(it.menuItemId).trim(),
+    quantidade: it.quantidade,
+    modificadores: Array.isArray(it.modificadores)
+      ? it.modificadores.map((m) => ({
+          grupo: String(m?.grupo || '').trim(),
+          opcao: String(m?.opcao || '').trim(),
+          ...(typeof m?.quantidade === 'number' && m.quantidade > 1
+            ? { quantidade: m.quantidade }
+            : {}),
+        }))
+      : [],
+    observacoes: String(it.observacoes || '').slice(0, 250),
+  }));
+}
+
+function validarEConstruirItensPedido({
+  itensRequest,
+  rawItensPayload,
+  menuMap,
+  opcoesGlobaisMap,
+  restData,
+  subtotalEsperadoCentavos,
+  subtotalPayload,
+}) {
+  const especializacao = normalizarEspecializacao(restData?.especializacao);
+  const itensValidados = [];
+  let subtotalCentavos = 0;
+
+  for (let idx = 0; idx < itensRequest.length; idx += 1) {
+    const it = itensRequest[idx];
+    const rawItem = Array.isArray(rawItensPayload) ? (rawItensPayload[idx] || {}) : {};
+    const mId = it.menuItemId;
+    const menuData = menuMap.get(mId);
+    if (!menuData) {
       throw new functions.https.HttpsError(
-        'failed-precondition',
-        'Configuração de grupo de modificadores sem identificador no cardápio.'
+        'not-found',
+        `Produto "${mId}" não encontrado no cardápio deste restaurante.`
       );
     }
-    if (nomeGrupo && nomesGruposVistos.has(nomeGrupo)) {
+    if (menuData.ativo === false) {
       throw new functions.https.HttpsError(
         'failed-precondition',
-        `Grupo de modificadores duplicado no cardápio: "${nomeGrupo}".`
-      );
-    }
-    if (idGrupo && idsGruposVistos.has(idGrupo)) {
-      throw new functions.https.HttpsError(
-        'failed-precondition',
-        `Identificador de grupo duplicado no cardápio: "${idGrupo}".`
-      );
-    }
-    if (nomeGrupo) nomesGruposVistos.add(nomeGrupo);
-    if (idGrupo) idsGruposVistos.add(idGrupo);
-
-    let minReq = 0;
-    if (g?.minimo !== undefined && g?.minimo !== null) {
-      if (typeof g.minimo !== 'number' || !Number.isInteger(g.minimo) || g.minimo < 0) {
-        throw new functions.https.HttpsError(
-          'failed-precondition',
-          `Configuração de mínimo inválida no grupo "${chaveGrupo}".`
-        );
-      }
-      minReq = g.minimo;
-    }
-    if (g?.obrigatorio) {
-      minReq = Math.max(1, minReq);
-    }
-
-    let maxReq = null;
-    if (g?.maximo !== undefined && g?.maximo !== null) {
-      if (typeof g.maximo !== 'number' || !Number.isInteger(g.maximo) || g.maximo < 1) {
-        throw new functions.https.HttpsError(
-          'failed-precondition',
-          `Configuração de máximo inválida no grupo "${chaveGrupo}".`
-        );
-      }
-      maxReq = g.maximo;
-    }
-
-    if (maxReq !== null && minReq > maxReq) {
-      throw new functions.https.HttpsError(
-        'failed-precondition',
-        `Configuração inconsistente (mínimo maior que máximo) no grupo "${chaveGrupo}".`
+        `O produto "${menuData.nome || mId}" está indisponível no momento.`
       );
     }
 
-    const opcoes = Array.isArray(g?.opcoes) ? g.opcoes : [];
-    const nomesOpcoesVistos = new Set();
-    const idsOpcoesVistos = new Set();
-    for (const op of opcoes) {
-      const nomeOp = String(op?.nome || '').trim();
-      const idOp = op?.id ? String(op.id).trim() : '';
-      if (!nomeOp && !idOp) {
-        throw new functions.https.HttpsError(
-          'failed-precondition',
-          `Opção sem identificador no grupo "${chaveGrupo}".`
-        );
-      }
-      if (nomeOp && nomesOpcoesVistos.has(nomeOp)) {
-        throw new functions.https.HttpsError(
-          'failed-precondition',
-          `Opção duplicada "${nomeOp}" no grupo "${chaveGrupo}".`
-        );
-      }
-      if (idOp && idsOpcoesVistos.has(idOp)) {
-        throw new functions.https.HttpsError(
-          'failed-precondition',
-          `Identificador de opção duplicado "${idOp}" no grupo "${chaveGrupo}".`
-        );
-      }
-      if (nomeOp) nomesOpcoesVistos.add(nomeOp);
-      if (idOp) idsOpcoesVistos.add(idOp);
+    const perfilCheck = validarPerfilOperacionalParaEspecializacao(
+      especializacao,
+      menuData.perfilOperacional
+    );
+    if (!perfilCheck.valido) {
+      throw new functions.https.HttpsError('failed-precondition', perfilCheck.erro);
     }
 
-    regrasPorGrupo.set(chaveGrupo, {
-      grupo: g,
-      minReq,
-      maxReq,
-      permiteRepeticao: Boolean(g?.permiteRepeticao || g?.permitirDuplicadas),
+    const precoBaseCentavos = toCentavosSeguro(menuData.precoBase, 'Preço base');
+    const {
+      modificadoresValidados,
+      somaAdicionaisCentavos,
+      composicaoSnapshot,
+    } = validarModificadoresServidor(
+      it.modificadores,
+      menuData.grupoModificadores,
+      opcoesGlobaisMap
+    );
+
+    const quantidade = it.quantidade;
+    const unitarioCentavos = precoBaseCentavos + somaAdicionaisCentavos;
+
+    if (
+      rawItem.precoUnitarioEsperadoCentavos !== undefined &&
+      rawItem.precoUnitarioEsperadoCentavos !== null
+    ) {
+      if (
+        !Number.isInteger(rawItem.precoUnitarioEsperadoCentavos) ||
+        rawItem.precoUnitarioEsperadoCentavos !== unitarioCentavos
+      ) {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'O preço unitário divergiu do cardápio oficial. Atualize os itens e tente novamente.'
+        );
+      }
+    } else if (
+      especializacao === 'acaiteria' &&
+      rawItem.precoFinal !== undefined &&
+      rawItem.precoFinal !== null
+    ) {
+      const pfNum = Number(rawItem.precoFinal);
+      if (!Number.isFinite(pfNum) || Math.round(pfNum * 100) !== unitarioCentavos) {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'O preço unitário divergiu do cardápio oficial. Atualize os itens e tente novamente.'
+        );
+      }
+    }
+
+    const itemTotalCentavos = unitarioCentavos * quantidade;
+    if (!Number.isSafeInteger(itemTotalCentavos) || itemTotalCentavos > MAX_SUBTOTAL_CENTAVOS) {
+      throw new functions.https.HttpsError('failed-precondition', 'Valor do item excede o limite operacional.');
+    }
+
+    subtotalCentavos += itemTotalCentavos;
+    if (!Number.isSafeInteger(subtotalCentavos) || subtotalCentavos > MAX_SUBTOTAL_CENTAVOS) {
+      throw new functions.https.HttpsError('failed-precondition', 'Subtotal do pedido excede o limite operacional.');
+    }
+
+    const temComposicaoEstruturada = Boolean(
+      composicaoSnapshot &&
+        (composicaoSnapshot.tamanho ||
+          composicaoSnapshot.base ||
+          (composicaoSnapshot.incluidos && composicaoSnapshot.incluidos.length > 0) ||
+          (composicaoSnapshot.adicionaisPagos && composicaoSnapshot.adicionaisPagos.length > 0) ||
+          (composicaoSnapshot.outros && composicaoSnapshot.outros.length > 0))
+    );
+
+    itensValidados.push({
+      menuItemId: mId,
+      nome: String(menuData.nome || 'Item'),
+      quantidade,
+      precoBaseSnapshot: precoBaseCentavos / 100,
+      precoFinal: unitarioCentavos / 100,
+      perfilOperacional: perfilCheck.perfilEfetivo,
+      origemPatrocinadorId: typeof menuData.origemPatrocinadorId === 'string' ? menuData.origemPatrocinadorId : null,
+      tempoPreparoEstimado: menuData.tempoPreparoEstimado ?? null,
+      modificadores: modificadoresValidados,
+      ...(temComposicaoEstruturada ? { composicaoSnapshot } : {}),
+      observacoes: it.observacoes,
     });
   }
 
-  // 2. Valida modificadores selecionados pelo cliente
-  const contagemPorGrupo = new Map();
-  const opcoesSelecionadasPorGrupo = new Map();
-  const modificadoresValidados = [];
-  let somaAdicionaisCentavos = 0;
-
-  for (const mod of listaCliente) {
-    const grupoNome = String(mod?.grupo || '').trim();
-    const opcaoNome = String(mod?.opcao || '').trim();
-    if (!grupoNome || !opcaoNome) {
-      throw new functions.https.HttpsError('invalid-argument', 'Modificador inválido no pedido.');
+  if (subtotalEsperadoCentavos !== undefined && subtotalEsperadoCentavos !== null) {
+    if (!Number.isInteger(subtotalEsperadoCentavos) || subtotalEsperadoCentavos < 0) {
+      throw new functions.https.HttpsError('invalid-argument', 'Subtotal esperado inválido.');
     }
-
-    const grupoServer = grupos.find(
-      (g) => String(g?.nome || '').trim() === grupoNome || (g?.id && String(g.id).trim() === grupoNome)
-    );
-    if (!grupoServer) {
+    if (subtotalEsperadoCentavos !== subtotalCentavos) {
       throw new functions.https.HttpsError(
-        'invalid-argument',
-        `Grupo de modificadores inválido: ${grupoNome}.`
+        'failed-precondition',
+        'O preço calculado divergiu do cardápio oficial. Atualize os itens e tente novamente.'
       );
     }
-
-    const opcoes = Array.isArray(grupoServer.opcoes) ? grupoServer.opcoes : [];
-    const opcaoServer = opcoes.find(
-      (o) => String(o?.nome || '').trim() === opcaoNome || (o?.id && String(o.id).trim() === opcaoNome)
-    );
-    if (!opcaoServer) {
+  } else if (
+    especializacao === 'acaiteria' &&
+    subtotalPayload !== undefined &&
+    subtotalPayload !== null
+  ) {
+    const subNum = Number(subtotalPayload);
+    if (!Number.isFinite(subNum) || Math.round(subNum * 100) !== subtotalCentavos) {
       throw new functions.https.HttpsError(
-        'invalid-argument',
-        `Opção de modificador inválida (${opcaoNome}) no grupo ${grupoNome}.`
-      );
-    }
-
-    const chaveGrupo = String(grupoServer.nome || grupoServer.id).trim();
-    const chaveOpcao = String(opcaoServer.nome || opcaoServer.id).trim();
-    const regraGrupo = regrasPorGrupo.get(chaveGrupo);
-
-    if (!opcoesSelecionadasPorGrupo.has(chaveGrupo)) {
-      opcoesSelecionadasPorGrupo.set(chaveGrupo, new Set());
-    }
-    const jaSelecionadas = opcoesSelecionadasPorGrupo.get(chaveGrupo);
-    if (jaSelecionadas.has(chaveOpcao) && !regraGrupo?.permiteRepeticao) {
-      throw new functions.https.HttpsError(
-        'invalid-argument',
-        `Opção "${chaveOpcao}" não pode ser selecionada mais de uma vez no grupo "${chaveGrupo}".`
-      );
-    }
-    jaSelecionadas.add(chaveOpcao);
-
-    const precoAdicionalRaw = opcaoServer.precoAdicional === undefined ? 0 : opcaoServer.precoAdicional;
-    const precoAdicionalCentavos = toCentavosSeguro(precoAdicionalRaw, 'Preço de adicional');
-
-    contagemPorGrupo.set(chaveGrupo, (contagemPorGrupo.get(chaveGrupo) || 0) + 1);
-    somaAdicionaisCentavos += precoAdicionalCentavos;
-    modificadoresValidados.push({
-      grupo: String(grupoServer.nome || grupoNome),
-      opcao: String(opcaoServer.nome || opcaoNome),
-      precoAdicional: precoAdicionalCentavos / 100,
-    });
-  }
-
-  for (const [chaveGrupo, regra] of regrasPorGrupo.entries()) {
-    const qtd = contagemPorGrupo.get(chaveGrupo) || 0;
-    if (qtd < regra.minReq) {
-      throw new functions.https.HttpsError(
-        'invalid-argument',
-        `Seleção obrigatória incompleta no grupo "${chaveGrupo}".`
-      );
-    }
-    if (regra.maxReq !== null && qtd > regra.maxReq) {
-      throw new functions.https.HttpsError(
-        'invalid-argument',
-        `Quantidade máxima excedida no grupo "${chaveGrupo}".`
+        'failed-precondition',
+        'O preço calculado divergiu do cardápio oficial. Atualize os itens e tente novamente.'
       );
     }
   }
 
-  return { modificadoresValidados, somaAdicionaisCentavos };
+  return {
+    itensValidados,
+    subtotalCentavos,
+    subtotalServidor: subtotalCentavos / 100,
+  };
+}
+
+function classificarRoteamentoItensPedido(itensValidados, especializacao) {
+  const esp = normalizarEspecializacao(especializacao);
+  const itensProducao = [];
+  const itensEntregaDireta = [];
+
+  for (const item of Array.isArray(itensValidados) ? itensValidados : []) {
+    const ehProducao =
+      item?.perfilOperacional === 'montado_especializacao' ||
+      item?.perfilOperacional === 'preparo_cozinha';
+    if (ehProducao) {
+      itensProducao.push(item);
+    } else {
+      itensEntregaDireta.push(item);
+    }
+  }
+
+  const requerProducao = itensProducao.length > 0;
+  const temItensEntregaDireta = itensEntregaDireta.length > 0;
+  let fluxoOperacional = 'entrega_direta';
+  if (requerProducao) {
+    if (temItensEntregaDireta) {
+      fluxoOperacional = 'misto';
+    } else if (esp === 'acaiteria') {
+      fluxoOperacional = 'montagem';
+    } else {
+      fluxoOperacional = 'cozinha';
+    }
+  }
+
+  return {
+    itensProducao,
+    itensEntregaDireta,
+    requerProducao,
+    temItensEntregaDireta,
+    fluxoOperacional,
+    tipoEstacao: requerProducao ? (esp === 'acaiteria' ? 'montagem_acai' : 'cozinha') : null,
+    statusInicialPedido: requerProducao ? 'a_fazer' : 'pronto',
+  };
+}
+
+function mapearItensParaTicketKds(itensProducao) {
+  return itensProducao.map((i) => ({
+    menuItemId: i.menuItemId,
+    nome: i.nome,
+    quantidade: i.quantidade,
+    tempoPreparoEstimado: i.tempoPreparoEstimado,
+    perfilOperacional: i.perfilOperacional,
+    modificadores: i.modificadores,
+    ...(i.composicaoSnapshot ? { composicaoSnapshot: i.composicaoSnapshot } : {}),
+    observacoes: i.observacoes,
+  }));
 }
 
 function hashQrCredencial(qrCredencial) {
@@ -1656,17 +1824,7 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
   const idempRef = restDoc.ref.collection('_pedido_idempotency').doc(pedidoIdLimpo);
 
   // Hash da intenção original do cliente (independente de alterações futuras no cardápio)
-  const itensNormalizadosRequest = itens.map((it) => ({
-    menuItemId: String(it.menuItemId).trim(),
-    quantidade: it.quantidade,
-    modificadores: Array.isArray(it.modificadores)
-      ? it.modificadores.map((m) => ({
-          grupo: String(m?.grupo || '').trim(),
-          opcao: String(m?.opcao || '').trim(),
-        }))
-      : [],
-    observacoes: String(it.observacoes || '').slice(0, 250),
-  }));
+  const itensNormalizadosRequest = normalizarItensRequestPedido(itens);
 
   const requestHash = gerarHashPayloadPedido({
     restauranteId: realRestauranteId,
@@ -1692,6 +1850,8 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
       ...menuRefs.map((ref) => t.get(ref)),
     ]);
 
+    const opcoesGlobaisMap = await carregarOpcoesGlobaisComposicaoTx(t, restDoc.ref, menuSnaps);
+
     // 1. Verifica idempotência pela intenção original ANTES de validar cardápio atual
     //    (permite retorno idempotente após timeout mesmo se preço/disponibilidade mudar depois)
     if (idempSnap.exists) {
@@ -1708,7 +1868,8 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
         );
       }
 
-      if (!pedidoSnap.exists || !kdsSnap.exists) {
+      const requerProducaoIdemp = idempData.requerProducao !== false;
+      if (!pedidoSnap.exists || (requerProducaoIdemp && !kdsSnap.exists)) {
         throw new functions.https.HttpsError(
           'failed-precondition',
           'Inconsistência detectada entre pedido e ticket KDS para este pedidoId.'
@@ -1719,9 +1880,11 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
         sucesso: true,
         idempotente: true,
         pedidoId: pedidoIdLimpo,
-        kdsTicketId: pedidoIdLimpo,
+        kdsTicketId: requerProducaoIdemp ? pedidoIdLimpo : null,
         pedidoRefPath: pedidoRef.path,
         subtotal: idempData.subtotal,
+        requerProducao: requerProducaoIdemp,
+        fluxoOperacional: idempData.fluxoOperacional || (requerProducaoIdemp ? 'cozinha' : 'entrega_direta'),
       };
       return;
     }
@@ -1761,57 +1924,16 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
       }
     });
 
-    const itensValidados = [];
-    let subtotalCentavos = 0;
-
-    for (const it of itensNormalizadosRequest) {
-      const mId = it.menuItemId;
-      const menuData = menuMap.get(mId);
-      if (!menuData) {
-        throw new functions.https.HttpsError(
-          'not-found',
-          `Produto "${mId}" não encontrado no cardápio deste restaurante.`
-        );
-      }
-      if (menuData.ativo === false) {
-        throw new functions.https.HttpsError(
-          'failed-precondition',
-          `O produto "${menuData.nome || mId}" está indisponível no momento.`
-        );
-      }
-
-      const precoBaseCentavos = toCentavosSeguro(menuData.precoBase, 'Preço base');
-
-      const { modificadoresValidados, somaAdicionaisCentavos } = validarModificadoresServidor(
-        it.modificadores,
-        menuData.grupoModificadores
-      );
-
-      const quantidade = it.quantidade;
-      const unitarioCentavos = precoBaseCentavos + somaAdicionaisCentavos;
-      const itemTotalCentavos = unitarioCentavos * quantidade;
-      if (!Number.isSafeInteger(itemTotalCentavos) || itemTotalCentavos > MAX_SUBTOTAL_CENTAVOS) {
-        throw new functions.https.HttpsError('failed-precondition', 'Valor do item excede o limite operacional.');
-      }
-
-      subtotalCentavos += itemTotalCentavos;
-      if (!Number.isSafeInteger(subtotalCentavos) || subtotalCentavos > MAX_SUBTOTAL_CENTAVOS) {
-        throw new functions.https.HttpsError('failed-precondition', 'Subtotal do pedido excede o limite operacional.');
-      }
-
-      itensValidados.push({
-        menuItemId: mId,
-        nome: String(menuData.nome || 'Item'),
-        quantidade,
-        precoFinal: unitarioCentavos / 100,
-        origemPatrocinadorId: typeof menuData.origemPatrocinadorId === 'string' ? menuData.origemPatrocinadorId : null,
-        tempoPreparoEstimado: menuData.tempoPreparoEstimado ?? null,
-        modificadores: modificadoresValidados,
-        observacoes: it.observacoes,
-      });
-    }
-
-    const subtotalServidor = subtotalCentavos / 100;
+    const { itensValidados, subtotalCentavos, subtotalServidor } = validarEConstruirItensPedido({
+      itensRequest: itensNormalizadosRequest,
+      rawItensPayload: itens,
+      menuMap,
+      opcoesGlobaisMap,
+      restData,
+      subtotalEsperadoCentavos: payload?.subtotalEsperadoCentavos,
+      subtotalPayload: payload?.subtotal,
+    });
+    const roteamento = classificarRoteamentoItensPedido(itensValidados, restData.especializacao);
 
     // 4. Calcula hash canônico dos dados validados e gravados pelo servidor
     const payloadHash = gerarHashPayloadPedido({
@@ -1930,33 +2052,44 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
       numeroMesa: mesaNumero,
       itens: itensValidados,
       subtotal: subtotalServidor,
+      origem: 'cliente_menu',
+      requerProducao: roteamento.requerProducao,
+      temItensEntregaDireta: roteamento.temItensEntregaDireta,
+      fluxoOperacional: roteamento.fluxoOperacional,
+      ...(roteamento.tipoEstacao ? { tipoEstacao: roteamento.tipoEstacao } : {}),
       requestHash,
       payloadHash,
-      status: 'a_fazer',
+      status: roteamento.statusInicialPedido,
       criadoEm: agoraServer,
     });
 
-    t.set(kdsRef, {
-      id: pedidoIdLimpo,
-      restauranteId: realRestauranteId,
-      mesa: mesaNumero,
-      numeroMesa: mesaNumero,
-      clienteId: authUid,
-      nomeCliente: nomeLimpo,
-      status: 'a_fazer',
-      pedidoRefPath: pedidoRef.path,
-      requestHash,
-      payloadHash,
-      itens: itensValidados.map((i) => ({
-        menuItemId: i.menuItemId,
-        nome: i.nome,
-        quantidade: i.quantidade,
-        tempoPreparoEstimado: i.tempoPreparoEstimado,
-        modificadores: i.modificadores,
-        observacoes: i.observacoes,
-      })),
-      criadoEm: agoraServer,
-    });
+    if (roteamento.requerProducao) {
+      t.set(kdsRef, {
+        id: pedidoIdLimpo,
+        restauranteId: realRestauranteId,
+        mesa: mesaNumero,
+        numeroMesa: mesaNumero,
+        clienteId: authUid,
+        nomeCliente: nomeLimpo,
+        status: 'a_fazer',
+        tipoEstacao: roteamento.tipoEstacao,
+        temItensEntregaDireta: roteamento.temItensEntregaDireta,
+        ...(roteamento.temItensEntregaDireta
+          ? {
+              itensEntregaDireta: roteamento.itensEntregaDireta.map((i) => ({
+                menuItemId: i.menuItemId,
+                nome: i.nome,
+                quantidade: i.quantidade,
+              })),
+            }
+          : {}),
+        pedidoRefPath: pedidoRef.path,
+        requestHash,
+        payloadHash,
+        itens: mapearItensParaTicketKds(roteamento.itensProducao),
+        criadoEm: agoraServer,
+      });
+    }
 
     t.set(idempRef, {
       pedidoId: pedidoIdLimpo,
@@ -1966,6 +2099,9 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
       requestHash,
       payloadHash,
       subtotal: subtotalServidor,
+      requerProducao: roteamento.requerProducao,
+      fluxoOperacional: roteamento.fluxoOperacional,
+      kdsTicketId: roteamento.requerProducao ? pedidoIdLimpo : null,
       pedidoRefPath: pedidoRef.path,
       criadoEm: agoraServer,
     });
@@ -1974,9 +2110,11 @@ async function executarCriacaoPedidoCliente(firestoreDb, authUid, payload) {
       sucesso: true,
       idempotente: false,
       pedidoId: pedidoIdLimpo,
-      kdsTicketId: pedidoIdLimpo,
+      kdsTicketId: roteamento.requerProducao ? pedidoIdLimpo : null,
       pedidoRefPath: pedidoRef.path,
       subtotal: subtotalServidor,
+      requerProducao: roteamento.requerProducao,
+      fluxoOperacional: roteamento.fluxoOperacional,
     };
   });
 
@@ -2071,17 +2209,7 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
   const kdsRef = restDoc.ref.collection('kds_tickets').doc(pedidoIdLimpo);
   const idempRef = restDoc.ref.collection('_pedido_idempotency').doc(pedidoIdLimpo);
 
-  const itensNormalizadosRequest = itens.map((it) => ({
-    menuItemId: String(it.menuItemId).trim(),
-    quantidade: it.quantidade,
-    modificadores: Array.isArray(it.modificadores)
-      ? it.modificadores.map((m) => ({
-          grupo: String(m?.grupo || '').trim(),
-          opcao: String(m?.opcao || '').trim(),
-        }))
-      : [],
-    observacoes: String(it.observacoes || '').slice(0, 250),
-  }));
+  const itensNormalizadosRequest = normalizarItensRequestPedido(itens);
 
   const requestHash = gerarHashPayloadPedido({
     origem: 'garcom',
@@ -2107,6 +2235,8 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
       ...menuRefs.map((ref) => t.get(ref)),
     ]);
 
+    const opcoesGlobaisMap = await carregarOpcoesGlobaisComposicaoTx(t, restDoc.ref, menuSnaps);
+
     if (idempSnap.exists) {
       const idempData = idempSnap.data() || {};
       const mesmoContexto =
@@ -2121,12 +2251,15 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
         );
       }
 
+      const requerProducaoIdemp = idempData.requerProducao !== false;
       resultadoTx = {
         sucesso: true,
         idempotente: true,
         pedidoId: pedidoIdLimpo,
-        kdsTicketId: pedidoIdLimpo,
+        kdsTicketId: requerProducaoIdemp ? pedidoIdLimpo : null,
         subtotal: idempData.subtotal,
+        requerProducao: requerProducaoIdemp,
+        fluxoOperacional: idempData.fluxoOperacional || (requerProducaoIdemp ? 'cozinha' : 'entrega_direta'),
       };
       return;
     }
@@ -2183,46 +2316,17 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
       if (snap.exists) menuMap.set(snap.id, snap.data() || {});
     });
 
-    const itensValidados = [];
-    let subtotalCentavos = 0;
+    const { itensValidados, subtotalCentavos, subtotalServidor } = validarEConstruirItensPedido({
+      itensRequest: itensNormalizadosRequest,
+      rawItensPayload: itens,
+      menuMap,
+      opcoesGlobaisMap,
+      restData,
+      subtotalEsperadoCentavos: payload?.subtotalEsperadoCentavos,
+      subtotalPayload: payload?.subtotal,
+    });
+    const roteamento = classificarRoteamentoItensPedido(itensValidados, restData.especializacao);
 
-    for (const it of itensNormalizadosRequest) {
-      const mId = it.menuItemId;
-      const menuData = menuMap.get(mId);
-      if (!menuData) {
-        throw new functions.https.HttpsError(
-          'not-found',
-          `Produto "${mId}" não encontrado no cardápio deste restaurante.`
-        );
-      }
-      if (menuData.ativo === false) {
-        throw new functions.https.HttpsError('failed-precondition', `O produto "${menuData.nome || mId}" está indisponível no momento.`);
-      }
-      const precoBaseCentavos = toCentavosSeguro(menuData.precoBase, 'Preço base');
-      const { modificadoresValidados, somaAdicionaisCentavos } = validarModificadoresServidor(
-        it.modificadores,
-        menuData.grupoModificadores
-      );
-      const unitarioCentavos = precoBaseCentavos + somaAdicionaisCentavos;
-      const itemTotalCentavos = unitarioCentavos * it.quantidade;
-      subtotalCentavos += itemTotalCentavos;
-      if (!Number.isSafeInteger(subtotalCentavos) || subtotalCentavos > MAX_SUBTOTAL_CENTAVOS) {
-        throw new functions.https.HttpsError('failed-precondition', 'Subtotal do pedido excede o limite operacional.');
-      }
-
-      itensValidados.push({
-        menuItemId: mId,
-        nome: String(menuData.nome || 'Item'),
-        quantidade: it.quantidade,
-        precoFinal: unitarioCentavos / 100,
-        origemPatrocinadorId: typeof menuData.origemPatrocinadorId === 'string' ? menuData.origemPatrocinadorId : null,
-        tempoPreparoEstimado: menuData.tempoPreparoEstimado ?? null,
-        modificadores: modificadoresValidados,
-        observacoes: it.observacoes,
-      });
-    }
-
-    const subtotalServidor = subtotalCentavos / 100;
     const payloadHash = gerarHashPayloadPedido({
       origem: 'garcom',
       restauranteId: realRestauranteId,
@@ -2278,33 +2382,43 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
       subtotal: subtotalServidor,
       origem: 'garcom',
       lancadoPorUid: authUid,
+      requerProducao: roteamento.requerProducao,
+      temItensEntregaDireta: roteamento.temItensEntregaDireta,
+      fluxoOperacional: roteamento.fluxoOperacional,
+      ...(roteamento.tipoEstacao ? { tipoEstacao: roteamento.tipoEstacao } : {}),
       requestHash,
       payloadHash,
-      status: 'a_fazer',
+      status: roteamento.statusInicialPedido,
       criadoEm: agoraServer,
     });
 
-    t.set(kdsRef, {
-      id: pedidoIdLimpo,
-      restauranteId: realRestauranteId,
-      mesa: mesaNumero,
-      numeroMesa: mesaNumero,
-      clienteId: clienteIdLimpo,
-      nomeCliente: nomeLimpo,
-      status: 'a_fazer',
-      pedidoRefPath: pedidoRef.path,
-      requestHash,
-      payloadHash,
-      itens: itensValidados.map((i) => ({
-        menuItemId: i.menuItemId,
-        nome: i.nome,
-        quantidade: i.quantidade,
-        tempoPreparoEstimado: i.tempoPreparoEstimado,
-        modificadores: i.modificadores,
-        observacoes: i.observacoes,
-      })),
-      criadoEm: agoraServer,
-    });
+    if (roteamento.requerProducao) {
+      t.set(kdsRef, {
+        id: pedidoIdLimpo,
+        restauranteId: realRestauranteId,
+        mesa: mesaNumero,
+        numeroMesa: mesaNumero,
+        clienteId: clienteIdLimpo,
+        nomeCliente: nomeLimpo,
+        status: 'a_fazer',
+        tipoEstacao: roteamento.tipoEstacao,
+        temItensEntregaDireta: roteamento.temItensEntregaDireta,
+        ...(roteamento.temItensEntregaDireta
+          ? {
+              itensEntregaDireta: roteamento.itensEntregaDireta.map((i) => ({
+                menuItemId: i.menuItemId,
+                nome: i.nome,
+                quantidade: i.quantidade,
+              })),
+            }
+          : {}),
+        pedidoRefPath: pedidoRef.path,
+        requestHash,
+        payloadHash,
+        itens: mapearItensParaTicketKds(roteamento.itensProducao),
+        criadoEm: agoraServer,
+      });
+    }
 
     t.set(idempRef, {
       pedidoId: pedidoIdLimpo,
@@ -2316,6 +2430,9 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
       requestHash,
       payloadHash,
       subtotal: subtotalServidor,
+      requerProducao: roteamento.requerProducao,
+      fluxoOperacional: roteamento.fluxoOperacional,
+      kdsTicketId: roteamento.requerProducao ? pedidoIdLimpo : null,
       pedidoRefPath: pedidoRef.path,
       criadoEm: agoraServer,
     });
@@ -2324,8 +2441,10 @@ async function executarLancamentoPedidoGarcom(firestoreDb, authUid, authToken, p
       sucesso: true,
       idempotente: false,
       pedidoId: pedidoIdLimpo,
-      kdsTicketId: pedidoIdLimpo,
+      kdsTicketId: roteamento.requerProducao ? pedidoIdLimpo : null,
       subtotal: subtotalServidor,
+      requerProducao: roteamento.requerProducao,
+      fluxoOperacional: roteamento.fluxoOperacional,
     };
   });
 
@@ -2623,8 +2742,14 @@ async function executarCancelarPedido(firestoreDb, authUid, authToken, payload) 
     authToken,
     ['owner', 'admin', 'garcom', 'cozinha']
   );
+  const operadorInfo = await resolverNomeOperadorAuditoria(
+    restDoc,
+    authUid,
+    authToken,
+    payload?.operadorNome
+  );
 
-  const { mesaId: mesaStr } = normalizarMesaIdentificador(mesa);
+  const { mesaId: mesaStr, numero: mesaNumero } = normalizarMesaIdentificador(mesa);
   const cId = normalizarIdDocumentoOperacional(clienteId, 'Identificador da comanda');
   const pId = normalizarIdDocumentoOperacional(pedidoId, 'Identificador do pedido');
   const motivoLimpo = String(motivo || '').trim().slice(0, 200) || null;
@@ -2632,6 +2757,7 @@ async function executarCancelarPedido(firestoreDb, authUid, authToken, payload) 
   const comandaRef = restDoc.ref.collection('mesas').doc(mesaStr).collection('comandas_abertas').doc(cId);
   const pedidoRef = comandaRef.collection('pedidos').doc(pId);
   const kdsRef = restDoc.ref.collection('kds_tickets').doc(pId);
+  const auditRef = restDoc.ref.collection('eventos_auditoria').doc(`ss_canc_${pId}`);
   const agoraServer = admin.firestore.FieldValue.serverTimestamp();
   let resultado = null;
 
@@ -2663,7 +2789,28 @@ async function executarCancelarPedido(firestoreDb, authUid, authToken, payload) 
       };
       return;
     }
-    if (pData.status === 'entregue' || pData.status === 'pago') {
+
+    const ehSelfService = pData.origem === 'self_service';
+    if (ehSelfService) {
+      if (operadorInfo.role === 'cozinha') {
+        throw new functions.https.HttpsError(
+          'permission-denied',
+          'A equipe de cozinha não pode cancelar lançamentos de self-service.'
+        );
+      }
+      if (!motivoLimpo || motivoLimpo.length < 3) {
+        throw new functions.https.HttpsError(
+          'invalid-argument',
+          'Informe o motivo do cancelamento do lançamento self-service (mínimo 3 caracteres).'
+        );
+      }
+      if (pData.status === 'pago') {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'Lançamentos já pagos não podem ser cancelados diretamente.'
+        );
+      }
+    } else if (pData.status === 'entregue' || pData.status === 'pago') {
       throw new functions.https.HttpsError(
         'failed-precondition',
         'Pedidos já entregues ou pagos não podem ser cancelados diretamente.'
@@ -2683,6 +2830,7 @@ async function executarCancelarPedido(firestoreDb, authUid, authToken, payload) 
     t.update(pedidoRef, {
       status: 'cancelado',
       canceladoPorUid: authUid,
+      ...(ehSelfService ? { canceladoPorNome: operadorInfo.nome } : {}),
       motivoCancelamento: motivoLimpo,
       atualizadoEm: agoraServer,
     });
@@ -2696,6 +2844,21 @@ async function executarCancelarPedido(firestoreDb, authUid, authToken, payload) 
       subtotal: novoSubtotal,
       atualizadoEm: agoraServer,
     });
+    if (ehSelfService) {
+      t.set(auditRef, {
+        id: `ss_canc_${pId}`,
+        tipo: 'self_service_cancelamento',
+        restauranteId: restDoc.id,
+        mesa: mesaNumero,
+        clienteId: cId,
+        pedidoId: pId,
+        valorCanceladoCentavos: Math.round((Number(pData.subtotal) || 0) * 100),
+        motivo: motivoLimpo,
+        operadorUid: authUid,
+        operadorNome: operadorInfo.nome,
+        criadoEm: agoraServer,
+      });
+    }
 
     resultado = {
       sucesso: true,
@@ -2705,6 +2868,572 @@ async function executarCancelarPedido(firestoreDb, authUid, authToken, payload) 
   });
 
   return resultado;
+}
+
+/**
+ * Abre (ou retoma) sessão ativa na comanda do cliente para Self-Service Assistido e emite
+ * código QR assinado por HMAC para conferência na balança/balcão.
+ */
+async function executarAbrirSessaoSelfService(firestoreDb, authUid, payload) {
+  const { restauranteId, slug, mesa, mesaToken, qrCredencial, nomeCliente } = payload || {};
+  if (!authUid) {
+    throw new functions.https.HttpsError('unauthenticated', 'Autenticação necessária.');
+  }
+  if (!restauranteId || mesa === undefined || mesa === null || String(mesa).trim() === '') {
+    throw new functions.https.HttpsError('invalid-argument', 'Campos restauranteId e mesa são obrigatórios.');
+  }
+  const nomeLimpo = String(nomeCliente || '').trim().slice(0, 80);
+  if (!nomeLimpo) {
+    throw new functions.https.HttpsError('invalid-argument', 'Informe seu nome para identificar a comanda.');
+  }
+
+  const restDoc = await resolverRestDoc(firestoreDb, restauranteId);
+  const restData = restDoc.data() || {};
+  if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
+    throw new functions.https.HttpsError('failed-precondition', 'Este estabelecimento está suspenso no momento.');
+  }
+  const configSs = normalizarConfigSelfService(restData.configuracoes?.selfService);
+  if (!configSs.ativo) {
+    throw new functions.https.HttpsError('failed-precondition', 'O módulo de Self-Service não está ativo neste estabelecimento.');
+  }
+
+  const realRestauranteId = restDoc.id;
+  const realSlug = String(restData.slug || realRestauranteId);
+  if (slug && String(slug).trim() !== realSlug && String(slug).trim() !== realRestauranteId) {
+    throw new functions.https.HttpsError('invalid-argument', 'Identificador slug incompatível com o restaurante.');
+  }
+
+  const { mesaId: mesaStr, numero: mesaNumero } = normalizarMesaIdentificador(mesa);
+  validarLimiteMesaLicenciado(restData, mesaNumero);
+
+  const mesaRef = restDoc.ref.collection('mesas').doc(mesaStr);
+  const comandaRef = mesaRef.collection('comandas_abertas').doc(authUid);
+  const expMillis = Date.now() + MESA_SESSION_TTL_MS;
+  let resultado = null;
+
+  await firestoreDb.runTransaction(async (t) => {
+    const [mesaSnap, comandaSnap] = await Promise.all([t.get(mesaRef), t.get(comandaRef)]);
+    if (!mesaSnap.exists) {
+      throw new functions.https.HttpsError('failed-precondition', 'Mesa não cadastrada ou não habilitada.');
+    }
+    const mData = mesaSnap.data() || {};
+    if (mData.ativa !== true || mData.statusEstrutural === 'inativa' || mData.statusEstrutural === 'bloqueada') {
+      throw new functions.https.HttpsError('failed-precondition', 'Esta mesa está inativa ou bloqueada.');
+    }
+
+    const qrVersaoAtual = Number(mData.qrVersao) || 1;
+    let sessaoValida = false;
+    let tokenEmitido = typeof mesaToken === 'string' ? mesaToken : null;
+
+    if (tokenEmitido && verificarMesaToken(tokenEmitido, realRestauranteId, mesaStr, authUid, qrVersaoAtual)) {
+      sessaoValida = true;
+    } else if (typeof qrCredencial === 'string' && qrCredencial.trim().length >= 16) {
+      const hashRecebido = hashQrCredencial(qrCredencial.trim());
+      if (typeof mData.qrCredencialHash === 'string' && compararSegredoConstante(hashRecebido, mData.qrCredencialHash)) {
+        sessaoValida = true;
+        tokenEmitido = assinarMesaToken(realRestauranteId, mesaStr, authUid, expMillis, qrVersaoAtual);
+      }
+    }
+
+    if (!sessaoValida) {
+      throw new functions.https.HttpsError(
+        'permission-denied',
+        'Sessão da mesa inválida ou expirada. Escaneie o QR Code físico da mesa novamente.'
+      );
+    }
+
+    if (mData.statusEstrutural === 'reservada' && !comandaSnap.exists) {
+      throw new functions.https.HttpsError('failed-precondition', 'Esta mesa está reservada. Solicite liberação ao atendente.');
+    }
+
+    const agoraServer = admin.firestore.FieldValue.serverTimestamp();
+    const cData = comandaSnap.exists ? comandaSnap.data() || {} : {};
+    const ehReaberturaEncerrada =
+      comandaSnap.exists &&
+      (cData.arquivada === true ||
+        cData.status === 'arquivada' ||
+        cData.status === 'encerrada' ||
+        cData.status === 'kill');
+
+    if (comandaSnap.exists && !ehReaberturaEncerrada && cData.status === 'pago') {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'Esta comanda já foi paga. Aguarde a liberação da mesa para abrir uma nova visita.'
+      );
+    }
+
+    if (!comandaSnap.exists || ehReaberturaEncerrada) {
+      let pedidosLegados = [];
+      if (ehReaberturaEncerrada) {
+        const legSnap = await t.get(comandaRef.collection('pedidos'));
+        pedidosLegados = legSnap.docs;
+        if (pedidosLegados.length + 2 > MAX_ESCRITAS_POR_TRANSACAO) {
+          throw new functions.https.HttpsError(
+            'failed-precondition',
+            'Histórico residual da comanda excede o limite operacional de reabertura.'
+          );
+        }
+      }
+      pedidosLegados.forEach((oldDoc) => t.delete(oldDoc.ref));
+      t.set(comandaRef, {
+        id: authUid,
+        restauranteId: realRestauranteId,
+        slug: realSlug,
+        nomeCliente: nomeLimpo,
+        mesa: mesaNumero,
+        numeroMesa: mesaNumero,
+        subtotal: 0,
+        arquivada: false,
+        status: 'pedindo',
+        tipoSessao: 'self_service',
+        criadoEm: agoraServer,
+        atualizadoEm: agoraServer,
+      });
+    } else {
+      t.update(comandaRef, {
+        nomeCliente: nomeLimpo,
+        tipoSessao: 'self_service',
+        atualizadoEm: agoraServer,
+      });
+    }
+
+    const comandaQrCodigo = assinarCodigoComandaSelfService(
+      realRestauranteId,
+      mesaStr,
+      authUid,
+      expMillis
+    );
+
+    resultado = {
+      sucesso: true,
+      restauranteId: realRestauranteId,
+      mesa: mesaNumero,
+      clienteId: authUid,
+      nomeCliente: nomeLimpo,
+      comandaQrCodigo,
+      comandaQrExpiraEm: expMillis,
+      mesaToken: tokenEmitido,
+    };
+  });
+
+  return resultado;
+}
+
+/**
+ * Lança consumo conferido do Self-Service na comanda unificada do cliente (sem gerar ticket de cozinha),
+ * com cálculo integral server-side, idempotência, reabertura controlada e trilha append-only em eventos_auditoria.
+ */
+async function executarLancamentoSelfService(firestoreDb, authUid, authToken, payload) {
+  const {
+    restauranteId,
+    pedidoId,
+    comandaQrCodigo,
+    mesa,
+    clienteId,
+    nomeCliente,
+    modalidade,
+    pesoBrutoG,
+    taraG,
+    taraRecipienteId,
+    quantidade,
+    valorEsperadoCentavos,
+    observacao,
+    operadorNome,
+    corrigindoPedidoId,
+    motivoCorrecao,
+    reabrirSeContaPedida,
+  } = payload || {};
+
+  if (!authUid) {
+    throw new functions.https.HttpsError('unauthenticated', 'Autenticação necessária.');
+  }
+  if (!restauranteId || !pedidoId) {
+    throw new functions.https.HttpsError('invalid-argument', 'Campos restauranteId e pedidoId são obrigatórios.');
+  }
+
+  const pedidoIdLimpo = String(pedidoId).trim();
+  if (!PEDIDO_ID_REGEX.test(pedidoIdLimpo)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Formato de pedidoId inválido.');
+  }
+
+  const restDoc = await resolverRestDoc(firestoreDb, restauranteId);
+  await verificarPermissaoOperacionalRestaurante(
+    firestoreDb,
+    restDoc,
+    authUid,
+    authToken,
+    ['owner', 'admin', 'garcom']
+  );
+
+  const restData = restDoc.data() || {};
+  if (restData.suspenso === true || restData.configuracoes?.suspenso === true) {
+    throw new functions.https.HttpsError('failed-precondition', 'Estabelecimento suspenso; lançamentos bloqueados.');
+  }
+
+  const realRestauranteId = restDoc.id;
+  const realSlug = String(restData.slug || realRestauranteId);
+
+  let mesaStr;
+  let mesaNumero;
+  let clienteIdLimpo;
+  if (comandaQrCodigo) {
+    const verificado = decodificarEVerificarCodigoComandaQr(comandaQrCodigo, realRestauranteId);
+    mesaStr = verificado.mesaStr;
+    mesaNumero = verificado.mesaNumero;
+    clienteIdLimpo = verificado.clienteId;
+  } else {
+    if (mesa === undefined || mesa === null || String(mesa).trim() === '') {
+      throw new functions.https.HttpsError('invalid-argument', 'Informe a mesa ou escaneie o QR da comanda.');
+    }
+    const normMesa = normalizarMesaIdentificador(mesa);
+    mesaStr = normMesa.mesaId;
+    mesaNumero = normMesa.numero;
+    clienteIdLimpo = normalizarIdDocumentoOperacional(clienteId, 'Identificador da comanda');
+  }
+
+  validarLimiteMesaLicenciado(restData, mesaNumero);
+
+  let corrigindoPedidoIdLimpo = null;
+  let motivoCorrecaoLimpo = null;
+  if (corrigindoPedidoId !== undefined && corrigindoPedidoId !== null && String(corrigindoPedidoId).trim() !== '') {
+    corrigindoPedidoIdLimpo = normalizarIdDocumentoOperacional(corrigindoPedidoId, 'Pedido a corrigir');
+    if (corrigindoPedidoIdLimpo === pedidoIdLimpo) {
+      throw new functions.https.HttpsError('invalid-argument', 'O pedido de correção deve ter um novo pedidoId.');
+    }
+    motivoCorrecaoLimpo = String(motivoCorrecao || '').trim().slice(0, 200);
+    if (motivoCorrecaoLimpo.length < 3) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'Informe o motivo da correção (mínimo 3 caracteres).'
+      );
+    }
+  }
+
+  const calc = calcularLancamentoSelfService(
+    restData.configuracoes?.selfService,
+    {
+      modalidade,
+      pesoBrutoG,
+      taraG,
+      taraRecipienteId,
+      quantidade,
+      valorEsperadoCentavos,
+    },
+    (code, msg) => new functions.https.HttpsError(code, msg)
+  );
+
+  const operador = await resolverNomeOperadorAuditoria(restDoc, authUid, authToken, operadorNome);
+  const obsLimpa = String(observacao || '').trim().slice(0, 200);
+  const nomeClienteFallback = String(nomeCliente || '').trim().slice(0, 80) || 'Cliente Self-Service';
+
+  const requestHash = gerarHashPayloadPedido({
+    origem: 'self_service',
+    restauranteId: realRestauranteId,
+    mesa: mesaStr,
+    clienteId: clienteIdLimpo,
+    modalidade: calc.modalidade,
+    pesoBrutoG: calc.snapshotBase.pesoBrutoG ?? null,
+    taraG: calc.snapshotBase.taraG ?? null,
+    taraRecipienteId: taraRecipienteId || null,
+    quantidade: calc.quantidade,
+    obsLimpa,
+    corrigindoPedidoIdLimpo,
+    motivoCorrecaoLimpo,
+  });
+
+  const mesaRef = restDoc.ref.collection('mesas').doc(mesaStr);
+  const comandaRef = mesaRef.collection('comandas_abertas').doc(clienteIdLimpo);
+  const pedidoRef = comandaRef.collection('pedidos').doc(pedidoIdLimpo);
+  const idempRef = restDoc.ref.collection('_pedido_idempotency').doc(pedidoIdLimpo);
+  const auditRef = restDoc.ref.collection('eventos_auditoria').doc(`ss_${pedidoIdLimpo}`);
+  const pedidoCorrigidoRef = corrigindoPedidoIdLimpo
+    ? comandaRef.collection('pedidos').doc(corrigindoPedidoIdLimpo)
+    : null;
+
+  let resultadoTx = null;
+
+  await firestoreDb.runTransaction(async (t) => {
+    const leituras = [
+      t.get(mesaRef),
+      t.get(comandaRef),
+      t.get(pedidoRef),
+      t.get(idempRef),
+      t.get(comandaRef.collection('pedidos')),
+    ];
+    if (pedidoCorrigidoRef) leituras.push(t.get(pedidoCorrigidoRef));
+    const snaps = await Promise.all(leituras);
+    const [mesaSnap, comandaSnap, pedidoSnap, idempSnap, pedidosComandaSnap] = snaps;
+    const pedidoCorrigidoSnap = pedidoCorrigidoRef ? snaps[5] : null;
+
+    if (idempSnap.exists) {
+      const idempData = idempSnap.data() || {};
+      const mesmoContexto =
+        idempData.restauranteId === realRestauranteId &&
+        String(idempData.mesa) === mesaStr &&
+        idempData.clienteId === clienteIdLimpo &&
+        idempData.origem === 'self_service';
+      if (!mesmoContexto || idempData.requestHash !== requestHash) {
+        throw new functions.https.HttpsError(
+          'already-exists',
+          'Este identificador de pedido já foi utilizado com outro conteúdo ou comanda.'
+        );
+      }
+      resultadoTx = {
+        sucesso: true,
+        idempotente: true,
+        pedidoId: pedidoIdLimpo,
+        kdsTicketId: null,
+        requerProducao: false,
+        valorLancado: idempData.valorLancado ?? calc.valorReais,
+        subtotalComanda: idempData.subtotal,
+      };
+      return;
+    }
+
+    if (pedidoSnap.exists) {
+      throw new functions.https.HttpsError(
+        'already-exists',
+        'Conflito de identificador: este pedidoId já está registrado.'
+      );
+    }
+
+    if (!mesaSnap.exists) {
+      throw new functions.https.HttpsError('not-found', 'Mesa não cadastrada neste restaurante.');
+    }
+    const mesaData = mesaSnap.data() || {};
+    if (mesaData.ativa !== true || ['inativa', 'bloqueada'].includes(mesaData.statusEstrutural)) {
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'Mesa inexistente, inativa ou bloqueada para atendimento.'
+      );
+    }
+    if (mesaData.statusEstrutural === 'reservada' && !comandaSnap.exists) {
+      throw new functions.https.HttpsError('failed-precondition', 'Mesa reservada para atendimento.');
+    }
+
+    const cData = comandaSnap.exists ? comandaSnap.data() || {} : {};
+    const ehVisitaAnteriorEncerrada =
+      comandaSnap.exists &&
+      (cData.arquivada === true ||
+        cData.status === 'arquivada' ||
+        cData.status === 'encerrada' ||
+        cData.status === 'kill');
+
+    let houveReaberturaContaPedida = false;
+    if (comandaSnap.exists && !ehVisitaAnteriorEncerrada) {
+      if (cData.restauranteId && cData.restauranteId !== realRestauranteId) {
+        throw new functions.https.HttpsError('permission-denied', 'Comanda pertence a outro restaurante.');
+      }
+      if (cData.status === 'pago') {
+        throw new functions.https.HttpsError('failed-precondition', 'Comanda já encerrada e paga no caixa.');
+      }
+      if (cData.status === 'conta_pedida') {
+        if (reabrirSeContaPedida !== true) {
+          throw new functions.https.HttpsError(
+            'failed-precondition',
+            'Esta comanda já solicitou fechamento. Confirme a reabertura para lançar consumo adicional.'
+          );
+        }
+        houveReaberturaContaPedida = true;
+      }
+    }
+
+    let pedidosLegadosParaLimpar = [];
+    if (ehVisitaAnteriorEncerrada) {
+      pedidosLegadosParaLimpar = pedidosComandaSnap.docs;
+      if (pedidosLegadosParaLimpar.length + 6 > MAX_ESCRITAS_POR_TRANSACAO) {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'Histórico residual da comanda excede o limite operacional de reabertura.'
+        );
+      }
+    }
+
+    if (corrigindoPedidoIdLimpo) {
+      if (!pedidoCorrigidoSnap || !pedidoCorrigidoSnap.exists) {
+        throw new functions.https.HttpsError('not-found', 'Lançamento original para correção não encontrado.');
+      }
+      const origData = pedidoCorrigidoSnap.data() || {};
+      if (origData.origem !== 'self_service') {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'Somente lançamentos de self-service podem ser corrigidos por este fluxo.'
+        );
+      }
+      if (origData.status === 'cancelado' || origData.status === 'estornado' || origData.status === 'pago') {
+        throw new functions.https.HttpsError(
+          'failed-precondition',
+          'Este lançamento já foi cancelado, estornado ou pago.'
+        );
+      }
+    }
+
+    let somaExistenteCentavos = 0;
+    if (!ehVisitaAnteriorEncerrada) {
+      pedidosComandaSnap.docs.forEach((docPed) => {
+        if (corrigindoPedidoIdLimpo && docPed.id === corrigindoPedidoIdLimpo) return;
+        const pd = docPed.data() || {};
+        if (pd.status !== 'cancelado' && pd.status !== 'estornado') {
+          somaExistenteCentavos += Math.round((Number(pd.subtotal) || 0) * 100);
+        }
+      });
+    }
+    const novoSubtotalCentavos = somaExistenteCentavos + calc.valorCentavos;
+    if (!Number.isSafeInteger(novoSubtotalCentavos) || novoSubtotalCentavos > MAX_SUBTOTAL_CENTAVOS) {
+      throw new functions.https.HttpsError('failed-precondition', 'Subtotal da comanda excede o limite operacional.');
+    }
+    const novoSubtotalComanda = Number((novoSubtotalCentavos / 100).toFixed(2));
+
+    const agoraServer = admin.firestore.FieldValue.serverTimestamp();
+    const agoraIso = new Date().toISOString();
+    const nomeClienteFinal =
+      !ehVisitaAnteriorEncerrada && typeof cData.nomeCliente === 'string' && cData.nomeCliente.trim()
+        ? cData.nomeCliente.trim()
+        : nomeClienteFallback;
+
+    const selfServiceSnapshot = {
+      ...calc.snapshotBase,
+      conferidoPorUid: authUid,
+      conferidoPorNome: operador.nome,
+      conferidoEm: agoraIso,
+      ...(obsLimpa ? { observacao: obsLimpa } : {}),
+      ...(corrigindoPedidoIdLimpo ? { corrigindoPedidoId: corrigindoPedidoIdLimpo } : {}),
+    };
+
+    const payloadHash = gerarHashPayloadPedido({
+      origem: 'self_service',
+      restauranteId: realRestauranteId,
+      mesa: mesaStr,
+      clienteId: clienteIdLimpo,
+      valorCentavos: calc.valorCentavos,
+      selfServiceSnapshot,
+    });
+
+    pedidosLegadosParaLimpar.forEach((oldDoc) => t.delete(oldDoc.ref));
+
+    if (!comandaSnap.exists || ehVisitaAnteriorEncerrada) {
+      t.set(comandaRef, {
+        id: clienteIdLimpo,
+        restauranteId: realRestauranteId,
+        slug: realSlug,
+        nomeCliente: nomeClienteFinal,
+        mesa: mesaNumero,
+        numeroMesa: mesaNumero,
+        subtotal: novoSubtotalComanda,
+        arquivada: false,
+        status: 'aguardando_pratos',
+        tipoSessao: 'self_service',
+        criadoEm: agoraServer,
+        atualizadoEm: agoraServer,
+      });
+    } else {
+      t.update(comandaRef, {
+        restauranteId: realRestauranteId,
+        slug: realSlug,
+        nomeCliente: nomeClienteFinal,
+        mesa: mesaNumero,
+        numeroMesa: mesaNumero,
+        subtotal: novoSubtotalComanda,
+        arquivada: false,
+        status: 'aguardando_pratos',
+        atualizadoEm: agoraServer,
+      });
+    }
+
+    t.set(pedidoRef, {
+      id: pedidoIdLimpo,
+      restauranteId: realRestauranteId,
+      slug: realSlug,
+      clienteId: clienteIdLimpo,
+      nomeCliente: nomeClienteFinal,
+      mesa: mesaNumero,
+      numeroMesa: mesaNumero,
+      origem: 'self_service',
+      lancadoPorUid: authUid,
+      lancadoPorNome: operador.nome,
+      requerProducao: false,
+      temItensEntregaDireta: false,
+      fluxoOperacional: 'entrega_direta',
+      status: 'entregue',
+      subtotal: calc.valorReais,
+      itens: [
+        {
+          menuItemId: `self-service-${calc.modalidade}`,
+          nome: calc.nomeItem,
+          quantidade: calc.quantidade,
+          precoBaseSnapshot: calc.precoUnitarioCentavos / 100,
+          precoFinal: calc.precoUnitarioCentavos / 100,
+          perfilOperacional: 'pronto_entrega',
+          modificadores: [],
+          observacoes: obsLimpa,
+        },
+      ],
+      selfServiceSnapshot,
+      requestHash,
+      payloadHash,
+      criadoEm: agoraServer,
+    });
+
+    if (corrigindoPedidoIdLimpo && pedidoCorrigidoRef) {
+      t.update(pedidoCorrigidoRef, {
+        status: 'cancelado',
+        canceladoPorUid: authUid,
+        canceladoPorNome: operador.nome,
+        motivoCancelamento: motivoCorrecaoLimpo,
+        substituidoPorPedidoId: pedidoIdLimpo,
+        atualizadoEm: agoraServer,
+      });
+    }
+
+    t.set(idempRef, {
+      pedidoId: pedidoIdLimpo,
+      origem: 'self_service',
+      lancadoPorUid: authUid,
+      restauranteId: realRestauranteId,
+      mesa: mesaStr,
+      clienteId: clienteIdLimpo,
+      requestHash,
+      payloadHash,
+      valorLancado: calc.valorReais,
+      subtotal: novoSubtotalComanda,
+      requerProducao: false,
+      kdsTicketId: null,
+      pedidoRefPath: pedidoRef.path,
+      criadoEm: agoraServer,
+    });
+
+    t.set(auditRef, {
+      id: `ss_${pedidoIdLimpo}`,
+      tipo: corrigindoPedidoIdLimpo ? 'self_service_correcao' : 'self_service_lancamento',
+      restauranteId: realRestauranteId,
+      mesa: mesaNumero,
+      clienteId: clienteIdLimpo,
+      pedidoId: pedidoIdLimpo,
+      ...(corrigindoPedidoIdLimpo
+        ? { corrigindoPedidoId: corrigindoPedidoIdLimpo, motivo: motivoCorrecaoLimpo }
+        : {}),
+      ...(houveReaberturaContaPedida ? { reaberturaContaPedida: true } : {}),
+      modalidade: calc.modalidade,
+      valorCentavos: calc.valorCentavos,
+      selfServiceSnapshot,
+      operadorUid: authUid,
+      operadorNome: operador.nome,
+      criadoEm: agoraServer,
+    });
+
+    resultadoTx = {
+      sucesso: true,
+      idempotente: false,
+      pedidoId: pedidoIdLimpo,
+      kdsTicketId: null,
+      requerProducao: false,
+      valorLancado: calc.valorReais,
+      subtotalComanda: novoSubtotalComanda,
+      selfServiceSnapshot,
+    };
+  });
+
+  return resultadoTx;
 }
 
 /**
@@ -2886,7 +3615,9 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
         if (pData.status !== 'cancelado' && pData.status !== 'estornado') {
           subtotalComandaCentavos += Math.round((Number(pData.subtotal) || 0) * 100);
         }
-        kdsRefs.push(restDoc.ref.collection('kds_tickets').doc(pDoc.id));
+        if (pData.requerProducao !== false) {
+          kdsRefs.push(restDoc.ref.collection('kds_tickets').doc(pDoc.id));
+        }
       });
       // A liberação normal é apenas pós-pagamento (ou saldo efetivamente zerado nos pedidos e na comanda).
       const temSaldoEmAberto =
@@ -2923,19 +3654,46 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
     const resumoRef = restDoc.ref.collection('metricas_consolidadas').doc(chaveMes);
     const quantidade = pendentes.length;
 
+    const pedidosSnapshot = [];
+    for (const op of operacoes) {
+      op.pedidosDocs.forEach((pDoc) => {
+        const pd = pDoc.data() || {};
+        pedidosSnapshot.push({
+          id: pDoc.id,
+          clienteId: op.item.ref.id,
+          nomeCliente: pd.nomeCliente || op.item.data?.nomeCliente || '',
+          origem: pd.origem || 'cliente_menu',
+          status: pd.status || 'entregue',
+          subtotal: Number(pd.subtotal) || 0,
+          ...(pd.lancadoPorUid ? { lancadoPorUid: pd.lancadoPorUid } : {}),
+          ...(pd.lancadoPorNome ? { lancadoPorNome: pd.lancadoPorNome } : {}),
+          ...(pd.selfServiceSnapshot ? { selfServiceSnapshot: pd.selfServiceSnapshot } : {}),
+          ...(pd.motivoCancelamento ? { motivoCancelamento: pd.motivoCancelamento } : {}),
+          criadoEm: pd.criadoEm || null,
+          itens: Array.isArray(pd.itens) ? pd.itens : [],
+        });
+      });
+    }
+
+    const historicoIdFinal = historicoSnap.exists ? `${historicoId}_${Date.now()}` : historicoId;
+    const historicoRefFinal = historicoSnap.exists
+      ? restDoc.ref.collection('historico_sessoes_mesas').doc(historicoIdFinal)
+      : historicoRef;
+
     for (const op of operacoes) {
       op.pedidosDocs.forEach((pDoc) => t.delete(pDoc.ref));
       op.kdsRefs.forEach((kRef) => t.delete(kRef));
       t.delete(op.item.ref);
     }
 
-    t.set(historicoRef, {
-      id: historicoId,
+    t.set(historicoRefFinal, {
+      id: historicoIdFinal,
       restauranteId: restDoc.id,
       mesa: Number(mesaStr) || mesaStr,
       subtotalTotal,
       quantidadePagantes: quantidade,
       comandasIds: pendentes.map((p) => p.ref.id),
+      pedidosSnapshot,
       abertaEm: abertaEm || agoraServer,
       pagaEm: pagaEm || agoraServer,
       liberadaEm: agoraServer,
@@ -2962,7 +3720,7 @@ async function executarLiberarMesa(firestoreDb, authUid, authToken, payload) {
       { merge: true }
     );
 
-    resultado = { sucesso: true, idempotente: false, subtotalTotal, historicoId };
+    resultado = { sucesso: true, idempotente: false, subtotalTotal, historicoId: historicoIdFinal };
   });
 
   return resultado;
@@ -4846,6 +5604,18 @@ exports.lancarPedidoGarcom = functions.https.onCall(async (data, context) => {
   return executarLancamentoPedidoGarcom(getDb(), context.auth?.uid, context.auth?.token, data);
 });
 
+exports.abrirSessaoSelfServiceBackend = functions
+  .runWith({ secrets: ['MESA_SESSION_SECRET'] })
+  .https.onCall(async (data, context) => {
+    return executarAbrirSessaoSelfService(getDb(), context.auth?.uid, data);
+  });
+
+exports.lancarConsumoSelfServiceBackend = functions
+  .runWith({ secrets: ['MESA_SESSION_SECRET'] })
+  .https.onCall(async (data, context) => {
+    return executarLancamentoSelfService(getDb(), context.auth?.uid, context.auth?.token, data);
+  });
+
 exports.definirTaxaServicoMesaBackend = functions.https.onCall(async (data, context) => {
   return executarDefinirTaxaServicoMesa(getDb(), context.auth?.uid, context.auth?.token, data);
 });
@@ -5223,6 +5993,9 @@ function montarPerfilPublicoRestaurante(restauranteId, data) {
   for (const key of ['corPrimaria', 'tema', 'logoUrl', 'capaUrl', 'modoOperacao', 'modoFilaKds', 'taxaServico']) {
     if (cfg[key] !== undefined) configuracoes[key] = cfg[key];
   }
+  if (cfg.selfService && typeof cfg.selfService === 'object') {
+    configuracoes.selfService = normalizarConfigSelfService(cfg.selfService);
+  }
   // Chave Pix é divulgada apenas quando explicitamente ativa e com campos mínimos.
   const tipoChavePix = String(cfg.pixConfig?.tipoChave || '').toLowerCase();
   const chavePix = String(cfg.pixConfig?.chave || '').trim();
@@ -5237,10 +6010,13 @@ function montarPerfilPublicoRestaurante(restauranteId, data) {
       ativo: true,
     };
   }
+  const whatsappLimpo = typeof data.whatsapp === 'string' ? data.whatsapp.trim() : '';
   return {
     restauranteId,
     slug: String(data.slug || restauranteId),
     nome: String(data.nome || 'Restaurante'),
+    especializacao: normalizarEspecializacao(data.especializacao),
+    ...(whatsappLimpo ? { whatsapp: whatsappLimpo } : {}),
     suspenso: data.suspenso === true || cfg.suspenso === true,
     configuracoes,
     atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
@@ -5374,11 +6150,19 @@ exports._internal = {
   executarSincronizarVersaoCardapioPublico,
   getMesaTokenSecret,
   verificarMesaToken,
+  assinarCodigoComandaSelfService,
+  decodificarEVerificarCodigoComandaQr,
   validarModificadoresServidor,
+  normalizarEspecializacao,
+  validarPerfilOperacionalParaEspecializacao,
+  validarECalcularComposicaoServidor,
+  classificarRoteamentoItensPedido,
   executarGarantirCredencialMesa,
   executarCriacaoPedidoCliente,
   executarEmissaoSessaoMesa,
   executarLancamentoPedidoGarcom,
+  executarAbrirSessaoSelfService,
+  executarLancamentoSelfService,
   executarDefinirTaxaServicoMesa,
   executarFecharComanda,
   executarCancelarPedido,

@@ -8,6 +8,11 @@ import type { PedidoKDS } from "@/components/admin/kds-view";
 export function gerarCupomKdsEscPos(pedido: PedidoKDS, nomeRestaurante: string = "MAYaMenu"): Uint8Array {
   const builder = new EscPosBuilder();
 
+  const rotuloEstacao =
+    pedido.tipoEstacao === "montagem_acai"
+      ? "--- ESTACAO DE MONTAGEM ---"
+      : "--- COMANDA DE PRODUCAO ---";
+
   builder
     .init()
     .align("center")
@@ -15,7 +20,7 @@ export function gerarCupomKdsEscPos(pedido: PedidoKDS, nomeRestaurante: string =
     .size("double")
     .textLine(nomeRestaurante.toUpperCase())
     .size("normal")
-    .textLine("--- COMANDA DE PRODUCAO ---")
+    .textLine(rotuloEstacao)
     .feed(1)
     .align("left")
     .bold(true)
@@ -39,10 +44,38 @@ export function gerarCupomKdsEscPos(pedido: PedidoKDS, nomeRestaurante: string =
       .textLine(`${it.quantidade}x  ${it.nome}`)
       .bold(false);
 
-    // Modificadores / Adicionais
-    if (it.modificadores && it.modificadores.length > 0) {
+    const snap = it.composicaoSnapshot;
+    const temSnap = Boolean(
+      snap &&
+        (snap.tamanho ||
+          snap.base ||
+          (snap.incluidos && snap.incluidos.length > 0) ||
+          (snap.adicionaisPagos && snap.adicionaisPagos.length > 0) ||
+          (snap.outros && snap.outros.length > 0))
+    );
+
+    if (temSnap && snap) {
+      if (snap.tamanho) builder.textLine(`    TAMANHO: ${snap.tamanho}`);
+      if (snap.base) builder.textLine(`    BASE: ${snap.base}`);
+      if (snap.incluidos && snap.incluidos.length > 0) {
+        builder.textLine(`    INCLUSOS: ${snap.incluidos.join(", ")}`);
+      }
+      if (snap.adicionaisPagos && snap.adicionaisPagos.length > 0) {
+        const extrasTxt = snap.adicionaisPagos
+          .map((a) => (a.quantidade > 1 ? `${a.quantidade}x ${a.nome}` : a.nome))
+          .join(", ");
+        builder.textLine(`    ADICIONAIS: ${extrasTxt}`);
+      }
+      if (snap.outros && snap.outros.length > 0) {
+        snap.outros.forEach((o) => {
+          const q = o.quantidade > 1 ? `${o.quantidade}x ` : "";
+          builder.textLine(`    + ${o.grupo}: ${q}${o.opcao}`);
+        });
+      }
+    } else if (it.modificadores && it.modificadores.length > 0) {
       it.modificadores.forEach((m) => {
-        builder.textLine(`    + ${m.grupo}: ${m.opcao}`);
+        const q = m.quantidade && m.quantidade > 1 ? `${m.quantidade}x ` : "";
+        builder.textLine(`    + ${m.grupo}: ${q}${m.opcao}`);
       });
     }
 

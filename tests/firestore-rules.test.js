@@ -1108,6 +1108,98 @@ async function runTests() {
     await assertSucceeds(superAdminDb.doc("chamados_suporte/sup_1").get());
   });
 
+  await test("Especialização Açaiteria & Biblioteca opcoes_composicao: trava perfilOperacional e isola acessos", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = patchContextToNamedDatabase(ctx).firestore();
+      await db.doc("restaurantes/rest_acai").set({
+        ownerId: "owner_acai",
+        nome: "Açaiteria Rules",
+        slug: "acaiteria-rules",
+        especializacao: "acaiteria",
+        plano: "pro",
+        configuracoes: {},
+      });
+      await db.doc("restaurantes/rest_acai/equipe/cozinha_acai").set({
+        uid: "cozinha_acai",
+        role: "cozinha",
+        ativo: true,
+      });
+      await db.doc("restaurantes/rest_acai/opcoes_composicao/morango").set({
+        nome: "Morango",
+        tipo: "complemento",
+        precoAdicionalPadrao: 0,
+        ativo: true,
+      });
+    });
+
+    const anonDb = testEnv.unauthenticatedContext().firestore();
+    const ownerAcaiDb = testEnv.authenticatedContext("owner_acai", { role: "owner", restauranteId: "rest_acai" }).firestore();
+    const cozinhaAcaiDb = testEnv.authenticatedContext("cozinha_acai", { role: "cozinha", restauranteId: "rest_acai" }).firestore();
+    const ownerBDb = testEnv.authenticatedContext("owner_b", { role: "owner", restauranteId: "rest_b" }).firestore();
+
+    // Na Açaiteria, perfilOperacional 'preparo_cozinha' é bloqueado no cardápio; 'montado_especializacao' e 'pronto_entrega' são permitidos
+    await assertFails(ownerAcaiDb.doc("restaurantes/rest_acai/cardapio/item_cozinha").set({
+      nome: "Lanche na Chapa",
+      precoBase: 25,
+      ativo: true,
+      perfilOperacional: "preparo_cozinha",
+    }));
+    await assertSucceeds(ownerAcaiDb.doc("restaurantes/rest_acai/cardapio/acai_500").set({
+      nome: "Açaí 500ml",
+      precoBase: 18,
+      ativo: true,
+      perfilOperacional: "montado_especializacao",
+    }));
+    await assertSucceeds(ownerAcaiDb.doc("restaurantes/rest_acai/cardapio/agua_500").set({
+      nome: "Água 500ml",
+      precoBase: 5,
+      ativo: true,
+      perfilOperacional: "pronto_entrega",
+    }));
+
+    // Biblioteca opcoes_composicao: leitura pública; escrita owner; cozinha só alterna 'ativo'; cross-tenant e anônimo negados
+    await assertSucceeds(anonDb.doc("restaurantes/rest_acai/opcoes_composicao/morango").get());
+    await assertSucceeds(ownerAcaiDb.doc("restaurantes/rest_acai/opcoes_composicao/granola").set({
+      nome: "Granola",
+      tipo: "complemento",
+      precoAdicionalPadrao: 0,
+      ativo: true,
+    }));
+    await assertSucceeds(cozinhaAcaiDb.doc("restaurantes/rest_acai/opcoes_composicao/morango").update({
+      ativo: false,
+      atualizadoEm: "2026-12-07T00:00:00Z",
+    }));
+    await assertFails(cozinhaAcaiDb.doc("restaurantes/rest_acai/opcoes_composicao/morango").update({
+      precoAdicionalPadrao: 99,
+    }));
+    await assertFails(anonDb.doc("restaurantes/rest_acai/opcoes_composicao/morango").update({ ativo: false }));
+    await assertFails(ownerBDb.doc("restaurantes/rest_acai/opcoes_composicao/morango").update({ ativo: false }));
+  });
+
+  await test("Self-Service Auditoria: eventos_auditoria é somente leitura para owner/garçom/admin e bloqueado para escrita e cozinha/cliente", async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc("restaurantes/rest_a/eventos_auditoria/ss_ped_1").set({
+        id: "ss_ped_1",
+        tipo: "self_service_lancamento",
+        valorCentavos: 2400,
+      });
+    });
+
+    const ownerDb = testEnv.authenticatedContext("owner_a", { role: "owner", restauranteId: "rest_a" }).firestore();
+    const garcomDb = testEnv.authenticatedContext("garcom_a", { role: "garcom", restauranteId: "rest_a" }).firestore();
+    const cozinhaDb = testEnv.authenticatedContext("cozinha_a", { role: "cozinha", restauranteId: "rest_a" }).firestore();
+    const clienteDb = testEnv.authenticatedContext("cliente_1").firestore();
+
+    await assertSucceeds(ownerDb.doc("restaurantes/rest_a/eventos_auditoria/ss_ped_1").get());
+    await assertSucceeds(garcomDb.doc("restaurantes/rest_a/eventos_auditoria/ss_ped_1").get());
+    await assertFails(cozinhaDb.doc("restaurantes/rest_a/eventos_auditoria/ss_ped_1").get());
+    await assertFails(clienteDb.doc("restaurantes/rest_a/eventos_auditoria/ss_ped_1").get());
+    await assertFails(ownerDb.doc("restaurantes/rest_a/eventos_auditoria/ss_ped_2").set({ tipo: "fake" }));
+    await assertFails(garcomDb.doc("restaurantes/rest_a/eventos_auditoria/ss_ped_1").update({ valorCentavos: 1 }));
+    await assertFails(ownerDb.doc("restaurantes/rest_a/eventos_auditoria/ss_ped_1").delete());
+  });
+
   console.log("\n=================================================");
   console.log(`Relatório Final de Testes: ${passed} Passaram | ${failed} Falharam`);
   console.log("=================================================");

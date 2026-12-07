@@ -2,13 +2,54 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import type { ComandaCliente, FichaTecnicaItem, MenuItem } from "@/types";
+import type {
+  ComandaCliente,
+  ComposicaoItemSnapshot,
+  EspecializacaoId,
+  FichaTecnicaItem,
+  MenuItem,
+  ModificadorSelecionadoPedido,
+  OpcaoComposicaoGlobal,
+  PerfilOperacionalProduto,
+  TipoOpcaoComposicaoGlobal,
+} from "@/types";
+import { normalizarEspecializacao } from "@/lib/especializacoes";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { Clock, CheckCircle, ChefHat, AlertTriangle, Printer, Volume2, VolumeX, BookOpen, Lock } from "lucide-react";
+import {
+  Clock,
+  CheckCircle,
+  ChefHat,
+  AlertTriangle,
+  Printer,
+  Volume2,
+  VolumeX,
+  BookOpen,
+  Lock,
+  Sparkles,
+  Layers,
+  Play,
+  Search,
+} from "lucide-react";
 import { db } from "@/lib/firebase";
 import { collectionGroup, query, where, onSnapshot, type QuerySnapshot, type DocumentData } from "firebase/firestore";
-import { escutarCardapio, escutarPedidosKds, atualizarStatusPedido, atenderGarcomFirestore } from "@/lib/restaurante-service";
+import {
+  escutarCardapio,
+  escutarPedidosKds,
+  atualizarStatusPedido,
+  atenderGarcomFirestore,
+  escutarOpcoesComposicao,
+  alternarDisponibilidadeOpcaoComposicao,
+} from "@/lib/restaurante-service";
 import { escutarFichasTecnicas } from "@/lib/fichas-tecnicas-service";
 import { FichaTecnicaConsultaModal } from "@/components/cozinha/ficha-tecnica-modal";
 import { imprimirComandaKds } from "@/lib/kds-printer";
@@ -22,6 +63,7 @@ import { traduzirErroUsuario } from "@/lib/formatadores";
 export interface PedidoKDS {
   id: string; // id do pedido
   refPath?: string; // caminho no Firestore
+  pedidoRefPath?: string; // caminho do pedido original na comanda
   mesa: number | string;
   clienteId: string;
   nomeCliente: string;
@@ -29,17 +71,30 @@ export interface PedidoKDS {
   horario: string;
   criadoEm?: unknown;
   subtotal: number;
-  status: "a_fazer" | "pronto" | "entregue";
+  status: "a_fazer" | "em_preparo" | "pronto" | "entregue";
+  tipoEstacao?: "montagem_acai" | "cozinha";
+  temItensEntregaDireta?: boolean;
+  itensEntregaDireta?: { menuItemId: string; nome: string; quantidade: number }[];
   itens: {
     menuItemId: string;
     nome: string;
     quantidade: number;
     precoFinal: number;
     tempoPreparoEstimado?: number;
-    modificadores?: { grupo: string; opcao: string }[];
+    perfilOperacional?: PerfilOperacionalProduto;
+    modificadores?: ModificadorSelecionadoPedido[];
+    composicaoSnapshot?: ComposicaoItemSnapshot;
     observacoes?: string;
   }[];
 }
+
+const ROTULOS_TIPO_INGREDIENTE: Record<TipoOpcaoComposicaoGlobal, string> = {
+  tamanho: "Tamanhos / Recipientes",
+  base: "Bases e Cremes",
+  complemento: "Complementos",
+  adicional: "Adicionais Pagos",
+  outro: "Outros",
+};
 
 // Pedidos demonstrativos para operação e teste do KDS
 export const PEDIDOS_INICIAIS_KDS: PedidoKDS[] = [
@@ -159,6 +214,7 @@ export function KdsView({
   isSandbox = false,
   dadosIniciais,
   modoFilaKds = "sequencial",
+  especializacao = "padrao",
 }: {
   restauranteId?: string;
   slug?: string;
@@ -166,7 +222,9 @@ export function KdsView({
   isSandbox?: boolean;
   dadosIniciais?: PedidoKDS[];
   modoFilaKds?: "sequencial" | "agrupamento";
+  especializacao?: EspecializacaoId;
 }) {
+  const ehAcaiteria = normalizarEspecializacao(especializacao) === "acaiteria";
   const [pedidos, setPedidos] = useState<PedidoKDS[]>(() => {
     if (dadosIniciais !== undefined) return dadosIniciais;
     return isSandbox ? PEDIDOS_INICIAIS_KDS : [];
@@ -174,13 +232,17 @@ export function KdsView({
   const [carregandoPedidos, setCarregandoPedidos] = useState<boolean>(
     () => !isSandbox && dadosIniciais === undefined && Boolean(restauranteId || slug)
   );
-  const [filtro, setFiltro] = useState<"todos" | "a_fazer" | "pronto">("todos");
+  const [filtro, setFiltro] = useState<"todos" | "a_fazer" | "em_preparo" | "pronto">("todos");
   const [impressoraConectada, setImpressoraConectada] = useState<boolean>(false);
   const [imprimindoId, setImprimindoId] = useState<string | null>(null);
   const [audioAtivo, setAudioAtivo] = useState(true);
   const [fichasPorItem, setFichasPorItem] = useState<Record<string, FichaTecnicaItem>>({});
   const [cardapioPorId, setCardapioPorId] = useState<Record<string, MenuItem>>({});
   const [itemFichaConsulta, setItemFichaConsulta] = useState<{ nome: string; menuItemId: string } | null>(null);
+  const [opcoesComposicao, setOpcoesComposicao] = useState<OpcaoComposicaoGlobal[]>([]);
+  const [modalIngredientesAberto, setModalIngredientesAberto] = useState(false);
+  const [buscaIngrediente, setBuscaIngrediente] = useState("");
+  const [alternandoIngredienteId, setAlternandoIngredienteId] = useState<string | null>(null);
   const [agoraMs, setAgoraMs] = useState<number>(() => Date.now());
 
   // Atualiza cronômetro decorrido dos tickets a cada 30 segundos
@@ -235,14 +297,16 @@ export function KdsView({
       });
       setCardapioPorId(map);
     });
-    const unsubFichas = escutarFichasTecnicas(idBusca, setFichasPorItem);
+    const unsubFichas = ehAcaiteria ? () => {} : escutarFichasTecnicas(idBusca, setFichasPorItem);
+    const unsubOpcoes = ehAcaiteria ? escutarOpcoesComposicao(idBusca, setOpcoesComposicao) : () => {};
 
     return () => {
       unsub();
       unsubCardapio();
       unsubFichas();
+      unsubOpcoes();
     };
-  }, [restauranteId, slug, isSandbox]);
+  }, [restauranteId, slug, isSandbox, ehAcaiteria]);
 
   // Pré-cache operacional leve das fotos otimizadas do cardápio e fichas técnicas no KDS
   useCacheMidiaOperacional(
@@ -303,13 +367,37 @@ export function KdsView({
     };
   }, [restauranteId, isSandbox]);
 
-  // Ação essencial da cozinha: "MARCHAR" (Muda de A Fazer -> Pronto)
+  // Ação de início: "INICIAR PREPARO / MONTAGEM" (Muda de A Fazer -> Em Preparo)
+  const handleIniciarPreparo = async (id: string) => {
+    const pedidoAlvo = pedidos.find((p) => p.id === id);
+    if (!pedidoAlvo || pedidoAlvo.status !== "a_fazer") return;
+
+    setPedidos((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, status: "em_preparo" } : p))
+    );
+
+    if (pedidoAlvo.refPath) {
+      try {
+        await atualizarStatusPedido(pedidoAlvo.refPath, "em_preparo", {
+          pedidoRefPath: pedidoAlvo.pedidoRefPath,
+        });
+      } catch (err) {
+        console.warn("Falha ao iniciar preparo do pedido no Firestore:", err);
+        setPedidos((prev) =>
+          prev.map((p) => (p.id === id ? { ...p, status: "a_fazer" } : p))
+        );
+      }
+    }
+  };
+
+  // Ação essencial da cozinha/estação: "MARCHAR" (Muda de A Fazer / Em Preparo -> Pronto)
   const handleMarchar = async (id: string) => {
     const pedidoAlvo = pedidos.find((p) => p.id === id);
     if (!pedidoAlvo) return;
 
-    // A transição é unidirecional: "pronto" não pode voltar para "a_fazer".
-    if (pedidoAlvo.status !== "a_fazer") return;
+    // A transição é unidirecional: "pronto" ou "entregue" não retrocedem.
+    if (pedidoAlvo.status !== "a_fazer" && pedidoAlvo.status !== "em_preparo") return;
+    const statusAnterior = pedidoAlvo.status;
     const novoStatus = "pronto";
 
     // Atualização otimista imediata na UI
@@ -329,12 +417,12 @@ export function KdsView({
     if (pedidoAlvo.refPath) {
       try {
         await atualizarStatusPedido(pedidoAlvo.refPath, novoStatus, {
-          pedidoRefPath: (pedidoAlvo as any).pedidoRefPath,
+          pedidoRefPath: pedidoAlvo.pedidoRefPath,
         });
       } catch (err) {
         console.warn("Falha ao atualizar status do pedido no Firestore:", err);
         setPedidos((prev) =>
-          prev.map((p) => p.id === id ? { ...p, status: pedidoAlvo.status } : p)
+          prev.map((p) => (p.id === id ? { ...p, status: statusAnterior } : p))
         );
       }
     }
@@ -352,7 +440,7 @@ export function KdsView({
     if (pedidoAlvo.refPath) {
       try {
         await atualizarStatusPedido(pedidoAlvo.refPath, "entregue", {
-          pedidoRefPath: (pedidoAlvo as any).pedidoRefPath,
+          pedidoRefPath: pedidoAlvo.pedidoRefPath,
         });
       } catch (err) {
         console.warn("Falha ao marcar pedido como servido:", err);
@@ -363,8 +451,28 @@ export function KdsView({
     }
   };
 
+  const handleAlternarIngrediente = async (opcao: OpcaoComposicaoGlobal) => {
+    const idBusca = restauranteId || slug;
+    if (!idBusca || isSandbox) return;
+    setAlternandoIngredienteId(opcao.id);
+    try {
+      await alternarDisponibilidadeOpcaoComposicao(idBusca, opcao.id, !opcao.ativo);
+    } catch (err) {
+      console.warn("Falha ao alternar disponibilidade do ingrediente:", err);
+      notificarToast(traduzirErroUsuario(err, "Não foi possível atualizar a disponibilidade."), "erro");
+    } finally {
+      setAlternandoIngredienteId(null);
+    }
+  };
+
   const pedidosAFazer = pedidos.filter((p) => p.status === "a_fazer");
+  const pedidosEmPreparo = pedidos.filter((p) => p.status === "em_preparo");
   const pedidosProntos = pedidos.filter((p) => p.status === "pronto");
+  const totalIngredientesPausados = opcoesComposicao.filter((op) => !op.ativo).length;
+  const opcoesFiltradasIngrediente = opcoesComposicao.filter((op) => {
+    const termo = buscaIngrediente.trim().toLowerCase();
+    return !termo || op.nome.toLowerCase().includes(termo);
+  });
 
   // Ordenação inteligente do KDS
   const ordenarLista = (lista: PedidoKDS[]) => {
@@ -416,23 +524,48 @@ export function KdsView({
       ? pedidos
       : filtro === "a_fazer"
         ? pedidosAFazer
-        : pedidosProntos;
+        : filtro === "em_preparo"
+          ? pedidosEmPreparo
+          : pedidosProntos;
 
   const listaExibicao = ordenarLista(listaFiltrada);
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900 p-4 sm:p-6 flex flex-col relative selection:bg-[#1456a0] selection:text-white">
-      {/* BARRA SUPERIOR DO KDS - CLEAN LIGHT LUXURY */}
+    <div
+      className={cn(
+        "min-h-screen bg-neutral-50 text-neutral-900 p-4 sm:p-6 flex flex-col relative selection:text-white",
+        ehAcaiteria ? "selection:bg-[#54236F]" : "selection:bg-[#1456a0]"
+      )}
+    >
+      {/* BARRA SUPERIOR DA CENTRAL DE PRODUÇÃO / ESTAÇÃO DE MONTAGEM */}
       <header className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5 rounded-3xl bg-white border border-neutral-200/80 shadow-xs mb-6">
         <div className="flex items-center gap-3.5">
-          <div className="p-3 bg-[#1456a0] rounded-2xl shadow-md shadow-blue-900/20 flex items-center justify-center">
-            <ChefHat className="w-6 h-6 text-white" />
+          <div
+            className={cn(
+              "p-3 rounded-2xl shadow-md flex items-center justify-center",
+              ehAcaiteria
+                ? "bg-[#54236F] shadow-purple-900/20"
+                : "bg-[#1456a0] shadow-blue-900/20"
+            )}
+          >
+            {ehAcaiteria ? (
+              <Sparkles className="w-6 h-6 text-white" />
+            ) : (
+              <ChefHat className="w-6 h-6 text-white" />
+            )}
           </div>
           <div>
             <h1 className="text-lg sm:text-2xl font-black tracking-tight flex flex-wrap items-center gap-2 text-neutral-900">
-              <span>KDS da Cozinha</span>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1456a0] font-bold border border-blue-200">
-                AO VIVO
+              <span>{ehAcaiteria ? "Estação de Montagem" : "KDS da Cozinha"}</span>
+              <span
+                className={cn(
+                  "text-xs px-2.5 py-0.5 rounded-full font-bold border",
+                  ehAcaiteria
+                    ? "bg-purple-50 text-[#54236F] border-purple-200"
+                    : "bg-blue-50 text-[#1456a0] border-blue-200"
+                )}
+              >
+                {ehAcaiteria ? "MAYaMenu Açaiteria" : "AO VIVO"}
               </span>
               {modoFilaKds === "agrupamento" ? (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold uppercase tracking-wider border border-emerald-200">
@@ -444,30 +577,51 @@ export function KdsView({
                 </span>
               )}
             </h1>
-            <p className="text-xs text-neutral-500">{nomeRestaurante} • Visão Operacional da Cozinha</p>
+            <p className="text-xs text-neutral-500">
+              {ehAcaiteria
+                ? `${nomeRestaurante} • Fila de montagem de açaís e complementos`
+                : `${nomeRestaurante} • Visão Operacional da Cozinha`}
+            </p>
           </div>
         </div>
 
         {/* CONTADORES RÁPIDOS E FILTROS */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* ATALHO LIVRO TÉCNICO DO CHEF */}
-          <Link
-            href={
-              restauranteId
-                ? `/cozinha/receitas?r=${encodeURIComponent(restauranteId)}`
-                : slug
-                  ? `/cozinha/receitas?r=${encodeURIComponent(slug)}`
-                  : "/cozinha/receitas"
-            }
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              "min-h-11 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border bg-amber-50 border-amber-300 hover:bg-amber-100 text-amber-900 transition-all"
-            )}
-            title="Consultar Livro Técnico de Receitas e Componentes"
-          >
-            <BookOpen className="w-4 h-4 text-amber-800" />
-            <span>Receitas</span>
-          </Link>
+          {ehAcaiteria ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setModalIngredientesAberto(true)}
+              className="min-h-11 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border bg-purple-50 border-purple-300 hover:bg-purple-100 text-[#54236F] transition-all"
+              title="Pausar ou reativar ingredientes rapidamente em 1 toque"
+            >
+              <Layers className="w-4 h-4 text-[#54236F]" />
+              <span>Ingredientes</span>
+              {totalIngredientesPausados > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[11px] font-bold tabular-nums">
+                  {totalIngredientesPausados}
+                </span>
+              )}
+            </Button>
+          ) : (
+            <Link
+              href={
+                restauranteId
+                  ? `/cozinha/receitas?r=${encodeURIComponent(restauranteId)}`
+                  : slug
+                    ? `/cozinha/receitas?r=${encodeURIComponent(slug)}`
+                    : "/cozinha/receitas"
+              }
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "min-h-11 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border bg-amber-50 border-amber-300 hover:bg-amber-100 text-amber-900 transition-all"
+              )}
+              title="Consultar Livro Técnico de Receitas e Componentes"
+            >
+              <BookOpen className="w-4 h-4 text-amber-800" />
+              <span>Receitas</span>
+            </Link>
+          )}
 
           {/* BOTÃO MUDO / ÁUDIO DA COZINHA */}
           <Button
@@ -536,7 +690,7 @@ export function KdsView({
               variant="outline"
               onClick={async () => {
                 const confirmou = await confirmarAcao({
-                  titulo: "Trocar operador da cozinha",
+                  titulo: ehAcaiteria ? "Trocar operador da estação" : "Trocar operador da cozinha",
                   descricao: "Deseja bloquear este terminal e solicitar o PIN ou crachá de outro operador?",
                   textoConfirmar: "Bloquear terminal",
                 });
@@ -577,7 +731,33 @@ export function KdsView({
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-amber-700" />
-              A Fazer ({pedidosAFazer.length})
+              {ehAcaiteria ? "Na fila" : "A Fazer"} ({pedidosAFazer.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltro("em_preparo")}
+              className={cn(
+                "min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 tabular-nums",
+                filtro === "em_preparo"
+                  ? ehAcaiteria
+                    ? "bg-[#54236F] text-white shadow-xs"
+                    : "bg-[#1456a0] text-white shadow-xs"
+                  : ehAcaiteria
+                    ? "text-[#54236F] hover:text-purple-950"
+                    : "text-[#1456a0] hover:text-blue-950"
+              )}
+            >
+              <span
+                className={cn(
+                  "w-2 h-2 rounded-full",
+                  filtro === "em_preparo"
+                    ? "bg-white"
+                    : ehAcaiteria
+                      ? "bg-[#54236F]"
+                      : "bg-[#1456a0]"
+                )}
+              />
+              {ehAcaiteria ? "Em montagem" : "Em preparo"} ({pedidosEmPreparo.length})
             </button>
             <button
               type="button"
@@ -662,12 +842,15 @@ export function KdsView({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 items-start">
             {listaExibicao.map((ped) => {
               const ehAFazer = ped.status === "a_fazer";
+              const ehEmPreparo = ped.status === "em_preparo";
+              const emProducao = ehAFazer || ehEmPreparo;
+              const ehAcaiCard = ehAcaiteria || ped.tipoEstacao === "montagem_acai";
               const minutosDecorridos = calcularMinutosDecorridos(ped, agoraMs);
               const tempoMaxEstimado = Math.max(0, ...ped.itens.map((i) => i.tempoPreparoEstimado || 0));
               const limiteCritico = tempoMaxEstimado > 0 ? Math.max(tempoMaxEstimado, 15) : 20;
-              const slaCritico = ehAFazer && minutosDecorridos !== null && minutosDecorridos >= limiteCritico;
+              const slaCritico = emProducao && minutosDecorridos !== null && minutosDecorridos >= limiteCritico;
               const slaAtencao =
-                ehAFazer &&
+                emProducao &&
                 !slaCritico &&
                 minutosDecorridos !== null &&
                 minutosDecorridos >= 10;
@@ -675,33 +858,48 @@ export function KdsView({
               return (
                 <div
                   key={ped.id}
-                  className={`flex flex-col rounded-3xl border overflow-hidden transition-all ${
+                  className={cn(
+                    "flex flex-col rounded-3xl border overflow-hidden transition-all bg-white",
                     slaCritico
-                      ? "bg-white border-destructive shadow-lg ring-2 ring-destructive/25"
-                      : ehAFazer
-                      ? "bg-white border-amber-300 shadow-lg shadow-amber-950/5 ring-1 ring-amber-400/20"
-                      : "bg-white border-emerald-300 shadow-xs"
-                  }`}
+                      ? "border-destructive shadow-lg ring-2 ring-destructive/25"
+                      : ehEmPreparo
+                        ? ehAcaiCard
+                          ? "border-purple-400 shadow-lg shadow-purple-950/5 ring-1 ring-purple-400/25"
+                          : "border-sky-400 shadow-lg shadow-sky-950/5 ring-1 ring-sky-400/25"
+                        : ehAFazer
+                          ? "border-amber-300 shadow-lg shadow-amber-950/5 ring-1 ring-amber-400/20"
+                          : "border-emerald-300 shadow-xs"
+                  )}
                 >
                   {/* CABEÇALHO DO CARD (Mesa e Nome do Cliente) */}
                   <div
-                    className={`p-4 flex items-center justify-between gap-2 border-b ${
+                    className={cn(
+                      "p-4 flex items-center justify-between gap-2 border-b",
                       slaCritico
                         ? "bg-red-50 border-red-200 text-red-950"
-                        : ehAFazer
-                        ? "bg-amber-50 border-amber-200 text-amber-950"
-                        : "bg-emerald-50 border-emerald-200 text-emerald-950"
-                    }`}
+                        : ehEmPreparo
+                          ? ehAcaiCard
+                            ? "bg-purple-50 border-purple-200 text-purple-950"
+                            : "bg-sky-50 border-sky-200 text-sky-950"
+                          : ehAFazer
+                            ? "bg-amber-50 border-amber-200 text-amber-950"
+                            : "bg-emerald-50 border-emerald-200 text-emerald-950"
+                    )}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-lg tabular-nums shrink-0 ${
+                        className={cn(
+                          "w-10 h-10 rounded-2xl flex items-center justify-center font-bold text-lg tabular-nums shrink-0 shadow-xs",
                           slaCritico
-                            ? "bg-destructive text-destructive-foreground shadow-xs"
-                            : ehAFazer
-                            ? "bg-amber-400 text-neutral-950 shadow-xs"
-                            : "bg-emerald-700 text-white shadow-xs"
-                        }`}
+                            ? "bg-destructive text-destructive-foreground"
+                            : ehEmPreparo
+                              ? ehAcaiCard
+                                ? "bg-[#54236F] text-white"
+                                : "bg-[#1456a0] text-white"
+                              : ehAFazer
+                                ? "bg-amber-400 text-neutral-950"
+                                : "bg-emerald-700 text-white"
+                        )}
                       >
                         {ped.mesa}
                       </div>
@@ -712,6 +910,18 @@ export function KdsView({
                         <h3 className="text-base font-bold text-neutral-900 leading-tight truncate">
                           {ped.nomeCliente}
                         </h3>
+                        {ehEmPreparo && (
+                          <span
+                            className={cn(
+                              "inline-block mt-0.5 text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full",
+                              ehAcaiCard
+                                ? "bg-[#54236F] text-white"
+                                : "bg-[#1456a0] text-white"
+                            )}
+                          >
+                            {ehAcaiCard ? "EM MONTAGEM" : "EM PREPARO"}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -720,7 +930,7 @@ export function KdsView({
                         <Clock className="w-3.5 h-3.5" />
                         <span>{ped.horario}</span>
                       </div>
-                      {ehAFazer && minutosDecorridos !== null && (
+                      {emProducao && minutosDecorridos !== null && (
                         <span
                           className={`px-2 py-0.5 rounded-md text-xs font-bold tabular-nums ${
                             slaCritico
@@ -743,82 +953,168 @@ export function KdsView({
                     </div>
                   </div>
 
-                  {/* ITENS DO PEDIDO COM DESTAQUE EM VERMELHO PARA MODIFICADORES */}
+                  {/* ITENS DO PEDIDO */}
                   <div className="p-4 flex-1 space-y-3.5 divide-y divide-neutral-100">
-                    {ped.itens.map((it, idx) => (
-                      <div key={idx} className={idx > 0 ? "pt-3.5" : ""}>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-start gap-2 min-w-0 flex-1">
-                            <span className="w-6 h-6 mt-0.5 rounded-lg bg-neutral-100 border border-neutral-200 text-neutral-900 font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
-                              {it.quantidade}x
-                            </span>
-                            <div className="min-w-0 flex-1 space-y-1.5">
-                              <span className="text-sm font-bold text-neutral-900 leading-snug block break-words">
-                                {it.nome}
+                    {ped.itens.map((it, idx) => {
+                      const snap = it.composicaoSnapshot;
+                      const temSnapshot = Boolean(
+                        snap &&
+                          (snap.tamanho ||
+                            snap.base ||
+                            (snap.incluidos && snap.incluidos.length > 0) ||
+                            (snap.adicionaisPagos && snap.adicionaisPagos.length > 0) ||
+                            (snap.outros && snap.outros.length > 0))
+                      );
+
+                      return (
+                        <div key={idx} className={idx > 0 ? "pt-3.5" : ""}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2 min-w-0 flex-1">
+                              <span className="w-6 h-6 mt-0.5 rounded-lg bg-neutral-100 border border-neutral-200 text-neutral-900 font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
+                                {it.quantidade}x
                               </span>
-                              {fichasPorItem[it.menuItemId] && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setItemFichaConsulta({
-                                      nome: it.nome,
-                                      menuItemId: it.menuItemId,
-                                    })
-                                  }
-                                  className="min-h-11 px-3 py-1.5 inline-flex items-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold transition-colors"
-                                  title="Abrir ficha técnica deste prato"
-                                >
-                                  <BookOpen className="w-3.5 h-3.5 text-amber-800" />
-                                  <span>Ver Ficha Técnica</span>
-                                </button>
-                              )}
+                              <div className="min-w-0 flex-1 space-y-1.5">
+                                <span className="text-sm font-bold text-neutral-900 leading-snug block break-words">
+                                  {it.nome}
+                                </span>
+                                {!ehAcaiteria && fichasPorItem[it.menuItemId] && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setItemFichaConsulta({
+                                        nome: it.nome,
+                                        menuItemId: it.menuItemId,
+                                      })
+                                    }
+                                    className="min-h-11 px-3 py-1.5 inline-flex items-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold transition-colors"
+                                    title="Abrir ficha técnica deste prato"
+                                  >
+                                    <BookOpen className="w-3.5 h-3.5 text-amber-800" />
+                                    <span>Ver Ficha Técnica</span>
+                                  </button>
+                                )}
+                              </div>
                             </div>
+
+                            {/* Badge Dinâmico de Tempo de Preparo */}
+                            {it.tempoPreparoEstimado && (
+                              <div
+                                className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold shrink-0 tabular-nums ${
+                                  it.tempoPreparoEstimado >= 30
+                                    ? "bg-red-50 text-red-800 border border-red-300"
+                                    : "bg-amber-50 text-amber-900 border border-amber-300"
+                                }`}
+                              >
+                                <Clock className="w-3 h-3" />
+                                <span>{it.tempoPreparoEstimado}m</span>
+                              </div>
+                            )}
                           </div>
 
-                          {/* Badge Dinâmico de Tempo de Preparo */}
-                          {it.tempoPreparoEstimado && (
-                            <div
-                              className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold shrink-0 tabular-nums ${
-                                it.tempoPreparoEstimado >= 30
-                                  ? "bg-red-50 text-red-800 border border-red-300"
-                                  : "bg-amber-50 text-amber-900 border border-amber-300"
-                              }`}
-                            >
-                              <Clock className="w-3 h-3" />
-                              <span>{it.tempoPreparoEstimado}m</span>
+                          {/* Composição Estruturada (Tamanho → Base → Inclusos → Adicionais) */}
+                          {temSnapshot && snap ? (
+                            <div className="mt-2.5 pl-8 space-y-1.5">
+                              <div className="flex flex-wrap gap-1.5">
+                                {snap.tamanho && (
+                                  <span className="px-2.5 py-1 rounded-lg bg-[#54236F] text-white text-xs font-bold">
+                                    Tamanho: {snap.tamanho}
+                                  </span>
+                                )}
+                                {snap.base && (
+                                  <span className="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-300 text-purple-950 text-xs font-bold">
+                                    Base: {snap.base}
+                                  </span>
+                                )}
+                              </div>
+                              {snap.incluidos && snap.incluidos.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 w-full">
+                                    Complementos incluídos
+                                  </span>
+                                  {snap.incluidos.map((inc, incIdx) => (
+                                    <span
+                                      key={incIdx}
+                                      className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold"
+                                    >
+                                      {inc}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              {snap.adicionaisPagos && snap.adicionaisPagos.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 w-full">
+                                    Adicionais pagos
+                                  </span>
+                                  {snap.adicionaisPagos.map((add, addIdx) => (
+                                    <span
+                                      key={addIdx}
+                                      className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold"
+                                    >
+                                      {add.quantidade > 1 ? `${add.quantidade}x ` : ""}
+                                      {add.nome}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              {snap.outros && snap.outros.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {snap.outros.map((outro, oIdx) => (
+                                    <span
+                                      key={oIdx}
+                                      className="px-2 py-0.5 rounded-md bg-neutral-100 border border-neutral-200 text-neutral-800 text-xs font-semibold"
+                                    >
+                                      {outro.grupo}: {outro.quantidade > 1 ? `${outro.quantidade}x ` : ""}
+                                      {outro.opcao}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            it.modificadores &&
+                            it.modificadores.length > 0 && (
+                              <div className="mt-2 pl-8 space-y-1">
+                                {it.modificadores.map((mod, mIdx) => (
+                                  <div
+                                    key={mIdx}
+                                    className="inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#123b68] text-xs font-bold uppercase tracking-wider mr-1.5 mb-1"
+                                  >
+                                    <span>{mod.grupo}:</span>
+                                    <span className="underline decoration-[#1456a0]">
+                                      {mod.quantidade && mod.quantidade > 1 ? `${mod.quantidade}x ` : ""}
+                                      {mod.opcao}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )
+                          )}
+
+                          {/* Observações */}
+                          {it.observacoes && (
+                            <div className="mt-1.5 pl-8">
+                              <span className="text-xs font-semibold text-amber-900 italic bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-300 block break-words">
+                                Obs: {it.observacoes}
+                              </span>
                             </div>
                           )}
                         </div>
+                      );
+                    })}
 
-                        {/* Modificadores em VERMELHO conforme especificação */}
-                        {it.modificadores && it.modificadores.length > 0 && (
-                          <div className="mt-2 pl-8 space-y-1">
-                            {it.modificadores.map((mod, mIdx) => (
-                              <div
-                                key={mIdx}
-                                className="inline-flex flex-wrap items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#123b68] text-xs font-bold uppercase tracking-wider mr-1.5 mb-1"
-                              >
-                                <span>{mod.grupo}:</span>
-                                <span className="underline decoration-[#1456a0]">{mod.opcao}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Observações da cozinha */}
-                        {it.observacoes && (
-                          <div className="mt-1.5 pl-8">
-                            <span className="text-xs font-semibold text-amber-900 italic bg-amber-50 px-2.5 py-1.5 rounded-lg border border-amber-300 block break-words">
-                              Obs: {it.observacoes}
-                            </span>
-                          </div>
-                        )}
+                    {ped.temItensEntregaDireta && ped.itensEntregaDireta && ped.itensEntregaDireta.length > 0 && (
+                      <div className="pt-3 text-xs text-sky-900 bg-sky-50/70 border border-sky-200 rounded-xl p-2.5">
+                        <span className="font-bold block">Pedido misto • também possui itens prontos (salão):</span>
+                        <span className="text-sky-800">
+                          {ped.itensEntregaDireta.map((d) => `${d.quantidade}x ${d.nome}`).join(", ")}
+                        </span>
                       </div>
-                    ))}
+                    )}
                   </div>
 
-                  {/* AÇÕES: IMPRIMIR CUPOM TÉRMICO E MARCHAR */}
-                  <div className="p-3.5 bg-neutral-50/80 border-t border-neutral-100 flex items-center gap-2">
+                  {/* AÇÕES: IMPRIMIR CUPOM TÉRMICO E AVANÇAR STATUS (4 ESTADOS) */}
+                  <div className="p-3.5 bg-neutral-50/80 border-t border-neutral-100 flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
@@ -831,27 +1127,55 @@ export function KdsView({
                       <span className="hidden sm:inline text-xs font-bold">Imprimir</span>
                     </Button>
 
-                    <Button
-                      type="button"
-                      onClick={() => (ehAFazer ? handleMarchar(ped.id) : handleServir(ped.id))}
-                      className={`min-w-0 flex-1 h-12 px-3 rounded-2xl font-bold text-xs sm:text-sm tracking-tight shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 ${
-                        ehAFazer
-                          ? "bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/20"
-                          : "bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-700/20"
-                      }`}
-                    >
-                      {ehAFazer ? (
-                        <>
-                          <ChefHat className="w-4 h-4 shrink-0" />
-                          <span className="truncate">PRONTO PARA RETIRADA</span>
-                        </>
-                      ) : (
-                        <>
+                    {ehAFazer ? (
+                      <>
+                        <Button
+                          type="button"
+                          onClick={() => handleIniciarPreparo(ped.id)}
+                          className={cn(
+                            "min-w-0 flex-1 h-12 px-3 rounded-2xl font-bold text-xs sm:text-sm tracking-tight shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 text-white",
+                            ehAcaiCard
+                              ? "bg-[#54236F] hover:bg-[#431b59] shadow-purple-900/20"
+                              : "bg-[#1456a0] hover:bg-[#0f4582] shadow-blue-900/20"
+                          )}
+                        >
+                          <Play className="w-4 h-4 shrink-0 fill-current" />
+                          <span className="truncate">
+                            {ehAcaiCard ? "Iniciar montagem" : "Iniciar preparo"}
+                          </span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => handleMarchar(ped.id)}
+                          className="h-12 px-3 rounded-2xl border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-1 shrink-0"
+                          title={ehAcaiCard ? "Concluir montagem diretamente" : "PRONTO PARA RETIRADA"}
+                        >
                           <CheckCircle className="w-4 h-4 shrink-0" />
-                          <span className="truncate">Servir (Entregue)</span>
-                        </>
-                      )}
-                    </Button>
+                          <span>Pronto</span>
+                        </Button>
+                      </>
+                    ) : ehEmPreparo ? (
+                      <Button
+                        type="button"
+                        onClick={() => handleMarchar(ped.id)}
+                        className="min-w-0 flex-1 h-12 px-3 rounded-2xl font-bold text-xs sm:text-sm tracking-tight shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-700/20"
+                      >
+                        <ChefHat className="w-4 h-4 shrink-0" />
+                        <span className="truncate">
+                          {ehAcaiCard ? "Finalizar montagem" : "PRONTO PARA RETIRADA"}
+                        </span>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        onClick={() => handleServir(ped.id)}
+                        className="min-w-0 flex-1 h-12 px-3 rounded-2xl font-bold text-xs sm:text-sm tracking-tight shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-700/20"
+                      >
+                        <CheckCircle className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Marcar entregue</span>
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -867,6 +1191,83 @@ export function KdsView({
         menuItem={itemFichaConsulta ? cardapioPorId[itemFichaConsulta.menuItemId] : null}
         ficha={itemFichaConsulta ? fichasPorItem[itemFichaConsulta.menuItemId] : null}
       />
+
+      {/* MODAL RÁPIDO DE DISPONIBILIDADE DE INGREDIENTES (1 TOQUE) */}
+      <Dialog open={modalIngredientesAberto} onOpenChange={setModalIngredientesAberto}>
+        <DialogContent className="w-[94vw] max-w-lg rounded-3xl bg-white text-neutral-900 border-neutral-200 max-h-[85dvh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="px-5 pt-5 pb-3 border-b border-neutral-100">
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[#54236F]" />
+              <span>Disponibilidade de Ingredientes</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-neutral-500">
+              Pause rapidamente itens em falta na bancada. O cardápio dos clientes é atualizado na hora.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="px-5 pt-3">
+            <div className="flex items-center gap-2 px-3 rounded-xl border border-neutral-200 bg-neutral-50">
+              <Search className="w-4 h-4 text-neutral-400 shrink-0" />
+              <Input
+                value={buscaIngrediente}
+                onChange={(e) => setBuscaIngrediente(e.target.value)}
+                placeholder="Buscar base, complemento ou adicional..."
+                className="border-none bg-transparent shadow-none focus-visible:ring-0 h-10 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            {opcoesFiltradasIngrediente.length === 0 ? (
+              <div className="py-8 text-center text-xs text-neutral-500">
+                Nenhum ingrediente cadastrado na biblioteca compartilhada.
+              </div>
+            ) : (
+              (["base", "complemento", "adicional", "tamanho", "outro"] as TipoOpcaoComposicaoGlobal[]).map(
+                (tipo) => {
+                  const grupoOps = opcoesFiltradasIngrediente.filter((op) => op.tipo === tipo);
+                  if (grupoOps.length === 0) return null;
+                  return (
+                    <div key={tipo} className="space-y-2">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-500">
+                        {ROTULOS_TIPO_INGREDIENTE[tipo]}
+                      </h4>
+                      <div className="space-y-1.5">
+                        {grupoOps.map((op) => (
+                          <div
+                            key={op.id}
+                            className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-neutral-200 bg-white"
+                          >
+                            <div className="min-w-0">
+                              <span
+                                className={cn(
+                                  "text-sm font-bold block truncate",
+                                  op.ativo ? "text-neutral-900" : "text-neutral-400 line-through"
+                                )}
+                              >
+                                {op.nome}
+                              </span>
+                              <span className="text-[11px] font-semibold text-neutral-500">
+                                {op.ativo ? "Disponível na bancada" : "Pausado (em falta)"}
+                              </span>
+                            </div>
+                            <Switch
+                              checked={op.ativo}
+                              disabled={alternandoIngredienteId === op.id || isSandbox}
+                              onCheckedChange={() => handleAlternarIngrediente(op)}
+                              aria-label={`Alternar disponibilidade de ${op.nome}`}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+              )
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

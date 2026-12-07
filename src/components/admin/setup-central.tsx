@@ -16,11 +16,14 @@ import {
   ExternalLink,
   Loader2,
   MessageCircle,
+  Plus,
   Printer,
   QrCode,
+  Scale,
   SlidersHorizontal,
   Sparkles,
   Store,
+  Trash2,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
@@ -34,7 +37,27 @@ import { SetupMesas } from "./setup-mesas";
 import { GestaoEquipe } from "./gestao-equipe";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { TipoChavePix } from "@/types";
+import { Switch } from "@/components/ui/switch";
+import type {
+  ConfigSelfService,
+  EspecializacaoId,
+  ModalidadeSelfService,
+  TaraRecipienteSelfService,
+  TipoChavePix,
+} from "@/types";
+import {
+  ESPECIALIZACOES,
+  ESPECIALIZACOES_VALIDAS,
+  normalizarEspecializacao,
+} from "@/lib/especializacoes";
+import { normalizarConfigSelfService } from "@/lib/self-service-engine";
+
+const TARAS_PADRAO_ACAITERIA: TaraRecipienteSelfService[] = [
+  { id: "copo_300", nome: "Copo 300ml", taraGramas: 15 },
+  { id: "copo_500", nome: "Copo 500ml", taraGramas: 22 },
+  { id: "tigela_m", nome: "Tigela Média", taraGramas: 38 },
+  { id: "tigela_g", nome: "Tigela Grande", taraGramas: 55 },
+];
 
 export type SecaoSetup = "mesas" | "equipe" | "pagamentos" | "loja";
 
@@ -104,6 +127,14 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
     restaurante?.configuracoes?.modoFilaKds || "sequencial"
   );
   const [whatsappLoja, setWhatsappLoja] = useState<string>(restaurante?.whatsapp || "");
+  const [especializacaoLocal, setEspecializacaoLocal] = useState<EspecializacaoId>(() =>
+    normalizarEspecializacao(restaurante?.especializacao)
+  );
+  const [salvandoEspecializacao, setSalvandoEspecializacao] = useState(false);
+  const [ssConfig, setSsConfig] = useState<ConfigSelfService>(() =>
+    normalizarConfigSelfService(restaurante?.configuracoes?.selfService)
+  );
+  const [salvandoSelfService, setSalvandoSelfService] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [salvandoWhatsapp, setSalvandoWhatsapp] = useState(false);
   const [baixandoCartao, setBaixandoCartao] = useState(false);
@@ -118,6 +149,8 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
     setPixBeneficiario(cfg?.pixConfig?.beneficiario || restaurante.nome || "");
     setPixCidade(cfg?.pixConfig?.cidade || restaurante.municipio || "");
     setTaxaServico(cfg?.taxaServico !== undefined ? cfg.taxaServico : 10);
+    setEspecializacaoLocal(normalizarEspecializacao(restaurante.especializacao));
+    setSsConfig(normalizarConfigSelfService(cfg?.selfService));
     setPermitirPagamentoAntecipado(Boolean(cfg?.permitirPagamentoAntecipado));
     setModoOperacao(cfg?.modoOperacao || "hibrido");
     setModoFilaKds(cfg?.modoFilaKds || "sequencial");
@@ -219,6 +252,77 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
     const slugSeguro = restaurante?.slug ? encodeURIComponent(restaurante.slug) : "";
     return slugSeguro ? `${origem}/r/${slugSeguro}` : `${origem}/r/cardapio`;
   })();
+
+  const handleSalvarEspecializacao = async (novaEsp: EspecializacaoId) => {
+    if (!user || novaEsp === especializacaoLocal) return;
+    setSalvandoEspecializacao(true);
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch("/api/admin/especializacao", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ especializacao: novaEsp }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || "Não foi possível atualizar a especialização.");
+      }
+      setEspecializacaoLocal(novaEsp);
+      notificarToast(
+        `Especialização alterada para ${ESPECIALIZACOES[novaEsp].nome}.`,
+        "sucesso"
+      );
+    } catch (err) {
+      notificarToast(
+        err instanceof Error ? err.message : "Erro ao salvar especialização.",
+        "erro"
+      );
+    } finally {
+      setSalvandoEspecializacao(false);
+    }
+  };
+
+  const handleAlternarModalidadeSs = (mod: ModalidadeSelfService) => {
+    setSsConfig((prev) => {
+      const existe = prev.modalidadesAtivas.includes(mod);
+      const proximas = existe
+        ? prev.modalidadesAtivas.filter((m) => m !== mod)
+        : [...prev.modalidadesAtivas, mod];
+      return { ...prev, modalidadesAtivas: proximas };
+    });
+  };
+
+  const handleSalvarSelfService = async () => {
+    if (!user) return;
+    setSalvandoSelfService(true);
+    try {
+      const idToken = await user.getIdToken();
+      const res = await fetch("/api/admin/self-service", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ selfService: ssConfig }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || "Não foi possível salvar a configuração de self-service.");
+      }
+      setSsConfig(normalizarConfigSelfService(data.selfService));
+      notificarToast("Configuração de Self-Service Assistido salva com sucesso.", "sucesso");
+    } catch (err) {
+      notificarToast(
+        err instanceof Error ? err.message : "Não foi possível salvar o self-service.",
+        "erro"
+      );
+    } finally {
+      setSalvandoSelfService(false);
+    }
+  };
 
   const handleSalvarWhatsapp = async () => {
     if (!user) return;
@@ -802,6 +906,348 @@ export function SetupCentral({ secaoInicial }: SetupCentralProps) {
         {/* SEÇÃO 4: LOJA & OPERAÇÃO (CARDS TÁTEIS + WHATSAPP + CARTÃO PNG + 80MM) */}
         {secao === "loja" && (
           <div className="space-y-5">
+            {/* Especialização do Estabelecimento */}
+            <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-[#1456a0]" />
+                  <div>
+                    <h2 className="text-base font-black text-[#0f2942]">
+                      Especialização do Estabelecimento
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-500">
+                      Define o motor de montagem, fluxos operacionais permitidos e sugestões de cardápio.
+                    </p>
+                  </div>
+                </div>
+                {salvandoEspecializacao && (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#1456a0]" />
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {ESPECIALIZACOES_VALIDAS.map((espId) => {
+                  const cfgEsp = ESPECIALIZACOES[espId];
+                  const ativo = especializacaoLocal === espId;
+                  return (
+                    <button
+                      key={espId}
+                      type="button"
+                      disabled={salvandoEspecializacao}
+                      onClick={() => void handleSalvarEspecializacao(espId)}
+                      className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                        ativo
+                          ? "border-[#1456a0] bg-[#1456a0]/8"
+                          : "border-slate-200 bg-white hover:border-[#1456a0]/40"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-black text-[#0f2942]">
+                          {cfgEsp.nome}
+                        </span>
+                        {ativo && <Check className="w-4 h-4 text-[#1456a0]" />}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1 leading-snug">
+                        {cfgEsp.descricaoCurta}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Self-Service Assistido (Buffet / Balança) */}
+            {!ehPlanoEssencial && (especializacaoLocal === "acaiteria" || ssConfig.ativo) && (
+              <section className="rounded-3xl bg-white border border-purple-200 p-5 sm:p-6 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Scale className="w-5 h-5 text-[#54236F]" />
+                    <div>
+                      <h2 className="text-base font-black text-[#0f2942]">
+                        Self-Service Assistido (Buffet / Balança)
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-500">
+                        Cliente apresenta o QR da comanda; funcionário confere peso/valor e lança na mesma comanda.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-700">
+                      {ssConfig.ativo ? "Ativo" : "Desativado"}
+                    </span>
+                    <Switch
+                      checked={ssConfig.ativo}
+                      onCheckedChange={(checked) =>
+                        setSsConfig((prev) => ({
+                          ...prev,
+                          ativo: checked,
+                          modalidadesAtivas:
+                            checked && prev.modalidadesAtivas.length === 0
+                              ? ["peso"]
+                              : prev.modalidadesAtivas,
+                        }))
+                      }
+                      aria-label="Ativar Self-Service Assistido"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3 pt-1 border-t border-slate-100">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block mb-2">
+                      Modalidades de Cobrança Habilitadas
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {[
+                        { id: "peso" as const, nome: "Por Peso (R$/kg)", desc: "Peso bruto - tara no servidor" },
+                        { id: "preco_fixo" as const, nome: "Preço Fixo", desc: "Por pessoa ou buffet livre" },
+                        { id: "unidade" as const, nome: "Por Unidade", desc: "Copo ou pote padrão" },
+                      ].map((m) => {
+                        const selecionada = ssConfig.modalidadesAtivas.includes(m.id);
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => handleAlternarModalidadeSs(m.id)}
+                            className={`p-3 rounded-2xl border-2 text-left transition-all ${
+                              selecionada
+                                ? "border-[#54236F] bg-purple-50/70"
+                                : "border-slate-200 bg-white hover:border-purple-300"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-[#0f2942]">{m.nome}</span>
+                              {selecionada && <Check className="w-4 h-4 text-[#54236F]" />}
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-0.5">{m.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Preços das Modalidades Ativas */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {ssConfig.modalidadesAtivas.includes("peso") && (
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-700">Preço por Kg (R$)</label>
+                        <Input
+                          type="number"
+                          step="0.10"
+                          min="0"
+                          value={ssConfig.precoKg || ""}
+                          onChange={(e) =>
+                            setSsConfig((prev) => ({
+                              ...prev,
+                              precoKg: Number(e.target.value) || 0,
+                            }))
+                          }
+                          placeholder="Ex.: 69.90"
+                          className="h-10 rounded-xl"
+                        />
+                      </div>
+                    )}
+                    {ssConfig.modalidadesAtivas.includes("preco_fixo") && (
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-700">Valor Preço Fixo (R$)</label>
+                        <Input
+                          type="number"
+                          step="0.10"
+                          min="0"
+                          value={ssConfig.precoFixo || ""}
+                          onChange={(e) =>
+                            setSsConfig((prev) => ({
+                              ...prev,
+                              precoFixo: Number(e.target.value) || 0,
+                            }))
+                          }
+                          placeholder="Ex.: 29.90"
+                          className="h-10 rounded-xl"
+                        />
+                      </div>
+                    )}
+                    {ssConfig.modalidadesAtivas.includes("unidade") && (
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-700">Valor Unitário (R$)</label>
+                        <Input
+                          type="number"
+                          step="0.10"
+                          min="0"
+                          value={ssConfig.precoUnidade || ""}
+                          onChange={(e) =>
+                            setSsConfig((prev) => ({
+                              ...prev,
+                              precoUnidade: Number(e.target.value) || 0,
+                            }))
+                          }
+                          placeholder="Ex.: 18.00"
+                          className="h-10 rounded-xl"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Taras de Recipientes (quando Por Peso ativo) */}
+                  {ssConfig.modalidadesAtivas.includes("peso") && (
+                    <div className="space-y-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800">
+                          Taras de Recipientes (desconto automático em gramas)
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setSsConfig((prev) => ({
+                                ...prev,
+                                tarasRecipientes: TARAS_PADRAO_ACAITERIA,
+                              }))
+                            }
+                            className="h-8 text-[11px] font-bold rounded-lg"
+                          >
+                            Carregar taras padrão
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              setSsConfig((prev) => ({
+                                ...prev,
+                                tarasRecipientes: [
+                                  ...prev.tarasRecipientes,
+                                  {
+                                    id: `recip_${Date.now().toString(36)}`,
+                                    nome: "Novo recipiente",
+                                    taraGramas: 20,
+                                  },
+                                ],
+                              }))
+                            }
+                            className="h-8 text-[11px] font-bold rounded-lg"
+                          >
+                            <Plus className="w-3.5 h-3.5 mr-1" />
+                            Recipiente
+                          </Button>
+                        </div>
+                      </div>
+
+                      {ssConfig.tarasRecipientes.length === 0 ? (
+                        <p className="text-xs text-slate-500">
+                          Nenhuma tara cadastrada. O funcionário poderá informar a tara em gramas na hora.
+                        </p>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {ssConfig.tarasRecipientes.map((tara, idx) => (
+                            <div key={tara.id} className="flex items-center gap-2">
+                              <Input
+                                value={tara.nome}
+                                onChange={(e) =>
+                                  setSsConfig((prev) => ({
+                                    ...prev,
+                                    tarasRecipientes: prev.tarasRecipientes.map((item, i) =>
+                                      i === idx ? { ...item, nome: e.target.value } : item
+                                    ),
+                                  }))
+                                }
+                                placeholder="Nome (ex.: Copo 500ml)"
+                                className="h-9 text-xs bg-white rounded-lg flex-1"
+                              />
+                              <Input
+                                type="number"
+                                min="0"
+                                max="2000"
+                                value={tara.taraGramas}
+                                onChange={(e) =>
+                                  setSsConfig((prev) => ({
+                                    ...prev,
+                                    tarasRecipientes: prev.tarasRecipientes.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, taraGramas: Math.max(0, Math.round(Number(e.target.value) || 0)) }
+                                        : item
+                                    ),
+                                  }))
+                                }
+                                placeholder="g"
+                                className="h-9 w-24 text-xs bg-white rounded-lg tabular-nums"
+                              />
+                              <span className="text-xs text-slate-500 font-semibold">g</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSsConfig((prev) => ({
+                                    ...prev,
+                                    tarasRecipientes: prev.tarasRecipientes.filter((_, i) => i !== idx),
+                                  }))
+                                }
+                                aria-label={`Remover ${tara.nome}`}
+                                className="size-9 rounded-lg text-slate-500 hover:text-red-700 hover:bg-red-50 flex items-center justify-center"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Complementos do menu + Info do buffet */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                      <div>
+                        <span className="text-xs font-bold text-slate-800 block">
+                          Permitir pedidos complementares do cardápio na mesma comanda (Híbrido)
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          Ex.: águas, sucos e adicionais do cardápio consolidados junto ao buffet.
+                        </span>
+                      </div>
+                      <Switch
+                        checked={ssConfig.permitirComplementosMenu}
+                        onCheckedChange={(checked) =>
+                          setSsConfig((prev) => ({ ...prev, permitirComplementosMenu: checked }))
+                        }
+                        aria-label="Permitir pedidos complementares no self-service"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-slate-700">
+                        Orientações do Buffet para o Cliente (opcional)
+                      </label>
+                      <Input
+                        value={ssConfig.descricaoBuffet || ""}
+                        onChange={(e) =>
+                          setSsConfig((prev) => ({ ...prev, descricaoBuffet: e.target.value }))
+                        }
+                        placeholder="Ex.: Sirva-se à vontade e apresente seu QR Code na balança antes de voltar à mesa."
+                        className="h-10 rounded-xl text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    disabled={salvandoSelfService}
+                    onClick={() => void handleSalvarSelfService()}
+                    className="w-full sm:w-auto min-h-11 px-5 rounded-xl bg-[#54236F] hover:bg-[#431b59] text-white font-bold text-xs sm:text-sm"
+                  >
+                    {salvandoSelfService ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
+                        Salvando Self-Service...
+                      </>
+                    ) : (
+                      "Salvar Self-Service"
+                    )}
+                  </Button>
+                </div>
+              </section>
+            )}
+
             {/* WhatsApp Comercial (usado no Modo Vitrine do Plano Essencial e contato direto) */}
             <section className="rounded-3xl bg-white border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
               <div className="flex items-center gap-2">

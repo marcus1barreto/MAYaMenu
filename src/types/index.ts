@@ -7,6 +7,87 @@ export type ModoOperacao = 'com_garcom' | 'hibrido' | 'balcao';
 export type ModoFilaKds = 'sequencial' | 'agrupamento';
 export type SetorQrAcesso = 'cozinha' | 'garcom' | 'admin';
 
+export type EspecializacaoId = 'padrao' | 'acaiteria';
+export type PerfilOperacionalProduto =
+  | 'pronto_entrega'
+  | 'montado_especializacao'
+  | 'preparo_cozinha'
+  | 'complementar_direto';
+export type PapelGrupoComposicao =
+  | 'tamanho'
+  | 'base'
+  | 'complemento_incluido'
+  | 'adicional_pago'
+  | 'generico';
+export type TipoOpcaoComposicaoGlobal =
+  | 'tamanho'
+  | 'base'
+  | 'complemento'
+  | 'adicional'
+  | 'outro';
+
+export interface OpcaoComposicaoGlobal {
+  id: string;
+  nome: string;
+  tipo: TipoOpcaoComposicaoGlobal;
+  descricao?: string;
+  fotoUrl?: string;
+  precoAdicionalPadrao: number;
+  ativo: boolean;
+  ordem?: number;
+  atualizadoEm?: string;
+}
+
+export interface LimiteGrupoPorTamanho {
+  minimo?: number;
+  maximo?: number;
+  inclusosGratis?: number;
+}
+
+export type ModalidadeSelfService = 'peso' | 'preco_fixo' | 'unidade';
+
+export interface TaraRecipienteSelfService {
+  id: string;
+  nome: string;
+  taraGramas: number;
+}
+
+export interface ConfigSelfService {
+  ativo: boolean;
+  modalidadesAtivas: ModalidadeSelfService[];
+  precoKg: number;
+  precoFixo: number;
+  precoUnidade: number;
+  descricaoBuffet?: string;
+  tarasRecipientes: TaraRecipienteSelfService[];
+  permitirComplementosMenu: boolean;
+}
+
+export interface SelfServiceLancamentoSnapshot {
+  modalidade: ModalidadeSelfService;
+  pesoBrutoG?: number;
+  taraG?: number;
+  pesoLiquidoG?: number;
+  taraRecipienteNome?: string;
+  precoKgAplicado?: number;
+  precoUnitarioAplicado?: number;
+  quantidade?: number;
+  valorCalculado: number;
+  conferidoPorUid: string;
+  conferidoPorNome?: string;
+  conferidoEm: string;
+  observacao?: string;
+  corrigindoPedidoId?: string;
+}
+
+export interface ComposicaoItemSnapshot {
+  tamanho?: string;
+  base?: string;
+  incluidos?: string[];
+  adicionaisPagos?: Array<{ nome: string; quantidade: number; precoUnitario: number }>;
+  outros?: Array<{ grupo: string; opcao: string; quantidade: number; precoUnitario: number }>;
+}
+
 export interface AcessoSetorStatus {
   ativo?: boolean;
   versao?: number;
@@ -40,6 +121,7 @@ export interface Restaurante {
   ownerId: string; // ID do Firebase Auth do lojista
   identidadeEstabelecimento?: string; // Ex: "MY-90326447"
   whatsapp?: string; // WhatsApp comercial para contato/pedidos no Modo Vitrine
+  especializacao?: EspecializacaoId; // Especialização do estabelecimento (ex: 'padrao' | 'acaiteria')
   slug: string; // Ex: "burger-do-marcus"
   nome: string;
   uf?: string; // UF padronizada (ex: "SP", "RJ", "MG") — semente silenciosa
@@ -114,6 +196,7 @@ export interface Restaurante {
     taxaServico?: number; // Percentual da taxa de serviço (padrão: 10)
     suspenso?: boolean;
     pixConfig?: PixConfig;
+    selfService?: ConfigSelfService;
   };
 }
 
@@ -138,6 +221,7 @@ export interface MenuItem {
   ativo: boolean; // Para pausar itens esgotados rapidamente
   ordem?: number; // Posição de ordenação tátil dentro da categoria ou cardápio
   tempoPreparoEstimado?: number; // Em minutos para otimização de KDS/cozinha
+  perfilOperacional?: PerfilOperacionalProduto; // Como o item é operado dentro da especialização
   grupoModificadores?: GrupoModificador[];
   // Integração B2B / Patrocinador Master
   origemPatrocinadorId?: string;
@@ -172,6 +256,14 @@ export interface OpcaoModificador {
   id?: string;
   nome: string;
   precoAdicional: number;
+  ativo?: boolean;
+  ordem?: number;
+  descricao?: string;
+  fotoUrl?: string;
+  maxQuantidade?: number;
+  opcaoGlobalId?: string;
+  incompativelCom?: string[];
+  requerOpcao?: string[];
 }
 
 export interface GrupoModificador {
@@ -180,7 +272,25 @@ export interface GrupoModificador {
   obrigatorio: boolean;
   minimo: number; // Mínimo de opções que o cliente precisa marcar
   maximo: number; // Máximo de opções permitidas (1 = comportamento de "radio")
+  papel?: PapelGrupoComposicao;
+  ordem?: number;
+  permiteRepeticao?: boolean;
+  inclusosGratis?: number;
+  precoExcedente?: number;
+  limitesPorTamanho?: Record<string, LimiteGrupoPorTamanho>;
   opcoes: OpcaoModificador[];
+}
+
+export interface ModificadorSelecionadoPedido {
+  grupo: string;
+  opcao: string;
+  precoAdicional?: number;
+  grupoId?: string;
+  papel?: PapelGrupoComposicao;
+  opcaoId?: string;
+  opcaoGlobalId?: string;
+  quantidade?: number;
+  incluidoNoPreco?: boolean;
 }
 
 export interface ItemPedido {
@@ -188,12 +298,15 @@ export interface ItemPedido {
   nome: string;
   quantidade: number;
   precoFinal: number; // Preço base + modificadores escolhidos
+  precoBaseSnapshot?: number;
+  perfilOperacional?: PerfilOperacionalProduto;
+  composicaoSnapshot?: ComposicaoItemSnapshot;
   tempoPreparoEstimado?: number; // Em minutos
-  modificadores?: { grupo: string; opcao: string; precoAdicional?: number }[]; // Ex: { grupo: "Ponto da Carne", opcao: "Bem passado" }
+  modificadores?: ModificadorSelecionadoPedido[]; // Ex: { grupo: "Ponto da Carne", opcao: "Bem passado" }
   observacoes?: string; // Ex: "Sem cebola"
 }
 
-export type StatusPedido = 'a_fazer' | 'pronto' | 'entregue' | 'cancelado' | 'estornado';
+export type StatusPedido = 'a_fazer' | 'em_preparo' | 'pronto' | 'entregue' | 'cancelado' | 'estornado';
 
 // Subcoleção: /restaurantes/{restId}/mesas/{mesaId}/comandas_abertas/{clienteId}/pedidos/{pedidoId}
 // Cada envio do carrinho gera uma rodada individual enviada para a cozinha
@@ -207,6 +320,18 @@ export interface PedidoRodada {
   itens: ItemPedido[];
   subtotal: number;
   status: StatusPedido;
+  requerProducao?: boolean;
+  temItensEntregaDireta?: boolean;
+  fluxoOperacional?: 'entrega_direta' | 'montagem' | 'cozinha' | 'misto';
+  tipoEstacao?: 'montagem_acai' | 'cozinha';
+  origem?: 'cliente_menu' | 'garcom' | 'self_service';
+  selfServiceSnapshot?: SelfServiceLancamentoSnapshot;
+  lancadoPorUid?: string;
+  lancadoPorNome?: string;
+  canceladoPorUid?: string;
+  canceladoPorNome?: string;
+  motivoCancelamento?: string | null;
+  substituidoPorPedidoId?: string;
   criadoEm: Timestamp;
 }
 
@@ -353,6 +478,7 @@ export interface HistoricoSessaoMesa {
   pagaEm: any;
   liberadaEm: any;
   duracaoTotalMinutos?: number;
+  pedidosSnapshot?: Array<Record<string, unknown>>;
 }
 
 export * from "./b2b";

@@ -24,6 +24,8 @@ import confetti from "canvas-confetti";
 import { salvarVisitaLocal, gerarComprovanteHash } from "@/lib/historico-cliente";
 import { enfileirarPedidoOffline } from "@/lib/offline-queue";
 import { resolverContrasteCorPrimaria } from "@/lib/cor-contraste";
+import { normalizarEspecializacao } from "@/lib/especializacoes";
+import type { EspecializacaoId } from "@/types";
 import { traduzirErroUsuario } from "@/lib/formatadores";
 import { notificarToast } from "@/lib/feedback-ui";
 import cartStorage from "@/lib/cart-storage.cjs";
@@ -45,6 +47,7 @@ interface CartDrawerProps {
   slug?: string;
   restauranteNome?: string;
   corPrimaria?: string;
+  especializacao?: EspecializacaoId;
   taxaServicoPercentual?: number;
   qrCredencial?: string;
   modoVitrine?: boolean;
@@ -58,6 +61,7 @@ export function CartDrawer({
   slug = "demo",
   restauranteNome = "MAYaMenu",
   corPrimaria = "#087A35",
+  especializacao = "padrao",
   taxaServicoPercentual,
   qrCredencial,
   modoVitrine = false,
@@ -78,6 +82,7 @@ export function CartDrawer({
   const [pedidoConcluido, setPedidoConcluido] = useState(false);
   const [ticketPayloadRaw, setTicketPayloadRaw] = useState<string | null>(null);
   const [usouOffline, setUsouOffline] = useState(false);
+  const [fluxoUltimoPedido, setFluxoUltimoPedido] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   // Usamos useRef para guardar o ID do pedido. Ele sobrevive a re-renderizações 
@@ -127,7 +132,11 @@ export function CartDrawer({
         itens: itens.map((it) => ({
           menuItemId: it.menuItemId,
           quantidade: it.quantidade,
-          modificadores: it.modificadores.map((m) => ({ grupo: m.grupo, opcao: m.opcao })),
+          modificadores: it.modificadores.map((m) => ({
+            grupo: m.grupo,
+            opcao: m.opcao,
+            ...(m.quantidade && m.quantidade > 1 ? { quantidade: m.quantidade } : {}),
+          })),
           observacoes: it.observacoes,
         })),
       });
@@ -194,8 +203,13 @@ export function CartDrawer({
         nome: it.nome,
         quantidade: it.quantidade,
         precoFinal: it.precoFinal,
+        precoUnitarioEsperadoCentavos: Math.round(it.precoFinal * 100),
         tempoPreparoEstimado: it.tempoPreparoEstimado, // Mantido para o KDS Agrupamento Ágil
-        modificadores: it.modificadores.map((m) => ({ grupo: m.grupo, opcao: m.opcao })),
+        modificadores: it.modificadores.map((m) => ({
+          grupo: m.grupo,
+          opcao: m.opcao,
+          ...(m.quantidade && m.quantidade > 1 ? { quantidade: m.quantidade } : {}),
+        })),
         observacoes: it.observacoes || "",
       }));
 
@@ -253,7 +267,7 @@ export function CartDrawer({
         try {
           // 4. Envia via Cloud Function autorizada (grava comanda, pedido e kds_ticket atomicamente e com idempotência)
           const criarPedidoFn = httpsCallable(functions, "criarPedidoCliente");
-          await criarPedidoFn({
+          const respPedido = (await criarPedidoFn({
             restauranteId: idRestauranteFinal,
             slug: slug || idRestauranteFinal,
             pedidoId,
@@ -262,7 +276,9 @@ export function CartDrawer({
             nomeCliente: nomeCliente.trim(),
             itens: itensMapeados,
             subtotal,
-          });
+            subtotalEsperadoCentavos: Math.round(subtotal * 100),
+          })) as { data?: { fluxoOperacional?: string } };
+          setFluxoUltimoPedido(respPedido?.data?.fluxoOperacional || null);
           setUsouOffline(false);
         } catch (backendErr: any) {
           const code = String(backendErr?.code || "");
@@ -358,6 +374,7 @@ export function CartDrawer({
     idempotencyKey.current = gerarIdempotencyKey();
     setPedidoConcluido(false);
     setTicketPayloadRaw(null);
+    setFluxoUltimoPedido(null);
     setErro(null);
     onClose();
   };
@@ -411,7 +428,11 @@ export function CartDrawer({
                 ) : (
                   <>
                     <strong className="block font-bold mb-0.5">Comprovante Digital</strong>
-                    Seu pedido já foi enviado ao sistema. O QR Code abaixo é seu comprovante digital.
+                    {fluxoUltimoPedido === "entrega_direta"
+                      ? "Pedido confirmado para entrega direta! A equipe já foi notificada e o QR Code abaixo é seu comprovante digital."
+                      : normalizarEspecializacao(especializacao) === "acaiteria"
+                        ? "Pedido enviado para a Estação de Montagem! Acompanhe na sua comanda ou guarde o comprovante abaixo."
+                        : "Seu pedido já foi enviado ao sistema. O QR Code abaixo é seu comprovante digital."}
                   </>
                 )}
               </div>
@@ -504,7 +525,13 @@ export function CartDrawer({
                         </h4>
                         {it.modificadores.length > 0 && (
                           <p className="text-xs text-neutral-600 break-words leading-snug">
-                            {it.modificadores.map((m) => m.opcao).join(", ")}
+                            {it.modificadores
+                              .map((m) =>
+                                m.quantidade && m.quantidade > 1
+                                  ? `${m.quantidade}x ${m.opcao}`
+                                  : m.opcao
+                              )
+                              .join(", ")}
                           </p>
                         )}
                         {it.observacoes && (
