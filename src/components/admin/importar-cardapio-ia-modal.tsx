@@ -18,6 +18,7 @@ import {
   type ImportedMenuItem,
   type ImportedMenuResponse,
 } from "@/lib/menu-ai-importer";
+import { detectarDuplicados } from "@/lib/menu-duplicados";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -132,7 +133,12 @@ export function ImportarCardapioIAModal({
         );
       }
 
-      setItens(body.items);
+      const repetidos = detectarDuplicados(body.items, itensAtuais);
+      setItens(
+        body.items.map((item) =>
+          repetidos.get(item.tempId)?.desmarcar ? { ...item, selected: false } : item
+        )
+      );
       setWarnings(Array.isArray(body.warnings) ? body.warnings : []);
       setCotaRestante(
         typeof body.remainingDailyQuota === "number"
@@ -165,6 +171,9 @@ export function ImportarCardapioIAModal({
   const removerItem = (tempId: string) => {
     setItens((prev) => prev.filter((item) => item.tempId !== tempId));
   };
+
+  // Recalculado a cada edição de nome, categoria ou preço na revisão
+  const duplicidades = detectarDuplicados(itens, itensAtuais);
 
   const itensSelecionados = itens.filter(
     (item) => item.selected && item.name.trim().length > 0
@@ -405,7 +414,12 @@ export function ImportarCardapioIAModal({
                                 <span>Incluir</span>
                               </label>
 
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                {duplicidades.has(item.tempId) && (
+                                  <Badge variant="outline" className="border-amber-300 text-amber-900 bg-amber-50 text-xs font-bold">
+                                    {duplicidades.get(item.tempId)?.motivo}
+                                  </Badge>
+                                )}
                                 {semPreco && (
                                   <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
                                     Revisar preço (R$ 0,00)
