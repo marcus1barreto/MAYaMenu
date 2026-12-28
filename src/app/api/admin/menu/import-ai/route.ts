@@ -4,12 +4,10 @@ import { adminAuth, adminDb } from "@/lib/firebase-admin";
 import {
   AI_MENU_DAILY_QUOTA,
   ErroImportacaoMenuIA,
-  estruturarCardapioComFoundry,
-  extrairMarkdownComDocumentIntelligence,
-  normalizarEndpointAzure,
   validarArquivoCardapioIA,
   validarMagicBytesArquivoCardapioIA,
 } from "@/lib/menu-ai-importer";
+import { estruturarCardapioComGemini } from "@/lib/menu-ai-gemini";
 
 function obterDataHojeFortaleza(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -105,7 +103,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // 2. Validação do FormData e arquivo (antes de acionar o Azure)
+  // 2. Validação do FormData e arquivo (antes de acionar a IA)
   let formData: FormData;
   try {
     formData = await request.formData();
@@ -184,42 +182,10 @@ export async function POST(request: Request) {
     );
   }
 
-  // 4. Verifica se as variáveis do Azure estão configuradas antes de consumir cota
-  const temDocIntel = Boolean(
-    process.env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT?.trim() &&
-      process.env.AZURE_DOCUMENT_INTELLIGENCE_KEY?.trim()
-  );
-  const temFoundry = Boolean(
-    process.env.AZURE_OPENAI_ENDPOINT?.trim() &&
-      process.env.AZURE_OPENAI_API_KEY?.trim()
-  );
-  if (!temDocIntel || !temFoundry) {
+  // 4. Verifica a configuração antes de consumir cota
+  if (!process.env.GEMINI_API_KEY?.trim()) {
     return NextResponse.json(
-      {
-        error:
-          "Integração Azure incompleta no servidor. Configure AZURE_DOCUMENT_INTELLIGENCE_* e AZURE_OPENAI_*.",
-      },
-      { status: 503 }
-    );
-  }
-
-  try {
-    normalizarEndpointAzure(
-      process.env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT,
-      "AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT"
-    );
-    normalizarEndpointAzure(
-      process.env.AZURE_OPENAI_ENDPOINT,
-      "AZURE_OPENAI_ENDPOINT"
-    );
-  } catch (err) {
-    return NextResponse.json(
-      {
-        error:
-          err instanceof Error
-            ? err.message
-            : "Configuração inválida dos endpoints do Azure no servidor.",
-      },
+      { error: "Importação por IA não configurada no servidor." },
       { status: 503 }
     );
   }
@@ -264,19 +230,22 @@ export async function POST(request: Request) {
     throw err;
   }
 
-  // 6. Pipeline Azure Document Intelligence (OCR) -> Microsoft Foundry (JSON estrito)
+  // 6. Leitura e estruturação em uma única chamada ao Gemini
   try {
-    const markdownOcr = await extrairMarkdownComDocumentIntelligence(
+    const resultado = await estruturarCardapioComGemini(
       buffer,
-      fileEntry.type
-    );
-    const resultado = await estruturarCardapioComFoundry(
-      markdownOcr,
+      fileEntry.type,
       remainingDailyQuota
     );
 
     return NextResponse.json(resultado, { status: 200 });
   } catch (err) {
+    // Falha do serviço não consome a cota do restaurante (arquivo ilegível consome)
+    if (!(err instanceof ErroImportacaoMenuIA) || err.statusHttp !== 422) {
+      await usageRef
+        .update({ count: FieldValue.increment(-1) })
+        .catch((e) => console.error("Falha ao devolver cota:", e));
+    }
     console.error("Erro no importador de cardápio IA:", err);
     if (err instanceof ErroImportacaoMenuIA) {
       return NextResponse.json(
