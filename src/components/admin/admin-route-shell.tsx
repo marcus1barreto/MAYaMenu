@@ -35,6 +35,8 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
   const [sessaoDeslocada, setSessaoDeslocada] = useState(false);
   const [sessaoTopoLocalId, setSessaoTopoLocalId] = useState<string | null>(null);
   const registrandoTopoRef = useRef<string | null>(null);
+  const sessaoTopoConfirmadaNoBancoRef = useRef<string | null>(null);
+  const sessaoTopoIniciadaEmRef = useRef<string | null>(null);
   const ehContaSuperAdmin = Boolean(
     user && !user.isAnonymous && (role === "superadmin" || isEmailSuperAdmin(user.email))
   );
@@ -161,13 +163,16 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
           if (typeof window !== "undefined") {
             window.sessionStorage.setItem(chaveStorage, data.sessaoTopoId);
           }
+          sessaoTopoConfirmadaNoBancoRef.current = null;
+          sessaoTopoIniciadaEmRef.current =
+            typeof data?.iniciadaEm === "string" ? data.iniciadaEm : null;
           setSessaoTopoLocalId(data.sessaoTopoId);
           setSessaoDeslocada(false);
         }
       } catch {
         // Não bloqueia o uso em caso de oscilação momentânea de rede
       } finally {
-        if (!cancelado) {
+        if (registrandoTopoRef.current === restaurante.id) {
           registrandoTopoRef.current = null;
         }
       }
@@ -182,15 +187,36 @@ function AdminRouteShellContent({ modo, redirectRoot = false }: AdminRouteShellP
     if (!user || !restaurante?.id || !sessaoTopoLocalId) return;
     if (user.uid.startsWith("qr_setor_") || user.uid.startsWith("pin_")) return;
     const ativaNoBanco = restaurante.sessaoTopoAtiva?.id;
-    if (ativaNoBanco && ativaNoBanco !== sessaoTopoLocalId) {
-      if (typeof window !== "undefined") {
-        window.sessionStorage.removeItem(`mayamenu_sessao_topo_${restaurante.id}`);
-      }
-      setSessaoTopoLocalId(null);
-      setSessaoDeslocada(true);
-      void logout();
+    if (!ativaNoBanco) return;
+    if (ativaNoBanco === sessaoTopoLocalId) {
+      sessaoTopoConfirmadaNoBancoRef.current = sessaoTopoLocalId;
+      return;
     }
-  }, [user, restaurante?.id, restaurante?.sessaoTopoAtiva?.id, sessaoTopoLocalId, logout]);
+
+    const jaConfirmada = sessaoTopoConfirmadaNoBancoRef.current === sessaoTopoLocalId;
+    const iniciadaNoBanco = restaurante.sessaoTopoAtiva?.iniciadaEm || "";
+    const iniciadaLocal = sessaoTopoIniciadaEmRef.current || "";
+    const bancoMaisRecente = Boolean(
+      iniciadaNoBanco && iniciadaLocal && iniciadaNoBanco > iniciadaLocal
+    );
+    if (!jaConfirmada && !bancoMaisRecente) return;
+
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(`mayamenu_sessao_topo_${restaurante.id}`);
+    }
+    sessaoTopoConfirmadaNoBancoRef.current = null;
+    sessaoTopoIniciadaEmRef.current = null;
+    setSessaoTopoLocalId(null);
+    setSessaoDeslocada(true);
+    void logout();
+  }, [
+    user,
+    restaurante?.id,
+    restaurante?.sessaoTopoAtiva?.id,
+    restaurante?.sessaoTopoAtiva?.iniciadaEm,
+    sessaoTopoLocalId,
+    logout,
+  ]);
 
   // Heartbeat de presença para sessões satélites QR Admin (permite monitoramento e revogação na Nave-Mãe)
   usePresencaSetor({
